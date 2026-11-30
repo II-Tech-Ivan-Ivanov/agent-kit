@@ -21,7 +21,7 @@ Do not begin edits until spec reading is confirmed. State explicitly which docum
 
 ## Resume
 
-Progress lines in `tasks.md` mean `/spec.implement` stopped mid-run: it is user-only, so ask the user to type `/spec.implement <CHANGE_DIR>` to resume it (`ak-change-progress` says where); a dispatched developer skips this.
+Progress lines in `tasks.md` mean `/spec.implement` stopped mid-run: it is user-only, so ask the user to type `/spec.implement <CHANGE_DIR>` to resume it (`ak-change-progress` says where when the ak-spec plugin is installed); a dispatched developer skips this.
 
 ## Size the work
 
@@ -37,7 +37,7 @@ The one ak-spec sizing rule (`/spec.tech` small mode uses it too). The session t
 | New dependency, contract (API, schema, event) or migration | none            | one                           | more than one, or a data migration     |
 | Design ambiguity                                           | one obvious way | a real choice between options | the approach itself is open            |
 
-State the tier in one line (`Tier: standard (new API contract)`) so the user can override it. The tier names the stages the spec needs: small → the spec you have; standard → `3-technical/` too; large → `3-technical/` and `4-alignment/`. A missing stage → offer its command (`/spec.tech`, `/spec.align`) and wait for the user's go.
+State the tier in one line (`Tier: standard (new API contract)`) so the user can override it. The tier names the stages the spec needs: small → the spec you have; standard → `3-technical/` too; large → `3-technical/` and `4-alignment/`. A missing stage → offer its command (`/spec.tech`, `/spec.align`; without the ak-spec plugin installed, name the missing stage) and wait for the user's go.
 
 ## For team-lead-dispatched developers
 

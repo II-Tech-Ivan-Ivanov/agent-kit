@@ -18,11 +18,12 @@ copy only after reporting what you found.
 ## Scans (run on the cloned external repo)
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/skills/vet-external-agent-content/scripts/vet-scan.mts" <cloned dir>; echo "exit=$?"
+node "${CLAUDE_SKILL_DIR}/scripts/vet-scan.mts" <cloned dir>; echo "exit=$?"
 ```
 
 Exit 0: no hits; 1: hits, one `[<scan>] path:line:text` line each; 2: `rg` or `jq` is missing or a scan
-failed, so nothing is proven clean: install the tool (`ak-doctor` line `ripgrep present`) and run it again.
+failed, so nothing is proven clean: install the tool (when ak-discipline is installed, `ak-doctor` prints its
+install line as `ripgrep present`) and run it again.
 The patterns live in that script, in one copy:
 
 1. Hidden unicode: zero-width characters, bidi overrides, tag characters (invisible instructions).

@@ -1,6 +1,15 @@
 # Changelog
 
 
+## 0.1.1 (2026-11-30)
+
+### Changed
+
+- `startup.doc`, `startup.record` and `startup.brand` work on their own (a Skills CLI install copies only the
+  skill folder): each reads its reference files from `${CLAUDE_SKILL_DIR}/references/`. `doc-templates.md` moved into
+  `skills/startup.doc/references/`; `business-record.md` and `evidence-methods.md` stay in `references/` as the source,
+  with identical copies in the skills that read them.
+
 ## 0.1.0 (2026-11-30)
 
 ### Behavior

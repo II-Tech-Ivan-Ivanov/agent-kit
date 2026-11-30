@@ -1,0 +1,15 @@
+{
+  "description": "invalid fixture",
+  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ls"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "os": [
+    "macos"
+  ]
+}

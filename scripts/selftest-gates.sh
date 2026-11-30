@@ -364,14 +364,24 @@ risky "MCP image without digest" '{"mcpServers":{"a":{"command":"docker","args":
 rm "$cfg"
 
 # tests/vet/check.sh: a missing rg skips the scans locally and fails on CI
-mkdir -p "$tmp/norg"
+# norg: the PATH without rg; a folder holding rg becomes one linking its other files (only those: Git Bash's ln -s
+# copies, and copying every PATH folder outlasted a Windows CI job)
+norg="" ri=0
 IFS=: read -ra pdirs <<<"$PATH"
-for d in "${pdirs[@]}"; do [ -d "$d" ] && ln -s "$d"/* "$tmp/norg/" 2>/dev/null; done
-rm -f "$tmp/norg/rg"
-vt() { env -u CI -u GITHUB_ACTIONS PATH="$tmp/norg" "$@" bash "$KIT/tests/vet/check.sh"; }
+for d in "${pdirs[@]}"; do
+  [ -d "$d" ] || continue
+  if [ -e "$d/rg" ] || [ -e "$d/rg.exe" ]; then
+    ri=$((ri + 1))
+    mkdir -p "$tmp/norg/$ri" && ln -s "$d"/* "$tmp/norg/$ri/" 2>/dev/null
+    rm -f "$tmp/norg/$ri/rg" "$tmp/norg/$ri/rg.exe"
+    d="$tmp/norg/$ri"
+  fi
+  norg+="${norg:+:}$d"
+done
+vt() { env -u CI -u GITHUB_ACTIONS PATH="$norg" "$@" bash "$KIT/tests/vet/check.sh"; }
 # the same PATH passes locally, so the CI cases fail on the rg rule alone
 expect pass "vet test: no rg locally skips the scans, said so" \
-  bash -c 'env -u CI -u GITHUB_ACTIONS PATH="$1" bash "$2" | grep -q "^SKIP vet-scan scans"' _ "$tmp/norg" "$KIT/tests/vet/check.sh"
+  bash -c 'env -u CI -u GITHUB_ACTIONS PATH="$1" bash "$2" | grep -q "^SKIP vet-scan scans"' _ "$norg" "$KIT/tests/vet/check.sh"
 expect fail "vet test: no rg with CI=true fails" vt CI=true
 expect fail "vet test: no rg with GITHUB_ACTIONS=true fails" vt GITHUB_ACTIONS=true
 

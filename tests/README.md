@@ -36,6 +36,7 @@ takes the hook name from the folder under the plugin, and coverage counts every 
 | `shown`          | no       | Text the `systemMessage` (what the user sees) must contain, or `false`: the hook shows no `systemMessage` (a hooks module draws it instead) |
 | `shownLacks`     | no       | Texts the `systemMessage` must not contain (model-directed wording, absolute paths) |
 | `sweep`          | no       | `true`: also run the harmless rewrites of `.payload.tool_input.command` (below)              |
+| `os`             | no       | Where the case runs (`linux`, `darwin`, `win32`); elsewhere both runners print `SKIP` (a setup that needs `pgrep`/`lsof`, or a process fact Windows cannot read) |
 | `description`    | no       | Free text; any other key makes the fixture invalid (catches typos)                           |
 
 ## Runner semantics
@@ -66,8 +67,11 @@ takes the hook name from the folder under the plugin, and coverage counts every 
   (each option value of an unquoted command quoted) or `swap-quotes` (the other quote style, when the
   command uses one). Today it covers the strict git-hook-skip and attribution cases of `careful-destructive-commands`, every
   `block-commit-on-main` case and the Bash cases of `block-sensitive-files` and `config-protection`.
-- Output: one `PASS`/`FAIL` line per case, then `test-hooks: N passed, M failed (…)`; exit 1 on any
-  failure.
+- Output: one `PASS`/`FAIL` line per case (`SKIP` for a case whose `os` leaves this OS out), then
+  `test-hooks: N passed, M failed (…)`; exit 1 on any failure.
+- Shares: `AK_HOOK_SHARD=<k>/<n>` runs every n-th case of a full run from the k-th (the Windows CI jobs,
+  where one run outlasts a job); share 1 adds the coverage and entry checks, and `ci-local.sh hook-tests`
+  runs red-on-base, `--windows-jq` (not on Git Bash, where it repeats the plain run) and the self-test there only.
 - Parallel: cases, coverage hooks and mutants run `AK_PARALLEL_JOBS` at a time (default: half the CPU count), each
   job with its own `TMPDIR` and output file; the lines print in the serial order. `AK_PARALLEL_JOBS=1` runs
   them one at a time. `scripts/ci-local.sh` runs its gates the same way (gates that share state run
@@ -139,6 +143,15 @@ must report, and `gaps/`, a hook that fails closed on the entry checks and has a
 `tests/check-all/check.sh` runs `ak-check-all` over a toy passing and a toy failing gate and asserts compact, `AK_COMPACT_QUALITY_LOGS`, `AK_VERBOSE` and human output and exit codes, then the skip rule on toy change sets: the `qualityGates.skippedFiles` glob semantics, the default list; gate rows read verbatim (backslashes, newlines, a missing `run`); `--changed-files` (the change set since the merge-base plus untracked files, `--base`, `--checklists` rows with match counts, the empty set exit 1, an unknown ref exit 2, usage errors); `ak-config`'s walk-up merge; and `--stop`: the stamp (failed gate names from the summary only), `AK_EDITED_FILES` and its file, stdin from `/dev/null`, `formatCheck` arguments, the oversized-list failure, the self-ignoring stamp folder, reuse, what changes the `--stamp` hash, a live lock waited for and a dead one taken over, a second caller reusing the first run, parallel stop gates finishing, and the gates' process group killed when the run is stopped (TERM), loses its caller, or is killed outright (KILL: the in-group watchdog) (`scripts/ci-local.sh check-all`).
 
 `tests/vet/check.sh` runs the vet skill's `vet-scan.mts` on a dirty and a clean toy repo: the zero-width, injection and unpinned `npx`/`uvx` MCP hits with exit 1, a clean repo exit 0, a missing `rg` or folder exit 2, and `--patterns` printing only the patterns; without `rg` the scans are skipped with a `SKIP` line, and on CI (`CI` or `GITHUB_ACTIONS` = `true`) the test fails instead; `scripts/ci-local.sh` puts the `rg` that `scripts/tools.sh` pins in `.tools/` last on the PATH (`scripts/ci-local.sh vet-static`, after the kit's own scan).
+
+`tests/standalone/check.mjs` proves the skills that INSTALL.md says work alone (a Skills CLI install copies only the
+skill's folder): it copies each one by itself into a temp dir, with no kit bin on the PATH, and fails when its
+`SKILL.md` names a `${CLAUDE_SKILL_DIR}/<path>` missing from the copy, or a plugin dependency (`${CLAUDE_PLUGIN_ROOT}`,
+a `../` path, a kit bin such as `ak-state`, "this plugin") in a paragraph or list item with no "is installed", "not
+on PATH" or "is absent" branch. It runs `vet-scan.mts` from the copy (`--patterns`, and a zero-width fixture: exit 1;
+without `rg` or `jq` that scan is skipped, on CI it fails), and checks that a plugin reference file copied into a
+skill (`skills/<s>/references/<f>` beside `references/<f>`) is identical to that source, and that INSTALL.md's
+standalone table names exactly the skills it tests (`scripts/ci-local.sh standalone-skills`).
 
 `tests/startup-numbers/check.sh` runs `ak-startup-numbers` (ak-startup) against hand-computed runway, unit-economics, market and review-date figures, and asserts that bad input exits 2 with one reason line (`scripts/ci-local.sh startup-numbers`).
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 (2026-11-30)
+
+### Changed
+
+- `worktree-coordination` works on its own (a Skills CLI install copies only its folder): it names the
+  session-start worktree cleanup only as "if the ak-git plugin is installed".
+
 ## 0.1.0 (2026-11-30)
 
 ### Behavior

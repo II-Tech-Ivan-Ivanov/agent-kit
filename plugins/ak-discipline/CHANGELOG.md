@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 (2026-11-30)
+
+### Changed
+
+- `vet-external-agent-content` works on its own (a Skills CLI install copies only its folder): `vet-scan.mts`
+  carries the few helpers it took from `src/lib.ts` and runs from `${CLAUDE_SKILL_DIR}`; same lines and exit codes.
+- `loop-check` works on its own (a Skills CLI install copies only its folder): without `ak-state` on PATH the loop
+  keeps its state and blocked evidence in `.agent-kit/state/loop-<name>.md`, created when missing.
+
 ## 0.1.0 (2026-11-30)
 
 ### Behavior

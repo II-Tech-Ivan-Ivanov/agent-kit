@@ -11,8 +11,8 @@ argument-hint: write <template> [topic] | check <file>
 $ARGUMENTS
 ```
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/business-record.md` and follow its rules, then
-`${CLAUDE_PLUGIN_ROOT}/references/doc-templates.md`. The first word is the mode, `write` (default) or
+Read `${CLAUDE_SKILL_DIR}/references/business-record.md` and follow its rules, then
+`${CLAUDE_SKILL_DIR}/references/doc-templates.md`. The first word is the mode, `write` (default) or
 `check`. A template not named, or not one of the five → offer the five, each with its purpose, in one
 question.
 

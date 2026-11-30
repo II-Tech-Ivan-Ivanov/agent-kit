@@ -6,45 +6,36 @@ requests that pass the same checks CI runs, and skills carry the working discipl
 specification pipeline and a startup toolkit. Each project sets its rules in one file,
 `.agent-kit/config.json`; a rule whose key is absent does nothing.
 
-## Install
+It is for developers and teams who use Claude Code in git repositories hosted on GitHub or GitLab and want
+the agent held to the same branch rules and checks as a person. II-Tech Digital builds it for its own
+projects and publishes it under the MIT license. It is built for Linux, macOS and Windows; see [platform status](INSTALL.md#platform-status) for what each one is proven on today.
 
-agent-kit runs on Linux, macOS and Windows: its hooks and commands are TypeScript run by Node.js. Install the
-[requirements](#requirements) first (Node.js 24+, Claude Code 2.1.139+, git): without it (or on an older one) the two
-fail-closed guards block every edit and Bash command, and the other hooks check nothing. Then, once per machine:
+## Quick start
+
+Install the [requirements](#requirements) first, then, once per machine:
 
 ```sh
 claude plugin marketplace add II-Tech-Ivan-Ivanov/agent-kit
 claude plugin install ak-core@agent-kit
 ```
 
-`ak-core` has no files of its own. It pulls in the four default plugins: `ak-guard`, `ak-git`,
-`ak-quality` and `ak-discipline`. Install at user scope only, never with `--scope project`: a
-project-scope install is keyed by folder path and hides the plugins in git worktrees.
+Then, in each repository, start Claude Code and run `/ak-init`, then `/kit-doctor`.
 
-Then, in each repository, start Claude Code and run `/ak-init`. It writes `.agent-kit/config.json`
-(proposing the branch strategy from `origin` and the quality gates from your CI config, both on your
-yes), `.agent-kit/product.md` and `stack.md`, the `.claude/settings.json` lines, and the `CLAUDE.md`
-imports that give every agent the project context. It ends by running `ak-doctor`.
+`ak-core` has no files of its own: it pulls in the four default plugins, `ak-guard`, `ak-git`, `ak-quality`
+and `ak-discipline`. Install at user scope only (the default), never with `--scope project`.
+[INSTALL.md](INSTALL.md) has the details: the Desktop app, optional plugins, macOS and Windows notes, updates,
+the skills-only install for other agents through the Skills CLI, and uninstalling.
 
-The optional plugins `ak-team`, `ak-spec` and `ak-startup` are off by default. Install them once per
-machine, then enable them in the project's committed `.claude/settings.json` (`/ak-init` adds the lines
-for the ones you pick):
-
-```sh
-claude plugin install ak-spec@agent-kit   # pulls in ak-team
-```
-
-```json
-{ "enabledPlugins": { "ak-team@agent-kit": true, "ak-spec@agent-kit": true } }
-```
-
-`"<plugin>@agent-kit": false` there turns a default plugin off for that project. `/kit-update` updates
-every enabled kit plugin that is behind.
+`/ak-init` writes `.agent-kit/config.json` (proposing the branch strategy from `origin` and the quality
+gates from your CI config, both on your yes), `.agent-kit/product.md` and `stack.md`, the
+`.claude/settings.json` lines, and the `CLAUDE.md` imports that give every agent the project context. It
+ends by running `ak-doctor`.
 
 ## What's inside
 
 | Plugin          | Default | Purpose                                                                    |
 | --------------- | ------- | -------------------------------------------------------------------------- |
+| `ak-core`       | on      | The bundle: one install pulls in the four default plugins below; no files of its own |
 | `ak-guard`      | on      | Hooks that deny or ask before risky tool calls                              |
 | `ak-git`        | on      | Branch, PR, merge and worktree flow for GitHub and GitLab                    |
 | `ak-quality`    | on      | CI-parity checks, per-edit and end-of-turn gates, session cost audit        |
@@ -52,6 +43,11 @@ every enabled kit plugin that is behind.
 | `ak-team`       | off     | Configurable agent teams, codebase audit, decision review                   |
 | `ak-spec`       | off     | Specification pipeline from roadmap to merged pull request                  |
 | `ak-startup`    | off     | Advisory board, business record and numbers for a startup                   |
+
+A default-on plugin is enabled in every project once installed; a project turns one off with
+`"<plugin>@agent-kit": false` under `enabledPlugins` in its `.claude/settings.json`. A default-off plugin
+stays disabled after install until a project enables it there (`/ak-init` adds the lines for the ones you
+pick; see [INSTALL.md](INSTALL.md#optional-plugins)).
 
 Skills marked *auto* load on their own when the situation calls for them; the others are commands you
 type.
@@ -176,74 +172,75 @@ Business decisions for a startup, kept in `docs/business/` and `docs/decisions/`
 
 ## Requirements
 
-agent-kit runs on Linux, macOS and Windows. `/kit-doctor` checks every line below and names the fix.
+| Tool | Needed |
+| --- | --- |
+| Claude Code CLI 2.1.139+ | always; the hooks are registered in a form older versions do not run |
+| Node.js 24+ | always: every hook and kit command is TypeScript run by Node.js |
+| git | always (on Windows, Git for Windows) |
+| bash 4.4+ | always: your quality-gate commands and Claude Code's Bash tool run in it. macOS: Homebrew's bash first on PATH (Apple's `/bin/bash` is 3.2). Windows: Git Bash, not the WSL `bash.exe` |
+| jq 1.6+ | always: `ak-config` and the skills' jq commands |
+| gh or glab | to open and merge pull requests: gh for GitHub, glab for GitLab |
+| Python 3, ripgrep, tmux | optional: `/reflect` and `/context-audit`; the `vet-external-agent-content` scans; `ak-team` teammate panes |
 
-| Tool                         | Needed for                                    | Notes                                                                                                   |
-| ---------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Claude Code CLI 2.1.139+     | everything (hooks run `node` directly)        |                                                                                                         |
-| Node.js 24+                  | every hook and kit command                    | Linux: your distro or NodeSource; macOS: `brew install node@24`; Windows: `winget install OpenJS.NodeJS.LTS` |
-| git                          | every hook and kit command                    | Windows: Git for Windows                                                                                |
-| bash 4.4+                    | your `qualityGates` commands, Claude Code's Bash tool | macOS: `brew install bash` and keep Homebrew first on PATH (Apple's `/bin/bash` is 3.2). Windows: Git Bash, which Claude Code requires there |
-| jq 1.6+                      | `ak-config` filters, the skills' jq commands  | Windows: `winget install jqlang.jq`                                                                     |
-| gh or glab                   | `/commit-pr`, `/merge-pr`, `/sync`, `/release` | gh for GitHub, glab for GitLab                                                                          |
-| Python 3                     | `/reflect`, `/context-audit`                  |                                                                                                         |
-| ripgrep                      | `vet-external-agent-content` scans            |                                                                                                         |
-| tmux                         | teammate seats in `ak-team`                   | Windows: WSL only                                                                                       |
-
-On native Windows the kit cannot see which folder a program runs in, so session-start cleanup lists
-landed worktrees instead of removing them and the forgotten-dev-server check is off. WSL has neither
-limit.
+Without Node.js 24+ the two guards that fail closed (sensitive files, protected branches) block every edit
+and Bash command with a message naming the fix, and every other hook checks nothing. The per-OS install
+commands are in [INSTALL.md](INSTALL.md#requirements); `/kit-doctor` checks each line and names the fix.
 
 ## Configuration
 
-`.agent-kit/config.json` is committed; `.agent-kit/config.local.json` (gitignored) is merged over it
-per machine. An example:
+Each project sets its rules in `.agent-kit/config.json` (committed) and, per machine,
+`.agent-kit/config.local.json` (gitignored, merged over it). The keys cover protected branches and the
+branch strategy, the quality gates (`ci`, `stop`, `postEdit`), guardrails (protected configs, extra
+destructive commands, dev servers, production databases), the context limit, the forge, and team
+overrides. A missing key means the part that reads it does nothing. `/ak-init` writes a starting file and
+`/kit-doctor` names an unknown key with the closest known one. Every key, with examples:
+[CONFIGURATION.md](CONFIGURATION.md).
 
-```json
-{
-  "protectedBranches": ["main", "develop"],
-  "branchStrategy": { "development": "develop", "production": "main" },
-  "qualityGates": {
-    "ci": [
-      { "name": "lint", "run": "npm run lint", "parallel": true },
-      { "name": "typecheck", "run": "npx tsc --noEmit", "parallel": true },
-      { "name": "test", "run": "npm test" }
-    ],
-    "stop": [{ "name": "typecheck", "run": "npx tsc --noEmit" }],
-    "postEdit": [
-      { "name": "eslint", "filePattern": "*.ts|*.tsx", "run": "npx eslint \"$AK_FILE\"", "mode": "advise" }
-    ]
-  },
-  "guardrails": {
-    "protectedConfigs": ["eslint.config.*", "tsconfig.json"],
-    "destructiveCommands": ["terraform destroy"],
-    "devServers": { "commands": ["npm run dev"], "ports": [3000] }
-  },
-  "context": { "warnTokens": 600000, "stopTokens": 700000 }
-}
-```
+## Updates and versions
 
-| Key                              | What it sets                                                                                          |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `protectedBranches`              | Branches that change only through a PR or MR; names or globs (`release/*`).                           |
-| `branchStrategy`                 | The branch work starts from and PRs target (`development`), and the branch releases promote to (`production`). |
-| `qualityGates.ci`                | The gates `/check-all` and `/commit-pr` run: the same commands as CI.                                  |
-| `qualityGates.stop`              | Gates a turn that edited files must pass before it ends; the edited files arrive in `AK_EDITED_FILES`. |
-| `qualityGates.postEdit`          | Quick per-file checks after each edit; the file arrives in `AK_FILE`.                                  |
-| `guardrails.protectedConfigs`    | Globs of config files an edit asks about.                                                             |
-| `guardrails.destructiveCommands` | Extra command prefixes that ask before running.                                                       |
-| `guardrails.devServers`          | Dev-server commands the agent must not start, and the ports allowed to stay open.                      |
-| `guardrails.productionDatabases` | `{ toolPattern, projectRefs }` entries whose MCP calls ask first.                                      |
-| `context`                        | Token counts at which the agent saves state and then stops.                                           |
-| `git.forge`, `git.forgeHost`     | `github` or `gitlab`, and the API host of a self-hosted GitLab.                                        |
-| `teams.<workflow>`               | Per-project team overrides for `ak-team`, `ak-spec` and `ak-startup`.                                  |
+Releases are published to the `main` branch of this repository, one commit per release. Each plugin has its
+own version (semver) and its own `CHANGELOG.md` in `plugins/<plugin>/`; a release gives a new version only
+to the plugins that changed. Nothing updates on its own: run `/kit-update` in a session (it updates every
+enabled kit plugin that is behind, prints each CHANGELOG range and runs the doctor; `/kit-update check`
+only reports), or the `claude plugin` commands in [INSTALL.md](INSTALL.md#update). Then run
+`/reload-plugins` or start a new session.
 
-The other keys (`worktrees`, `review`, `release`, `spec`, `companions`, `contextBudgets`, `iUseOrca`,
-`reflect`) are described in the README of the plugin that reads them.
+## Troubleshooting
+
+- **Start with `/kit-doctor`** (or `ak-doctor` in a shell from the project root). It checks the tools and
+  their versions, the plugin installs, the forge CLI and the project config, prints one line per check, and
+  every line that is not `ok` names its fix.
+- **A change did not take effect after an update:** run `/reload-plugins` or start a new session.
+- **Every edit and Bash command is blocked:** Claude Code finds no `node`, or one older than 24 (then the
+  message says "agent-kit needs Node.js >= 24"). Install Node.js 24+ and make sure it is the `node` on the
+  PATH Claude Code sees.
+- **A plugin skill behaves like an old copy:** a project's own `.claude/skills/<name>/`,
+  `.claude/commands/<name>.md` or `.claude/hooks/<name>.sh` with the same name as a kit component wins over
+  the plugin. The doctor lists each clash; delete the local copy.
+- **The plugins are missing in a git worktree:** a `--scope project` install. The doctor prints the
+  uninstall command; reinstall at user scope.
+- **"Cannot add marketplace "agent-kit": its source doesn't match"** on every session start: the
+  project's `.claude/settings.json` carries an `extraKnownMarketplaces.agent-kit` entry. Delete it.
+- **A guard is in the way:** most ak-guard and ak-quality hooks have an `off` switch (`HOOK_CAREFUL=off`,
+  `HOOK_POST_EDIT_GATE=off`, ...) for the `env` block of the project's `.claude/settings.json`, or once for
+  every project in `/plugin configure ak-guard@agent-kit` (or `ak-quality@agent-kit`). The plugin READMEs
+  list them. The protected-branch guard has no switch: it follows `protectedBranches` and `branchStrategy`.
+- **Found a bug:** `/kit-issue <what happened>` drafts a report with the plugin versions and doctor lines,
+  searches for duplicates and files it here with `gh` only on your yes.
+
+## Contributing
+
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers how a change gets in, the
+tools the checks need and how to run them; [AGENTS.md](AGENTS.md) holds the same rules for a coding agent.
+Report a vulnerability privately through the repository's Security tab, never in a public issue.
 
 ## More
 
-- [docs/setup.md](docs/setup.md): full machine and project setup, GitLab accounts, updates.
+- [INSTALL.md](INSTALL.md): install, update and uninstall on every surface.
+- [CONFIGURATION.md](CONFIGURATION.md): every `.agent-kit/config.json` key.
+- [docs/setup.md](docs/setup.md): full machine and project setup, GitLab accounts, custom team roles.
 - `plugins/<plugin>/README.md`: every hook, skill, script, config key and switch of one plugin.
-- [CONTRIBUTING.md](CONTRIBUTING.md): how to propose changes.
-- [LICENSE](LICENSE): MIT.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

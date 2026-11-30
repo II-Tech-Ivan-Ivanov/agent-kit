@@ -11,7 +11,7 @@ argument-hint: "[notes or a section to revise]"
 $ARGUMENTS
 ```
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/business-record.md` and follow its rules. Then read, when
+Read `${CLAUDE_SKILL_DIR}/references/business-record.md` and follow its rules. Then read, when
 present, `.agent-kit/product.md`, `docs/business/record/company.md`,
 `docs/business/record/insights.md` and the newest GO idea in `docs/business/ideas/`. Material the
 user pastes or names is read back first (rule 1).

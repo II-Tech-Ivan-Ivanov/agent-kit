@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 (2026-11-30)
+
+### Changed
+
+- `implementation-from-spec` works on its own (a Skills CLI install copies only its folder): it names
+  `ak-change-progress`, `/spec.tech` and `/spec.align` only for when the ak-spec plugin is installed.
+
 ## 0.1.0 (2026-11-30)
 
 ### Fixed

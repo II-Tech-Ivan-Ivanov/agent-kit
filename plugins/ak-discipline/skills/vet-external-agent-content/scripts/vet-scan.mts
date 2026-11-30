@@ -5,9 +5,50 @@
 //   "vet-scan: <n> hit(s) in <k> scan(s)".
 //   Exit 0: no hits; 1: hits; 2: rg or jq missing, no such dir, or rg failed (that scan did not run).
 // node vet-scan.mts --patterns prints only the VET_* patterns, "<name>\t<pattern>" per line (one copy for every caller).
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { onPath, run } from "../../../src/lib.ts";
+
+// which, cmdShim and run are copied from the plugin's src/lib.ts, so the skill folder runs on its own (a Skills CLI
+// install copies only this folder).
+// which(cmd): the file PATH runs for cmd (with PATHEXT on Windows), else undefined.
+function which(cmd: string): string | undefined {
+  const exts = process.platform === "win32" ? ["", ...(process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";")] : [""];
+  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
+    for (const ext of exts) {
+      const f = path.join(dir || ".", cmd + ext);
+      try {
+        fs.accessSync(f, fs.constants.X_OK);
+        if (fs.statSync(f).isFile()) return f;
+      } catch {
+        // not here
+      }
+    }
+  }
+  return undefined;
+}
+const onPath = (cmd: string): boolean => which(cmd) !== undefined;
+// cmdShim: on Windows a .cmd/.bat file only starts through cmd.exe, each word CRT-quoted and ^-escaped twice.
+function cmdShim(cmd: string, args: string[]): { cmd: string; args: string[]; verbatim: boolean } {
+  const file = process.platform === "win32" ? which(cmd) : undefined;
+  if (!file || !/\.(cmd|bat)$/i.test(file)) return { cmd, args, verbatim: false };
+  const meta = /([()\][%!^"`<>&|;, *?])/g;
+  const word = (a: string): string =>
+    `"${a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, "$1$1")}"`.replace(meta, "^$1").replace(meta, "^$1");
+  const line = [file.replace(meta, "^$1"), ...args.map(word)].join(" ");
+  return { cmd: process.env.ComSpec || "cmd.exe", args: ["/d", "/s", "/c", `"${line}"`], verbatim: true };
+}
+// run(cmd, args): spawnSync with an argument array (no shell); status null when it could not start.
+function run(cmd: string, args: string[]): { status: number | null; stdout: string; stderr: string } {
+  const sh = cmdShim(cmd, args);
+  const r = spawnSync(sh.cmd, sh.args, {
+    windowsVerbatimArguments: sh.verbatim,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return { status: r.error ? null : r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+}
 
 const VET = {
   // 1. Hidden unicode: zero-width chars, bidi overrides, word joiner, BOM, Mongolian vowel separator, tag chars
