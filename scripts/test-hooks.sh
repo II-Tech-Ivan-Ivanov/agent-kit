@@ -44,7 +44,9 @@ done
 command -v jq >/dev/null || { echo "test-hooks: jq is required" >&2; exit 1; }
 command -v timeout >/dev/null || { echo "test-hooks: coreutils timeout is required" >&2; exit 1; }
 
-FIXTURE_KEYS='["hook","setup","config","localConfig","env","payload","expect","reasonContains","noContext","shown","shownLacks","description","sweep"]'
+FIXTURE_KEYS='["hook","setup","config","localConfig","env","payload","expect","reasonContains","noContext","shown","shownLacks","description","sweep","os"]'
+# OS: a fixture's "os" names (Node's process.platform) where it runs; elsewhere it prints SKIP
+case "${OSTYPE:-}" in msys* | cygwin*) OS=win32 ;; darwin*) OS=darwin ;; *) OS=linux ;; esac
 HOOK_TIMEOUT="${AK_HOOK_TIMEOUT:-60}"
 # Fixtures, coverage hooks and mutants run AK_PARALLEL_JOBS at a time (default: half the CPUs); AK_PARALLEL_JOBS=1 is serial.
 JOBS="${AK_PARALLEL_JOBS:-$(( $(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 8) / 2 ))}" # default: half the CPUs, leaving the rest for the user
@@ -76,6 +78,7 @@ fi
 
 # ---------------------------------------------------------------- self-test mode
 if [ "$SELF_TEST" = 1 ]; then
+  unset AK_HOOK_SHARD # the self-test's runs are whole
   st="$KIT_ROOT/tests/selftest"
   ok=0
   bad=0
@@ -290,6 +293,7 @@ run_case() {
       and ((.noContext // false) | type == "boolean")
       and ((has("shown") | not) or (.shown | type == "string" or . == false))
       and ((.shownLacks // []) | type == "array" and all(type == "string"))
+      and ((.os // ["linux"]) | type == "array" and length > 0 and all(IN("linux", "darwin", "win32")))
       and (keys - $keys | length == 0)' "$f" >/dev/null 2>&1; then
     report FAIL "$rel" "invalid fixture: needs hook, payload, expect (deny|ask|block|pass); allowed keys $FIXTURE_KEYS"
     return
@@ -298,11 +302,15 @@ run_case() {
   # every field in one jq call, NUL-separated, trailing newlines cut in jq as $(jq -r …) did (a bash ${v%%+(…)} is quadratic)
   mapfile -d '' fx < <(jq -j '[.hook, .expect, (.reasonContains // ""), (.noContext // false), (.shown == false),
     ((.shown | strings) // ""), ((.shownLacks // []) | map(. + "\n") | add // ""), has("config"), has("localConfig"),
-    (.payload.hook_event_name | strings) // ""] | .[] | tostring | sub("\n+\\z"; "") + "\u0000"' "$f")
+    (.payload.hook_event_name | strings) // "", ((.os // []) | join(" "))] | .[] | tostring | sub("\n+\\z"; "") + "\u0000"' "$f")
   hook="${fx[0]}" expect="${fx[1]}" want_reason="${fx[2]}" no_context="${fx[3]}"
   shown_none="${fx[4]}" shown_want="${fx[5]}" event="${fx[9]}"
   mapfile -t shown_lacks < <(printf '%s' "${fx[6]}")
   hook_abs="$ROOT/$hook"
+  if [ -n "${fx[10]}" ] && [[ " ${fx[10]} " != *" $OS "* ]]; then
+    echo "SKIP $rel — runs on ${fx[10]} only"
+    return
+  fi
 
   if [[ "$f" == "$ROOT/tests/hooks/"* ]]; then
     local sub="${f#"$ROOT/tests/hooks/"}"
@@ -522,11 +530,21 @@ entry_checks() {
 check_coverage() {
   local hook dirs dir
   local -a hooks=()
-  NOJQ="$GEN/nojq-bin" # the PATH without jq, made once before the jobs that use it
-  mkdir -p "$NOJQ"
+  # NOJQ: the PATH without jq, made once before the jobs that use it. A PATH folder holding jq becomes a folder linking
+  # its other files; only those: Git Bash's ln -s copies, and copying every PATH folder outlasted a Windows CI job.
+  local i=0
+  NOJQ=""
   IFS=: read -ra dirs <<<"$GEN/stub-bin:$PATH"
-  for dir in "${dirs[@]}"; do [ -d "$dir" ] && ln -s "$dir"/* "$NOJQ"/ 2>/dev/null; done
-  rm -f "$NOJQ/jq"
+  for dir in "${dirs[@]}"; do
+    [ -d "$dir" ] || continue
+    if [ -e "$dir/jq" ] || [ -e "$dir/jq.exe" ]; then
+      i=$((i + 1))
+      mkdir -p "$GEN/nojq-bin/$i" && ln -s "$dir"/* "$GEN/nojq-bin/$i"/ 2>/dev/null
+      rm -f "$GEN/nojq-bin/$i/jq" "$GEN/nojq-bin/$i/jq.exe"
+      dir="$GEN/nojq-bin/$i"
+    fi
+    NOJQ+="${NOJQ:+:}$dir"
+  done
   for hook in "$ROOT"/plugins/*/hooks/*.sh; do
     [ -e "$hook" ] && [ "$(basename "$hook")" != _lib.sh ] && hooks+=("$hook")
   done
@@ -575,7 +593,7 @@ cover_hook() { # cover_hook <hook>: its entry checks, then fixture coverage of i
 # red_on_base <ref>: for each hook a fix commit since the merge-base with <ref> changed, at least one fixture
 # added since then fails when run against the merge-base version of the plugins.
 red_on_base() {
-  local mb sha hook f n red out
+  local mb sha hook f n red out skipped
   local -a fixed=() added=()
   git -C "$ROOT" rev-parse -q --verify "$1^{commit}" >/dev/null || { echo "red-on-base: skipped, no $1 in this clone"; return; }
   mb="$(git -C "$ROOT" merge-base "$1" HEAD)" || { report FAIL "red-on-base" "no merge-base between $1 and HEAD"; return; }
@@ -603,7 +621,7 @@ red_on_base() {
       report PASS "red-on-base $hook" "same as the base, the fix is already there"
       continue
     fi
-    n=0 red=0
+    n=0 red=0 skipped=0
     for f in "${added[@]}"; do
       [ "$(jq -r '.hook // empty' "$ROOT/$f" 2>/dev/null)" = "$hook" ] || continue
       n=$((n + 1))
@@ -611,8 +629,11 @@ red_on_base() {
       cp "$ROOT/$f" "$GEN/base/$f"
       out="$(ROOT="$GEN/base" run_case "$GEN/base/$f")"
       [[ $out == FAIL* ]] && red=$((red + 1))
+      [[ $out == SKIP* ]] && n=$((n - 1)) skipped=$((skipped + 1))
     done
-    if [ "$n" = 0 ]; then
+    if [ "$n" = 0 ] && [ "$skipped" -gt 0 ]; then
+      echo "SKIP red-on-base $hook — its new fixture(s) run on another OS only"
+    elif [ "$n" = 0 ]; then
       report FAIL "red-on-base $hook" "a fix commit changes it but adds no fixture that reproduces the bug"
     elif [ "$red" = 0 ]; then
       report FAIL "red-on-base $hook" "none of its $n new fixture(s) fails on the base hook, so none reproduces the bug"
@@ -669,8 +690,10 @@ mutant() { # mutant <hook>:<line>:<ask|deny>
   else
     sed -E "${ln}s/(^|[^[:alnum:]_-])(ask|deny)([[:space:]])/\1ak_mutant_exit\3/; 1a ak_mutant_exit() { exit 0; }" "$hook" >"$m/$rel"
   fi
+  local skipped=0
   for f in "${cases[@]}"; do
     out="$(ROOT="$m" run_case "$f")"
+    [[ $out == SKIP* ]] && skipped=$((skipped + 1))
     if [[ $out == FAIL* ]]; then
       killed="${f#"$m"/}"
       break
@@ -678,6 +701,8 @@ mutant() { # mutant <hook>:<line>:<ask|deny>
   done
   if [ -n "$killed" ]; then
     report PASS "mutate $rel:$ln $call" "killed by $killed"
+  elif [ "$skipped" -gt 0 ]; then
+    echo "SKIP mutate $rel:$ln $call — not killed here, and $skipped of its fixture(s) run on another OS only"
   else
     report FAIL "mutate $rel:$ln $call" "survives: no fixture turns red when this $call becomes exit 0"
   fi
@@ -717,6 +742,13 @@ if [ "$PORTED" = 1 ]; then # only the fixtures of ported hooks (their hooks.json
   mapfile -t files < <(printf '%s\n' "${files[@]}" | { [ "${#files[@]}" = 0 ] || xargs -d '\n' jq -r '[input_filename, .hook // ""] | @tsv' 2>/dev/null; } \
     | LC_ALL=C sort -t$'\t' -k2,2 | LC_ALL=C join -t$'\t' -1 2 -2 1 -o 1.1 - <(ported_hooks) | LC_ALL=C sort)
 fi
+# AK_HOOK_SHARD=<k>/<n> (a CI job per share, where one run outlasts a job's time limit): every n-th case from the
+# k-th of a full run; share 1 also runs the coverage and entry checks
+shard_k=1
+if [[ ${AK_HOOK_SHARD:-} =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && [ "${#targets[@]}" = 0 ]; then
+  shard_k="${BASH_REMATCH[1]}"
+  mapfile -t files < <(printf '%s\n' "${files[@]}" | awk -v k="$shard_k" -v n="${BASH_REMATCH[2]}" 'NF && (NR - 1) % n == k - 1')
+fi
 # an empty run proves nothing
 [ "${#files[@]}" -gt 0 ] || report FAIL "${targets[*]:-tests/hooks}" "no cases found"
 fixture() { # fixture <case.json>: the case, then its sweep rewrites
@@ -726,7 +758,7 @@ fixture() { # fixture <case.json>: the case, then its sweep rewrites
   sweep_case "$f"
 }
 par fixture "${files[@]}"
-[ "${#targets[@]}" = 0 ] && [ -z "$WINJQ" ] && [ "$PORTED" = 0 ] && check_coverage
+[ "${#targets[@]}" = 0 ] && [ -z "$WINJQ" ] && [ "$PORTED" = 0 ] && [ "$shard_k" = 1 ] && check_coverage
 
 shown_root="${ROOT#"$KIT_ROOT"}"
 echo "test-hooks: $passed passed, $failed failed (${#files[@]} cases, root .${shown_root})"

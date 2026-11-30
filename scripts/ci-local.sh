@@ -11,7 +11,7 @@ if [ "${1:-}" = "--root" ]; then
   shift 2
 fi
 S="$KIT/scripts"
-GATES=(syntax shellcheck manifests modules lib-identical hook-headers ts-typecheck ts-unit skills hook-tests hook-fixtures-node hook-mutate gate-selftests context-audit reflect doctor check-all spec-bins citations startup-numbers startup-reviews work-state pr-wait forge forge-gitlab resolver graders vet-static
+GATES=(syntax shellcheck manifests modules lib-identical hook-headers ts-typecheck ts-unit skills hook-tests hook-fixtures-node hook-mutate gate-selftests context-audit reflect doctor check-all spec-bins citations startup-numbers startup-reviews work-state pr-wait forge forge-gitlab resolver graders vet-static standalone-skills
   secrets pins smoke-install constitution changelog-entry commit-attribution landscape public-export)
 
 shell_files() { # every tracked .sh plus bash-shebang executables in plugins/*/bin/
@@ -97,9 +97,13 @@ gate_hook_tests() {
   local rc=0 base=origin/develop
   # a clone of the public repository has main only
   git -C "$ROOT" rev-parse -q --verify "$base^{commit}" >/dev/null || base=origin/main
-  "$S/test-hooks.sh" --root "$ROOT" || rc=1
+  "$S/test-hooks.sh" --root "$ROOT" || rc=1 # AK_HOOK_SHARD=<k>/<n> passes through: share k of the fixtures
+  case "${AK_HOOK_SHARD:-1/}" in 1/*) ;; *) return "$rc" ;; esac # one share runs the rest
   "$S/test-hooks.sh" --root "$ROOT" --red-on-base "$base" || rc=1
-  "$S/test-hooks.sh" --root "$ROOT" --windows-jq || rc=1 # every fixture again, as under Git Bash with jq.exe
+  case "${OSTYPE:-}" in
+    msys* | cygwin*) echo "hook-tests: --windows-jq skipped: on Git Bash it repeats the run above (jq is the native jq.exe here)" ;;
+    *) "$S/test-hooks.sh" --root "$ROOT" --windows-jq || rc=1 ;; # every fixture again, as under Git Bash with jq.exe
+  esac
   "$S/test-hooks.sh" --self-test || rc=1
   return "$rc"
 }
@@ -192,6 +196,7 @@ run_gate() {
     resolver) "$S/test-resolver.sh" --root "$ROOT" && node "$ROOT/tests/workflows/gather-engine.test.mjs" "$ROOT" ;;
     graders) python3 "$ROOT/tests/graders/check.py" ;;
     vet-static) "$S/vet-static.sh" "$ROOT" && "$ROOT/tests/vet/check.sh" ;;
+    standalone-skills) node "$ROOT/tests/standalone/check.mjs" "$ROOT" ;;
     secrets) "$S/check-template-vars.sh" "$ROOT" ;;
     pins) "$S/check-sha-pins.sh" "$ROOT" ;;
     smoke-install) "$S/smoke-install.sh" "$ROOT" ;;

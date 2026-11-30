@@ -1,6 +1,6 @@
 {
   "name": "ak-startup",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Business decisions for a startup: the executive advisory board, idea validation, research, the business record, runway and unit-economics numbers, business documents, brand and launch plans, and check-ins",
   "defaultEnabled": false,
   "dependencies": [

@@ -56,16 +56,18 @@ Ask of every test the change adds or relies on:
 
 ## Diff-scoped review dispatch
 
-The change set and the project checklists it touches come from `ak-check-all` (on PATH from this plugin): the merge-base it uses for its skip rule, plus uncommitted and untracked files. For a PR review pass the PR's base branch as `--base <branch>` (kit PRs target `develop`, never assume `main`).
+When `ak-check-all` is installed (the ak-quality plugin puts it on PATH), the change set and the project checklists it touches come from it: the merge-base it uses for its skip rule, plus uncommitted and untracked files. For a PR review pass the PR's base branch as `--base <branch>` (kit PRs target `develop`, never assume `main`).
 
 ```bash
 ak-check-all --changed-files [--base <branch>]               # one changed path per line
 ak-check-all --changed-files --checklists [--base <branch>]  # <glob> TAB <checklist> TAB <files matched>
 ```
 
-The script reads the current checkout. For a PR that is not checked out here, either run it in a worktree on the PR head (`ak-forge pr checkout <n>` there; ak-git plugin), or take the paths from `ak-forge pr diff <n> --name-only` (for a diff file, its `+++ b/` lines) and match `review.pathChecklists` by hand.
+The script reads the current checkout. For a PR that is not checked out here, either run it in a worktree on the PR head (`ak-forge pr checkout <n>` there when the ak-git plugin is installed, else the forge CLI's own checkout), or take the paths from `ak-forge pr diff <n> --name-only` (or `gh pr diff <n> --name-only`; for a diff file, its `+++ b/` lines) and match `review.pathChecklists` by hand.
 
 Exit 1 (empty change set): when the reviewed head is the current checkout, say so and stop. Exit 2: no base found; ask for the base branch. Each `--checklists` row is a `review.pathChecklists` entry the change set touches, its checklist path relative to the directory holding `.agent-kit/`: open it and apply it in full; it may also name specialized review agents worth spawning for that area. No rows → apply the generic rules in this skill only.
+
+When `ak-check-all` is not on PATH (this skill installed on its own), take the change set from git: `git diff --name-only <base>...HEAD`, plus `git diff --name-only HEAD` (uncommitted) and `git ls-files --others --exclude-standard` (untracked), each path once; `<base>` is the PR's base branch, asked for when unknown. Empty, and the reviewed head is the current checkout → say so and stop. There are no per-path checklists then: apply the generic rules in this skill only.
 
 ## Findings contract
 

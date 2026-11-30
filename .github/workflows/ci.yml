@@ -77,19 +77,39 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Windows runs every gate too, split in three entries that together cover them all: one fork costs
-        # far more under Git Bash, and the hook fixtures start several processes each.
+        # Windows runs every gate too, split in entries that together cover them all, each under the 30 minutes:
+        # one fork costs far more under Git Bash, and the hook fixtures start several processes each. hook-tests
+        # runs in four shares of the fixtures (AK_HOOK_SHARD; share 1 adds coverage, red-on-base and the self-test).
         include:
           - os: macos-latest
           - os: windows-latest
             part: gates
-            skip: hook-tests hook-mutate # each runs in its own Windows entry below
+            skip: hook-tests hook-mutate hook-fixtures-node gate-selftests doctor check-all spec-bins work-state pr-wait forge forge-gitlab # in the entries below
           - os: windows-latest
-            part: hook-tests
-            gates: hook-tests
+            part: suites
+            gates: gate-selftests doctor check-all spec-bins work-state pr-wait forge forge-gitlab
+          - os: windows-latest
+            part: hook-fixtures-node
+            gates: hook-fixtures-node
           - os: windows-latest
             part: hook-mutate
             gates: hook-mutate
+          - os: windows-latest
+            part: hook-tests 1/4
+            gates: hook-tests
+            shard: 1/4
+          - os: windows-latest
+            part: hook-tests 2/4
+            gates: hook-tests
+            shard: 2/4
+          - os: windows-latest
+            part: hook-tests 3/4
+            gates: hook-tests
+            shard: 3/4
+          - os: windows-latest
+            part: hook-tests 4/4
+            gates: hook-tests
+            shard: 4/4
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -138,5 +158,6 @@ jobs:
         env:
           AK_VERBOSE: '1'
           AK_SKIP_GATES: ${{ matrix.skip }}
+          AK_HOOK_SHARD: ${{ matrix.shard }}
           GATES: ${{ matrix.gates }}
         run: AK_PARALLEL_JOBS="${NUMBER_OF_PROCESSORS:-$(getconf _NPROCESSORS_ONLN)}" scripts/ci-local.sh $GATES

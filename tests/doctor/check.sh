@@ -14,7 +14,8 @@
 set -u
 KIT="$(cd "$(dirname "$0")/../.." && pwd)"
 DOCTOR="$KIT/plugins/ak-discipline/bin/ak-doctor"
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/ak-doctor.XXXXXX")"
+# cd: no // (macOS TMPDIR ends in /), as the doctor prints PATH entries joined and normalised
+tmp="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/ak-doctor.XXXXXX")" && pwd)"
 trap 'rm -rf "$tmp"' EXIT
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 cfg="$tmp/profile-work" proj="$tmp/proj" kitp="$tmp/kitplugin"
@@ -29,15 +30,26 @@ echo '{}' >"$cfg/settings.json"
 fail=0
 # The install-line cases expect the Linux wording on every OS (CI runs this on macOS and Windows too): $tmp/linux/uname says Linux.
 mkdir -p "$tmp/linux" && printf '#!/bin/sh\n[ "$1" = -s ] && { echo Linux; exit 0; }\nexec %s "$@"\n' "$(type -P uname)" >"$tmp/linux/uname" && chmod +x "$tmp/linux/uname"
-# without <dir> <name...>: <dir> links every command on PATH, the first of each name as PATH finds it, minus <name>s
-# (one ln per PATH folder: a ln per binary took most of this test's minute)
+# without <dir> <name...>: prints $PATH minus <name>s: a PATH folder holding one of them becomes <dir>/<i>, which links
+# that folder's other files (one ln per folder). Only those folders: Git Bash's ln -s copies, and copying every PATH
+# folder (System32 among them) took the Windows job past its 30 minutes.
 without() {
-  local out="$1" d n dirs
+  local out="$1" d n i=0 hit p="" dirs
   shift
-  mkdir -p "$out"
   IFS=: read -ra dirs <<<"$PATH"
-  for d in "${dirs[@]}"; do [ -d "$d" ] && ln -s "$d"/* "$out"/ 2>/dev/null; done
-  for n; do rm -f "$out/$n"; done
+  for d in "${dirs[@]}"; do
+    [ -d "$d" ] || continue
+    hit=0
+    for n; do [ -e "$d/$n" ] || [ -e "$d/$n.exe" ] && hit=1; done
+    if [ "$hit" = 1 ]; then
+      i=$((i + 1))
+      mkdir -p "$out/$i" && ln -s "$d"/* "$out/$i"/ 2>/dev/null
+      for n; do rm -f "$out/$i/$n" "$out/$i/$n.exe"; done
+      d="$out/$i"
+    fi
+    p+="${p:+:}$d"
+  done
+  printf '%s' "$p"
 }
 run() { (cd "$proj" && env -u CLAUDE_PLUGIN_ROOT HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" bash "$DOCTOR" "$@" 2>&1); }
 run_in() { (cd "$1" && env -u CLAUDE_PLUGIN_ROOT HOME="$tmp/home" CLAUDE_CONFIG_DIR="$cfg" bash "$DOCTOR" 2>&1); }
@@ -115,7 +127,7 @@ git -C "$proj" remote remove origin
 
 # GitLab forge (ak-forge on PATH, origin on gitlab.com): glab present / glab auth / gitlab project access / gitlab
 # commit templates, gh not needed; a glab stub reads AK_GLAB_AUTH (rc) and AK_GLAB_PROJECT (the project JSON, empty
-# = the read fails). $tmp/nogl is PATH without glab, $tmp/noforgecli without gh and glab.
+# = the read fails). $nogl is PATH without glab, $noforgecli without gh and glab.
 mkdir -p "$tmp/glabbin" "$tmp/nogl" "$tmp/noforgecli"
 cat >"$tmp/glabbin/glab" <<'EOF'
 #!/usr/bin/env bash
@@ -127,14 +139,14 @@ case "$1" in
 esac
 EOF
 chmod +x "$tmp/glabbin/glab"
-without "$tmp/nogl" glab
-without "$tmp/noforgecli" glab gh
+nogl="$(without "$tmp/nogl" glab)"
+noforgecli="$(without "$tmp/noforgecli" glab gh)"
 AKG="$KIT/plugins/ak-git/bin"
 git -C "$proj" remote add origin git@gitlab.com:acme/widget.git
-out="$(PATH="$tmp/linux:$AKG:$tmp/nogl" run)"
+out="$(PATH="$tmp/linux:$AKG:$nogl" run)"
 has "gitlab: glab absent warns with the login and install line" "warn  glab present — install the GitLab CLI and run glab auth login --hostname gitlab.com; merge-pr, sync and the release flow use it on this project: sudo snap install glab"
 grep -qF 'warn  gh present' <<<"$out" && { fail=1; echo "FAIL gitlab: gh present warns"; } || echo "PASS gitlab: no gh present warn"
-out="$(PATH="$AKG:$tmp/noforgecli" run)"
+out="$(PATH="$AKG:$noforgecli" run)"
 has "gitlab: gh absent is not needed" "ok  gh present — not needed: this project's forge is gitlab"
 out="$(PATH="$AKG:$tmp/glabbin:$PATH" run --tools)"
 if [ "$(sed -E 's/^[a-z]+  (.*) — .*/\1/' <<<"$out" | paste -sd'|' -)" = "bash >= 4.4|git present|perl present|readlink -f works|gh present|glab present|ripgrep present|python3 present|Node.js >= 24|jq >= 1.6" ]
@@ -228,12 +240,12 @@ if grep -qF "env=0,never ssh=-o BatchMode=yes" "$tmp/ssh.log" 2>/dev/null; then 
 else fail=1; printf 'FAIL ak-create-feature-branch ssh: log:\n%s\n' "$(cat "$tmp/ssh.log" 2>/dev/null)"; fi
 
 # The shellcheck line is a contributor-only warning: silent outside the kit checkout, ok or warn inside it.
-# ripgrep (the vet skill's scans) and python3 (/reflect, /context-audit) are warnings everywhere. $tmp/nosc is PATH without those binaries.
+# ripgrep (the vet skill's scans) and python3 (/reflect, /context-audit) are warnings everywhere. $nosc is PATH without those binaries.
 case "$out" in *"shellcheck present"*) fail=1; echo "FAIL shellcheck line outside the kit checkout" ;; *) echo "PASS no shellcheck line outside the kit checkout" ;; esac
 mkdir -p "$proj/scripts" "$tmp/nosc" "$tmp/withsc"
 touch "$proj/scripts/ci-local.sh" "$proj/scripts/tools.sh"
-without "$tmp/nosc" shellcheck rg python3
-out="$(PATH="$tmp/linux:$tmp/nosc" run)"
+nosc="$(without "$tmp/nosc" shellcheck rg python3)"
+out="$(PATH="$tmp/linux:$nosc" run)"
 has "missing shellcheck warns with the install line" "warn  shellcheck present — kit contributors need it for the shellcheck gate of scripts/ci-local.sh: sudo apt install shellcheck"
 has "missing ripgrep warns with the install line" "warn  ripgrep present — the vet-external-agent-content scans need the rg binary: sudo apt install ripgrep"
 has "missing python3 warns with the install line" "warn  python3 present — /reflect and /context-audit run Python 3 scripts: sudo apt install python3"
@@ -241,7 +253,7 @@ printf '#!/bin/sh\n' >"$tmp/withsc/shellcheck"
 printf '#!/bin/sh\n' >"$tmp/withsc/rg"
 printf '#!/bin/sh\necho 3.12.1\n' >"$tmp/withsc/python3"
 chmod +x "$tmp/withsc/shellcheck" "$tmp/withsc/rg" "$tmp/withsc/python3"
-out="$(PATH="$tmp/withsc:$tmp/nosc" run)"
+out="$(PATH="$tmp/withsc:$nosc" run)"
 has "shellcheck on PATH is ok" "ok  shellcheck present — $tmp/withsc/shellcheck"
 has "rg on PATH is ok" "ok  ripgrep present — $tmp/withsc/rg"
 has "python3 that runs is ok with its version" "ok  python3 present — Python 3.12.1"
@@ -417,8 +429,8 @@ js="$(run --json)"
 if [ "$(jq -r '.[] | "\(.status)  \(.check) — \(.detail)"' <<<"$js" 2>&1)" = "$text" ]; then echo "PASS --json holds every text line"
 else fail=1; printf 'FAIL --json differs from the text run:\n%s\n' "$js"; fi
 mkdir -p "$tmp/nojq"
-without "$tmp/nojq" jq
-js="$(PATH="$tmp/nojq" run --json)"
+nojq="$(without "$tmp/nojq" jq)"
+js="$(PATH="$nojq" run --json)"
 if jq -e 'any(.[]; .status == "missing" and .check == "jq >= 1.6") and any(.[]; .check == "other checks")' <<<"$js" >/dev/null 2>&1
 then echo "PASS --json without jq is valid JSON"; else fail=1; printf 'FAIL --json without jq:\n%s\n' "$js"; fi
 rm -f "$proj/.claude/settings.local.json"
@@ -483,7 +495,7 @@ if grep -qF 'glab auth' <<<"$out" && ! grep -qF 'grp/proj' <<<"$out" && ! grep -
 else fail=1; printf 'FAIL facts gitlab mask:\n%s\n' "$out"; fi
 cp "$tmp/config.keep" "$proj/.agent-kit/config.json"
 git -C "$proj" remote remove origin
-out="$(PATH="$tmp/stub:$tmp/nojq" upd check)"; rc=$?
+out="$(PATH="$tmp/stub:$nojq" upd check)"; rc=$?
 if [ "$rc" = 1 ] && grep -q "jq is missing" <<<"$out"; then echo "PASS kit-update without jq: exit 1, never 'current'"
 else fail=1; printf 'FAIL kit-update without jq (%s):\n%s\n' "$rc" "$out"; fi
 
@@ -698,11 +710,11 @@ out="$(run)"
 has "companion update says to vet" "warn  companion:ponytail — update available (1.0.0 -> 1.1.0): claude plugin marketplace update ponytail; claude plugin update ponytail@ponytail (vet before installing: the new version may be past the vetted ref)"
 
 # Node.js >= 24: the hooks run on it; missing or older is a missing line with the OS install hint
-without "$tmp/nonode" node
-out="$(PATH="$tmp/nonode" run --tools)"
+nonode="$(without "$tmp/nonode" node)"
+out="$(PATH="$tmp/linux:$nonode" run --tools)"
 has "node absent: missing with the install hint" "missing  Node.js >= 24 — install Node.js 24 or later (install Node.js 24 from your distro or NodeSource, or nodejs.org / nvm (nvm install 24)); the agent-kit hooks run on it"
 mkdir -p "$tmp/oldnode" && printf '#!/bin/sh\necho v22.11.0\n' >"$tmp/oldnode/node" && chmod +x "$tmp/oldnode/node"
-out="$(PATH="$tmp/oldnode:$tmp/nonode" run --tools)"
+out="$(PATH="$tmp/oldnode:$nonode" run --tools)"
 has "node 22: missing, too old" "missing  Node.js >= 24 — v22.11.0 is too old"
 out="$(run --tools)"
 has "node 24+: ok" "ok  Node.js >= 24 — v"

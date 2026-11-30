@@ -1,6 +1,6 @@
 {
   "name": "ak-git",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Ship, merge and sync commands; a SessionStart hook (startup, clear) removes worktrees whose work has landed",
   "dependencies": [
     "ak-quality@agent-kit"

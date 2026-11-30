@@ -11,7 +11,7 @@ argument-hint: <fact> | intake <file or pasted text> | customers
 $ARGUMENTS
 ```
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/business-record.md` and follow its rules. Read
+Read `${CLAUDE_SKILL_DIR}/references/business-record.md` and follow its rules. Read
 `docs/business/record/company.md` and `docs/business/record/insights.md` when present.
 
 ## A fact (default)
@@ -34,7 +34,7 @@ A fact that contradicts another record file is a `clarify-first` C-item before a
 
 ## `customers`
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/evidence-methods.md` (what each method writes back), then
+Read `${CLAUDE_SKILL_DIR}/references/evidence-methods.md` (what each method writes back), then
 rebuild `record/insights.md` from the interview notes and survey reports in `raw/` or pasted here.
 First list the beliefs held going in (from `ideas/` and `company.md`), so the notes are read
 against them.

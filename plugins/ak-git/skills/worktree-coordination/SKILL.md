@@ -34,7 +34,7 @@ Invoking `/commit-pr`, `/merge-pr`, `/sync` or a pipeline command IS the answer 
 
 The user may be mid-task in the checkout; a silent branch switch has broken their session before.
 
-The SessionStart hook `ak-cleanup-worktrees` (this plugin) removes clean, landed worktrees under `worktrees.root` (default `.claude/worktrees`) and their branches on startup/clear, pre-authorized like `/sync`; don't redo that by hand. Dirty or unlanded ones are only reported: relay that list, never act on it unasked.
+If the ak-git plugin is installed, its SessionStart hook `ak-cleanup-worktrees` removes clean, landed worktrees under `worktrees.root` (default `.claude/worktrees`) and their branches on startup/clear, pre-authorized like `/sync`; don't redo that by hand. Dirty or unlanded ones are only reported: relay that list, never act on it unasked.
 
 ## Broken dependency symlinks after worktree deletion
 

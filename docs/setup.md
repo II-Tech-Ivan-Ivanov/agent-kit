@@ -25,7 +25,7 @@ whatever is missing.
 | gh | `merge-pr`, `sync`, `release` | [cli.github.com](https://cli.github.com) | `brew install gh` | `winget install GitHub.cli` |
 | glab | the same, on a GitLab project (section 12) | `sudo snap install glab`, then `sudo snap connect glab:password-manager-service` | `brew install glab` | `winget install GLab.GLab` |
 | tmux | ak-team only | `sudo apt install tmux` | `brew install tmux` | WSL only |
-| Node.js >= 24 | every hook and kit command (required): they are TypeScript run by Node's own type stripping | your distro or NodeSource, or nodejs.org / `nvm install 24` | `brew install node@24` | `winget install OpenJS.NodeJS.LTS` |
+| Node.js >= 24 | every hook and kit command (required): they are TypeScript run by Node's own type stripping | your distro or NodeSource, or nodejs.org / `nvm install 24` | `brew install node` | `winget install OpenJS.NodeJS.LTS` |
 | Claude Code >= 2.1.139 | the hooks, registered in exec form (`command` + `args`, no shell) (required) | `claude update` | `claude update` | `claude update` |
 
 **Windows:** Windows does not show which folder another program works in. So session-start cleanup
@@ -178,6 +178,8 @@ A project trims an entry with `"companions": { "<name>": false }` in `.agent-kit
 (shown as unvetted).
 
 ## 9. Project profile
+
+Every key, hook switch and environment variable, with examples: [CONFIGURATION.md](../CONFIGURATION.md).
 
 A project describes itself in `.agent-kit/config.json` (committed) and optionally `.agent-kit/config.local.json` (gitignored, per machine). Both must be a valid JSON object. Known top-level keys: `protectedBranches`, `branchStrategy`, `release`, `guardrails`, `qualityGates`, `worktrees`, `git`, `review`, `iUseOrca`, `teams`, `skills`, `companions`, `context`, `contextBudgets`, `spec`, `reflect` (each plugin README names the keys it reads). Hooks ignore unknown keys and the team resolver warns about them; `ak-doctor` names each unknown key, nested ones too (`git.forgeHots`), with the closest known key ("did you mean `git.forgeHost`?"). A missing key means the asset that reads it does nothing.
 

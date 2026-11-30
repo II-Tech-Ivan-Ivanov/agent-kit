@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 (2026-11-30)
+
+### Changed
+
+- `code-review-semantic` works on its own (a Skills CLI install copies only its folder): without `ak-check-all` on
+  PATH it takes the change set from `git diff --name-only <base>...HEAD` plus uncommitted and untracked files, and
+  skips the per-path checklists.
+
 ## 0.1.0 (2026-11-30)
 
 ### Fixed

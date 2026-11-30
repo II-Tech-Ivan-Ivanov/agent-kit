@@ -6,8 +6,8 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
-import { gitBash } from "../plugins/ak-guard/src/lib.ts";
+import { delimiter, join, relative, resolve } from "node:path";
+import { gitBash, which } from "../plugins/ak-guard/src/lib.ts";
 
 const args = process.argv.slice(2);
 let root = resolve(import.meta.dirname, "..");
@@ -15,12 +15,21 @@ if (args[0] === "--root") {
   root = resolve(args[1]);
   args.splice(0, 2);
 }
-const KEYS = ["hook", "setup", "config", "localConfig", "env", "payload", "expect", "reasonContains", "noContext", "shown", "shownLacks", "description", "sweep"];
+const KEYS = ["hook", "setup", "config", "localConfig", "env", "payload", "expect", "reasonContains", "noContext", "shown", "shownLacks", "description", "sweep", "os"];
 const TIMEOUT = 1000 * Number(process.env.AK_HOOK_TIMEOUT || 60);
 const JOBS = Math.max(1, Number(process.env.AK_PARALLEL_JOBS) || Math.floor(availableParallelism() / 2) || 1);
 const WIN = process.platform === "win32";
 const slash = (p) => p.replaceAll("\\", "/"); // {{PROJ}} lands in bash setup lines: no backslashes
 const BASH = gitBash(); // setup lines run in bash: AK_BASH, else Git Bash on Windows, never the WSL launcher
+// setsid (util-linux) for fixture setups that start a detached process; macOS and Git Bash have none, perl does the
+// same (as scripts/test-hooks.sh). Setup lines find it first on PATH.
+const STUBS = mkdtempSync(join(tmpdir(), "ak-hookstub-"));
+if (!which("setsid"))
+  writeFileSync(
+    join(STUBS, "setsid"),
+    `#!/bin/sh\nexec perl -MPOSIX -e 'POSIX::setsid() > 0 or do { exit if fork; POSIX::setsid() }; exec @ARGV or die "setsid: $ARGV[0]: $!\\n"' "$@"\n`,
+    { mode: 0o755 },
+  );
 
 // ported: "plugins/<p>/hooks/<check>.sh" (the fixture's hook name) -> { pluginRoot, check, events }
 const ported = new Map();
@@ -84,9 +93,11 @@ async function runCase(f, fx, label) {
   const rel = label ?? slash(relative(root, f));
   if (
     !fx || typeof fx !== "object" || typeof fx.hook !== "string" || !fx.payload || typeof fx.payload !== "object" ||
-    !["deny", "ask", "block", "pass"].includes(fx.expect) || Object.keys(fx).some((k) => !KEYS.includes(k))
+    !["deny", "ask", "block", "pass"].includes(fx.expect) || Object.keys(fx).some((k) => !KEYS.includes(k)) ||
+    ("os" in fx && (!Array.isArray(fx.os) || !fx.os.length || fx.os.some((o) => !["linux", "darwin", "win32"].includes(o))))
   )
     return ["FAIL", rel, `invalid fixture: needs hook, payload, expect (deny|ask|block|pass); allowed keys ${JSON.stringify(KEYS)}`];
+  if (fx.os && !fx.os.includes(process.platform)) return ["SKIP", rel, `runs on ${fx.os.join(" ")} only`];
   const hook = ported.get(fx.hook);
   if (!hook) return ["FAIL", rel, `not a ported hook: ${fx.hook}`];
   const work = realpathSync(mkdtempSync(join(tmpdir(), "ak-hookfx-"))); // physical: macOS /var is /private/var, and git prints that
@@ -111,7 +122,7 @@ async function runCase(f, fx, label) {
       if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) || typeof v !== "string") return ["FAIL", rel, `bad env entry: ${k}`];
     }
     for (const cmd of subst(fx.setup ?? [], proj)) {
-      const r = await run(BASH, ["-c", cmd], { cwd: proj, env: { ...base, ...caseEnv, PATH: base.PATH } });
+      const r = await run(BASH, ["-c", cmd], { cwd: proj, env: { ...base, ...caseEnv, PATH: `${STUBS}${delimiter}${base.PATH}` } });
       if (r.code !== 0) return ["FAIL", rel, `setup failed: ${cmd} :: ${(r.out + r.err).split("\n").slice(-3).join(" ")}`];
     }
     if ("config" in fx || "localConfig" in fx) mkdirSync(join(proj, ".agent-kit"), { recursive: true });
@@ -208,15 +219,17 @@ await Promise.all(
     }
   }),
 );
+rmSync(STUBS, { recursive: true, force: true });
 let pass = 0;
 let fail = 0;
+let skip = 0;
 for (const [s, rel, detail] of results) {
-  s === "PASS" ? pass++ : fail++;
+  s === "PASS" ? pass++ : s === "SKIP" ? skip++ : fail++;
   console.log(`${s} ${rel}${detail ? ` — ${detail}` : ""}`);
 }
 if (!jobs.length) {
   fail++;
   console.log(`FAIL ${args.join(" ") || "tests/hooks"} — no cases of a ported hook found`);
 }
-console.log(`run-hook-fixtures: ${pass} passed, ${fail} failed (${files.length} cases, ${ported.size} ported hook(s), ${process.platform})`);
+console.log(`run-hook-fixtures: ${pass} passed, ${fail} failed, ${skip} skipped (${files.length} cases, ${ported.size} ported hook(s), ${process.platform})`);
 process.exitCode = fail ? 1 : 0;

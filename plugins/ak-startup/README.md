@@ -39,7 +39,10 @@ repository, no legal or tax maths, nothing is sent outside. How to run the cheap
 (interviews, surveys, experiments, probes; pass, fail and sample fixed first) is in
 `references/evidence-methods.md`, read by `startup.validate` on NEEDS EVIDENCE and by
 `startup.record customers`. The five document templates, each with its purpose, what it is not for
-and a Done-when line, and the check grades are in `references/doc-templates.md`.
+and a Done-when line, and the check grades are in `skills/startup.doc/references/doc-templates.md`.
+`startup.doc`, `startup.record` and `startup.brand` carry copies of the reference files they read in their own
+`references/`, so each works alone from a Skills CLI install; `references/` stays the one source and the
+`standalone-skills` gate fails when a copy differs.
 
 ## Executables
 
