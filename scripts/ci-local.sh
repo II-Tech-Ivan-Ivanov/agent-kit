@@ -67,10 +67,13 @@ gate_manifests() {
     jq -e '.version | type == "string"' "$dir/.claude-plugin/plugin.json" >/dev/null 2>&1 \
       || { bad=$((bad + 1)); echo "FAIL $name: plugin.json has no version"; }
   done < <(jq -r '.plugins[] | select(.source | type == "string") | [.name, .source] | @tsv' "$mp")
-  # the kit's own commits and PRs carry no AI attribution (SPEC §9.3); selftest-gates.sh runs this filter
+  # the kit's own commits and PRs carry no AI attribution (SPEC §9.3); selftest-gates.sh runs this filter.
+  # The public tree has no .claude/ (SPEC §9.1): there the commit-attribution gate alone enforces it.
   local no_attr='.attribution | .commit == "" and .pr == "" and .sessionUrl == false'
-  jq -e "$no_attr" "$ROOT/.claude/settings.json" >/dev/null 2>&1 \
-    || { bad=$((bad + 1)); echo "FAIL .claude/settings.json: keep \"attribution\": {\"commit\": \"\", \"pr\": \"\", \"sessionUrl\": false}"; }
+  if [ ! -d "$ROOT/.claude" ]; then echo "manifests: attribution check skipped, no .claude/ in this tree"
+  elif ! jq -e "$no_attr" "$ROOT/.claude/settings.json" >/dev/null 2>&1; then
+    bad=$((bad + 1)); echo "FAIL .claude/settings.json: keep \"attribution\": {\"commit\": \"\", \"pr\": \"\", \"sessionUrl\": false}"
+  fi
   echo "manifests: $bad failure(s)"
   [ "$bad" = 0 ]
 }
