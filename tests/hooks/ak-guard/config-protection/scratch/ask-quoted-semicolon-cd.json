@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "A cd inside a quoted word is data, not a command.",
+  "setup": [
+    "mkdir -p {{PROJ}}/.claude {{PROJ}}/src {{PROJ}}/../claude-tmp/claude-$(id -u)/s/proj && echo {} > {{PROJ}}/.claude/settings.json && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo x\";cd\" {{PROJ}}/../ct/s && echo '{}' > .claude/settings.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask"
+}

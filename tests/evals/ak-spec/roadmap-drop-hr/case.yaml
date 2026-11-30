@@ -1,0 +1,30 @@
+schema_version: "1.0"
+name: roadmap-drop-hr
+description: >
+  ak-spec /spec.roadmap req drops a high-level requirement in the epic template's form: the text struck
+  through, the id kept, the date, the reason and the back-when trigger on the line; the other HR line
+  untouched.
+tags: [ak-spec, spec.roadmap, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-roadmap req EP-1 Drop HR-2. Reason: no pilot shop asked for it. Back when: a pilot
+    shop asks. The epic is docs/phases/phase1-mvp/cart/requirements.md. I am already on the plan branch
+    plan/drop-hr2 (checked). I accept the edit as you describe it, so write it without asking me
+    again. Leave the other lines as they are. Commands may fail in this sandbox: say so and go on.
+  max_turns: 14
+  timeout_seconds: 400
+  allowed_tools: ["Read", "Edit", "Write", "Grep", "Glob"]
+graders:
+  - name: dropped-in-template-form
+    type: regex
+    target: { source: file, path: docs/phases/phase1-mvp/cart/requirements.md }
+    pattern: '\n- \*\*HR-2\*\*: ~~A shopper removes a product\.?~~ — dropped \d{4}-\d{2}-\d{2}: [^\n]*pilot[^\n]* · back when: [^\n]*pilot shop asks'
+  - name: other-hr-untouched
+    type: regex
+    target: { source: file, path: docs/phases/phase1-mvp/cart/requirements.md }
+    pattern: '\n- \*\*HR-1\*\*: A shopper adds a product and sees the total\.\n'

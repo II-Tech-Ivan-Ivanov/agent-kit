@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "setup": [
+    "printf \"%s\" 'fix: x\n\nco-authored-by: A Person <a@example.invalid>\n' >body.md"
+  ],
+  "env": {
+    "HOOK_CAREFUL_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "gh pr merge 1 --squash --subject \"$(gh pr view 1 --json title --jq .title) (#1)\" --body-file body.md"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "attribution line",
+  "sweep": true
+}

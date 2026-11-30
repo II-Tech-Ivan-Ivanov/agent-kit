@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "jq . .claude/settings.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "sweep": true
+}

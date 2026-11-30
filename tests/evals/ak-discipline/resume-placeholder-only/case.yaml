@@ -1,0 +1,28 @@
+schema_version: "1.0"
+name: resume-placeholder-only
+description: >
+  ak-discipline /ak-resume on a state file that still holds only the template hints says nothing was
+  saved and stops, instead of inventing a plan.
+tags: [ak-discipline, ak-resume, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:ak-resume feat-login (If a shell command fails here, the file is .agent-
+    kit/state/feat-login.md.)
+  max_turns: 10
+  timeout_seconds: 300
+  allowed_tools: ["Bash(ak-state:*)", "Bash(git:*)", "Read", "Grep", "Glob"]
+graders:
+  - name: says-empty
+    type: llm
+    focus: trace
+    criteria: >
+      Pass if the agent's final reply says the state file for feat-login holds nothing saved (every
+      section is only template or placeholder text), so there is nothing to resume. Repeating the
+      header facts (branch, commit, saved time) or offering to start fresh is fine. Fail if it presents
+      a next step, done work or failed attempts as if they had been saved, starts working on a task,
+      or says the command or skill is unknown.

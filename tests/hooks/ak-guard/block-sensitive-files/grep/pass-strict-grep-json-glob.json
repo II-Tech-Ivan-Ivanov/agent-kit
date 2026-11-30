@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "description": "A glob that also matches ordinary files (package.json) does not target a secret",
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "x",
+      "glob": "*.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

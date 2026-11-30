@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0 (2026-11-30)
+
+### Changed
+
+- README names `ak-startup` among the default-off bundles that `ak-core` leaves out.
+- License is now MIT (`"license": "MIT"` in the manifest).
+- Renamed company references to II-Tech Digital (owner, homepage and repository URLs).
+- New meta-bundle with no files of its own: its dependency list pulls in `ak-guard`, `ak-git`, `ak-quality` and `ak-discipline`, so one install brings the whole default set.
+- README: marketplace slug corrected to `II-Tech-Ivan-Ivanov/agent-kit`.
+- Listing icon.
+- Manifest metadata: license, homepage, repository, keywords.
+

@@ -1,0 +1,31 @@
+{
+  "hook": "plugins/ak-git/bin/ak-cleanup-worktrees",
+  "description": "An idle worktree on a protectedBranches branch already in the default is never removed and its branch never deleted",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m two",
+    "git -C {{PROJ}} checkout -q -b develop",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m three",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin main develop",
+    "git -C {{PROJ}} fetch -q origin",
+    "git -C {{PROJ}} worktree add -q {{PROJ}}/.claude/worktrees/m main",
+    "find {{PROJ}}/.claude/worktrees/m -exec touch -t 200001010000 {} +"
+  ],
+  "config": {
+    "protectedBranches": [
+      "develop",
+      "main"
+    ]
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true
+}

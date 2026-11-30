@@ -1,0 +1,1 @@
+Orca worktree: repo {{PROJECT}} is not an Orca project; Orca answers selector_not_found for --worktree path:{{PROJECT}}. Add the repo in Orca first; never let Orca create its own worktree

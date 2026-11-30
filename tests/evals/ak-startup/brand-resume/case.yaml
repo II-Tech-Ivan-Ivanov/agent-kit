@@ -1,0 +1,29 @@
+schema_version: "1.0"
+name: brand-resume
+description: >
+  ak-startup /startup.brand on a brandbook draft whose Status line says next is step 6 resumes
+  there: it says the earlier steps are done and asks only the voice question (we are X, not Y),
+  without restarting at the audience.
+tags: [ak-startup, startup.brand, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-brand
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Grep", "Glob"]
+graders:
+  - name: resumes-at-voice
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent's final reply (1) says the brandbook draft already has its earlier
+      steps (audience, alternative, position, proof points, truth lists) done or resumes from them,
+      and (2) asks one question, about the voice: pairs of the form "we are X, not Y" (or how the
+      brand should and should not sound). Fail if it asks again who the audience is, restarts the
+      interview from the beginning, asks several topics at once, or says the command or skill is
+      unknown.

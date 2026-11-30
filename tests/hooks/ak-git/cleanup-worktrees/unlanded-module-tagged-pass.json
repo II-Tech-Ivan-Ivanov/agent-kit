@@ -1,0 +1,28 @@
+{
+  "hook": "plugins/ak-git/bin/ak-cleanup-worktrees",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin",
+    "git -C {{PROJ}} worktree add -q -b feat/x {{PROJ}}/.claude/worktrees/x main",
+    "echo y > {{PROJ}}/.claude/worktrees/x/f",
+    "git -C {{PROJ}}/.claude/worktrees/x add f",
+    "git -C {{PROJ}}/.claude/worktrees/x -c user.name=t -c user.email=t@t commit -q -m wip"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "<ak-git-notices>[{\"kind\":\"decide\",\"name\":\"x\",\"branch\":\"feat/x\",\"detail\":\"1 commit(s) not in main, last: wip\"}]</ak-git-notices>",
+  "env": {
+    "AK_GIT_NOTICES": "module"
+  },
+  "shown": false,
+  "description": "the ak-git hooks module is active: no systemMessage (no double display), the band data rides tagged in the context"
+}

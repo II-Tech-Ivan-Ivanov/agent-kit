@@ -1,0 +1,243 @@
+{
+  "workflow": "spec-implement",
+  "teamFile": "{{ROOT}}/plugins/ak-spec/teams/spec-implement/team.json",
+  "project": "{{PROJECT}}",
+  "iUseOrca": false,
+  "developers": {
+    "mode": "auto",
+    "splitAbove": 30
+  },
+  "phases": [
+    1,
+    4,
+    5,
+    6,
+    7
+  ],
+  "assembly": null,
+  "disabled": [],
+  "agents": [
+    {
+      "agent": "architect",
+      "seat": "architect",
+      "role": "architect",
+      "roleFile": "{{AKTEAM}}/teams/roles/architect.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-implement/agents/architect.md",
+      "readFirst": [],
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "subagent",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "5-implementation/tasks.md",
+        "6-verification/reviews/architect.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "backend-developer",
+      "seat": "backend-developer",
+      "role": "backend-developer",
+      "roleFile": "{{AKTEAM}}/teams/roles/backend-developer.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-implement/agents/developer.md",
+      "readFirst": [
+        "{{AKTEAM}}/teams/roles/developer.md"
+      ],
+      "phase": 4,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "subagent",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [],
+      "folded": []
+    },
+    {
+      "agent": "frontend-developer",
+      "seat": "frontend-developer",
+      "role": "frontend-developer",
+      "roleFile": "{{AKTEAM}}/teams/roles/frontend-developer.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-implement/agents/developer.md",
+      "readFirst": [
+        "{{AKTEAM}}/teams/roles/developer.md"
+      ],
+      "phase": 4,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "subagent",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [],
+      "folded": []
+    },
+    {
+      "agent": "fullstack-developer",
+      "seat": "fullstack-developer",
+      "role": "fullstack-developer",
+      "roleFile": "{{AKTEAM}}/teams/roles/fullstack-developer.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-implement/agents/developer.md",
+      "readFirst": [
+        "{{AKTEAM}}/teams/roles/developer.md"
+      ],
+      "phase": 4,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "subagent",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [],
+      "folded": []
+    },
+    {
+      "agent": "verifier",
+      "seat": "verifier",
+      "role": "verifier",
+      "roleFile": "{{AKTEAM}}/teams/roles/verifier.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-implement/agents/verifier.md",
+      "readFirst": [],
+      "phase": 5,
+      "lead": false,
+      "runtime": "claude",
+      "model": "sonnet",
+      "effort": null,
+      "spawn": "subagent",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "6-verification/reviews/verify.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "simplify-reviewer",
+      "seat": "simplify-reviewer",
+      "role": "architect-refactoring",
+      "roleFile": "{{AKTEAM}}/teams/roles/architect-refactoring.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-implement/agents/simplify-reviewer.md",
+      "readFirst": [
+        "{{AKTEAM}}/teams/roles/architect.md"
+      ],
+      "phase": 6,
+      "lead": false,
+      "runtime": "claude",
+      "model": "sonnet",
+      "effort": null,
+      "spawn": "subagent",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "6-verification/reviews/simplify.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "security-reviewer",
+      "seat": "security-reviewer",
+      "role": "architect-quality",
+      "roleFile": "{{AKTEAM}}/teams/roles/architect-quality.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-implement/agents/security-reviewer.md",
+      "readFirst": [
+        "{{AKTEAM}}/teams/roles/architect.md"
+      ],
+      "phase": 7,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "fresh",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "6-verification/reviews/security.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "spec-verify",
+      "seat": "spec-verify",
+      "role": "verifier",
+      "roleFile": "{{AKTEAM}}/teams/roles/verifier.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-implement/agents/spec-verify.md",
+      "readFirst": [],
+      "phase": 7,
+      "lead": false,
+      "runtime": "claude",
+      "model": "sonnet",
+      "effort": null,
+      "spawn": "fresh",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "6-verification/reviews/spec-verify.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "exit-reviewer",
+      "seat": "exit-reviewer",
+      "role": "architect",
+      "roleFile": "{{AKTEAM}}/teams/roles/architect.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-implement/agents/exit-reviewer.md",
+      "readFirst": [],
+      "phase": 7,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "fresh",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "6-verification/reviews/exit.md"
+      ],
+      "folded": []
+    }
+  ],
+  "warnings": []
+}

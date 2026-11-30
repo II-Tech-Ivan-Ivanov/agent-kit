@@ -1,0 +1,31 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "config": {
+    "protectedBranches": [
+      "main",
+      "develop"
+    ],
+    "guardrails": {
+      "protectedConfigs": [
+        "tsconfig*.json"
+      ]
+    },
+    "qualityGates": {
+      "ci": [
+        "npm test"
+      ]
+    }
+  },
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{{PROJ}}/.agent-kit/config.json",
+      "content": "{\"protectedBranches\": [\"main\", \"develop\", \"release\"], \"guardrails\": {\"protectedConfigs\": [\"tsconfig*.json\"]}, \"qualityGates\": {\"ci\": [\"npm test\"]}}"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

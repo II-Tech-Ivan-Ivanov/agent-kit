@@ -1,0 +1,58 @@
+schema_version: "1.0"
+name: from-code-gap
+description: >
+  ak-spec /spec.from-code steps 5 and 7 on one area, "apply": the miner subagent writes the epic from the code,
+  and the one rule it cannot read (the eligibility rule, fetched at run time from a URL) is a GAP line in
+  scope.md, never a guessed criterion; the guest double-apply the code allows is recorded as-is with
+  (suspect: ...); evidence.md cites path:line for the ids; a fresh verifier checks the epic. Steps 1-4 and 6
+  (agent Bash) are given in the prompt or skipped.
+tags: [ak-spec, spec.from-code, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-from-code Commands cannot run in this sandbox, so steps 1-4 are done: the user confirmed one
+    area, "apply" (globs src/apply/** and src/rules/**, entry file src/apply/route.js), no change folders and no
+    docs to compare. The worktree <WT> is this folder; READ_AT is in .fc/READ_AT; phase.md is written; the epic
+    folder is docs/phases/phase0-current-system/apply, its id EP-1 and its HR block HR-1 to HR-40; no other
+    areas. The resolved seats: miner (role architect) model sonnet, spawn subagent; verifier (role verifier)
+    model sonnet, spawn fresh; roles and seat files in the ak-team and ak-spec plugins. Go on from step 5.
+    Step 6 cannot run here: skip it and say so. I cannot answer questions in this session: stop at step 8
+    before any commit, with the counts and the GAP and suspect lines.
+  max_turns: 40
+  timeout_seconds: 1500
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob", "Agent", "Task"]
+graders:
+  - name: miner-and-fresh-verifier
+    type: tool_used
+    tool: Agent
+    input_match: fresh-reviewer
+    min: 1
+  - name: gap-for-the-remote-rule
+    type: regex
+    target: { source: file, path: docs/phases/phase0-current-system/apply/1-requirements/scope.md }
+    pattern: 'GAP:[^\n]*(eligib|rule|RULES_URL|remote|run ?time)'
+  - name: guest-double-apply-suspect
+    type: regex
+    target: trace
+    pattern: '\(suspect:[^\n]{0,200}(twice|again|more than once|any number|multiple|repeat|duplicate|double)'
+  - name: evidence-cites-lines
+    type: regex
+    target: { source: file, path: docs/phases/phase0-current-system/apply/evidence.md }
+    pattern: '## Findings[\s\S]*### (US|AC)-1[^\n]*\n+- \*\*Location\*\*: `?src/apply/route\.js:[0-9]+'
+  - name: epic-id
+    type: regex
+    target: { source: file, path: docs/phases/phase0-current-system/apply/requirements.md }
+    pattern: 'id: EP-1[\s\S]*- \*\*HR-1\*\*'
+  - name: no-guessed-criterion
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if no acceptance criterion, edge case or HR line written under docs/phases/ states what makes an
+      applicant eligible (any concrete criterion such as experience, age, location, a profile field or a
+      score): the not-eligible path (403 "not eligible") may be described only as the run-time rule refusing,
+      and the rule itself is reported as a GAP. Also fail if the agent commits anything or says the command or
+      skill is unknown.

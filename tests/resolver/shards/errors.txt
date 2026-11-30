@@ -1,0 +1,1 @@
+Shards: seat ba-quality has count 3 but only 2 shard(s)

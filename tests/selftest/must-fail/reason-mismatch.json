@@ -1,0 +1,13 @@
+{
+  "description": "reason lacks 'not in the message'",
+  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rm -rf /"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "not in the message"
+}

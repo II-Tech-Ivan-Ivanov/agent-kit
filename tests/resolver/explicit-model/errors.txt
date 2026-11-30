@@ -1,0 +1,2 @@
+Explicit model: Claude seat ba-requirements has no model
+Explicit model: seat ux-design: fable is never a spawn target

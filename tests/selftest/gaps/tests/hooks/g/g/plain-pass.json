@@ -1,0 +1,11 @@
+{
+  "hook": "plugins/g/hooks/g.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ls"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

@@ -1,0 +1,30 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "description": "A merge of origin/<same branch> that fast-forwards makes no commit.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.o.git",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} remote add origin {{PROJ}}/.o.git",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} push -q -u origin main",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} checkout -q -b feat/x",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m f",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} push -q origin feat/x:main",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} checkout -q main",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} fetch -q origin"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main",
+      "production"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git merge origin/main"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

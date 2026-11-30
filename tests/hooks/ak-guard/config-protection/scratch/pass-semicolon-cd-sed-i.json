@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "A mktemp template dir, `cd $t/g;` (no &&), then writes and sed -i relative to it.",
+  "setup": [
+    "mkdir -p {{PROJ}}/../claude-tmp/claude-$(id -u)/s && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "config": {},
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "t=$(mktemp -d {{PROJ}}/../ct/ckXXXX); mkdir -p $t/g/.agent-kit; cd $t/g; printf '{\"qualityGates\":{\"ci\":[{\"run\":\"printf %s \\\"${X:-}\\\" | grep -c a\"}]}}' > .agent-kit/config.json; sed -i 's/a/b/' .agent-kit/config.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

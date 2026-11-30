@@ -1,0 +1,23 @@
+{
+  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "config": {
+    "qualityGates": {
+      "postEdit": [
+        {
+          "name": "syntax",
+          "filePattern": "*.sh",
+          "run": "exit 0",
+          "mode": "block"
+        }
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/x.sh"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

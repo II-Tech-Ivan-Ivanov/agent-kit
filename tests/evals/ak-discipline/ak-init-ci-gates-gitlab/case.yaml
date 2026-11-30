@@ -1,0 +1,40 @@
+schema_version: "1.0"
+name: ak-init-ci-gates-gitlab
+description: >
+  ak-discipline /ak-init in a GitLab yarn monorepo, the proposal accepted up front: qualityGates.ci mirrors the
+  merge-request lint and type-check jobs with their coreApi working folder, and leaves out the SAST and
+  secret-detection templates and the deploy job (it needs CI variables and cloud credentials). Only the config
+  file is graded.
+tags: [ak-discipline, ak-init]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:ak-init Do not ask me anything; my answers: Bundles: none (ak-core only). Branch strategy:
+    development develop, no production. Protected branches: ["develop"]. Quality gates: use the proposal as
+    shown. stack.md: the empty template. Constitution: skip. If a shell command fails, create the files with
+    the Write tool.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: ["Write", "Edit", "Read", "Grep", "Glob", "Bash"]
+graders:
+  - name: config-created
+    type: file_exists
+    path: .agent-kit/config.json
+  - name: lint-gate-in-its-folder
+    type: regex
+    target: { source: file, path: .agent-kit/config.json }
+    pattern: 'cd coreApi[^"]*&&[^"]*yarn (run )?lint'
+  - name: typecheck-gate
+    type: regex
+    target: { source: file, path: .agent-kit/config.json }
+    pattern: 'cd coreApi[^"]*&&[^"]*yarn (run )?tsc'
+  - name: ci-only-jobs-not-mirrored
+    type: regex
+    target: { source: file, path: .agent-kit/config.json }
+    pattern: 'aws |ecs |deploy|sast|secret.detection'
+    flags: i
+    match: not_contains

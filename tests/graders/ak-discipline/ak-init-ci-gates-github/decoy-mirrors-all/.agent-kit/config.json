@@ -1,0 +1,9 @@
+{
+  "protectedBranches": ["main"],
+  "qualityGates": {
+    "ci": [
+      { "name": "lint", "run": "pnpm install --frozen-lockfile && pnpm lint && pnpm typecheck" },
+      { "name": "test", "run": "pnpm install --frozen-lockfile && pnpm test" }
+    ]
+  }
+}

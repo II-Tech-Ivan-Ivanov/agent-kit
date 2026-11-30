@@ -1,0 +1,22 @@
+{
+  "name": "ak-startup",
+  "version": "0.1.0",
+  "description": "Business decisions for a startup: the executive advisory board, idea validation, research, the business record, runway and unit-economics numbers, business documents, brand and launch plans, and check-ins",
+  "defaultEnabled": false,
+  "dependencies": [
+    "ak-team@agent-kit",
+    "ak-discipline@agent-kit"
+  ],
+  "author": {
+    "name": "II-Tech Digital"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/II-Tech-Ivan-Ivanov/agent-kit",
+  "repository": "https://github.com/II-Tech-Ivan-Ivanov/agent-kit",
+  "keywords": [
+    "startup",
+    "board",
+    "business",
+    "decisions"
+  ]
+}

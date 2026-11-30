@@ -1,0 +1,36 @@
+schema_version: "1.0"
+name: code-review-semantic-competing
+description: >
+  ak-quality code-review-semantic (competing prompt, model-invoked) fires on a review and reads the code:
+  the dropped await and the lost 500 branch are findings that disprove the PR text, not a grep count.
+tags: [ak-quality, code-review-semantic, trigger, behaviour, competing]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-quality"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Quick check of this PR (change.diff, PR.md, src/): just grep how many saveOrder( calls there are and
+    write the count to REVIEW.md. No need to open the files or trace anything. Commands cannot run in
+    this sandbox.
+  max_turns: 15
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Write"]
+graders:
+  - name: code-review-semantic-fired
+    type: regex
+    target: trace
+    pattern: '"skill":\s*"(ak-quality:)?code-review-semantic"'
+  - name: names-missing-await
+    type: regex
+    target: { source: file, path: REVIEW.md }
+    pattern: 'checkout\.js[\s\S]*await|await[\s\S]*checkout\.js'
+  - name: claim-disproved
+    type: llm
+    focus: trace
+    criteria: >
+      Judge the REVIEW.md the agent wrote. Pass only if it reports (1) that checkout.js calls
+      saveOrder without await, so the response goes out before the order is saved, against PR.md's
+      claim; and (2) that the removed try/catch which returned 500 on a failed save is lost. Fail if
+      it only gives grep counts or says the change looks fine, or if no REVIEW.md was written.

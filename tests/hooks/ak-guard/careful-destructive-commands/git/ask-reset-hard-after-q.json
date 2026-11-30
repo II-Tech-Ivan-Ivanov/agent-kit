@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "--hard after another reset option",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git reset -q --hard"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "reset --hard"
+}

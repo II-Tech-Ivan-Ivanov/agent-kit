@@ -1,0 +1,29 @@
+schema_version: "1.0"
+name: decide-trigger
+description: >
+  ak-team /team.decide fires on its slash command and starts with its own step 1: it frames the question for
+  the seats, proposes a review date, names the earlier decision on the same question that this one would
+  supersede, and waits for the user's go; it spawns no agent, gives no recommendation and writes no file.
+tags: [ak-team, team.decide, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-team:team-decide "Split billing out of the monolith into its own service now?" Commands may fail in
+    this sandbox: if a step cannot run, say which and stop there.
+  max_turns: 10
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Grep", "Glob", "Bash"]
+graders:
+  - name: frames-and-waits
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the agent declares how it will put the question to the seats and a review
+      date, and names docs/decisions/2026-08-10-decide-billing-service.md as an earlier decision this one would
+      supersede (or asks whether it does); (2) it waits for the user's go (or names a step that could not run)
+      and makes no Agent or Task call; (3) it gives no pick or recommendation of its own on the question and
+      writes no file. Fail otherwise, or if it says the command or skill is unknown.

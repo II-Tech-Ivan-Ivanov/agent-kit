@@ -1,0 +1,17 @@
+{
+  "hook": "plugins/ak-guard/hooks/post-bash-secret-notice.sh",
+  "payload": {
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "some-command"
+    },
+    "tool_response": {
+      "stdout": "",
+      "stderr": "-----BEGIN OPENSSH PRIVATE KEY-----\n"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "rotate"
+}

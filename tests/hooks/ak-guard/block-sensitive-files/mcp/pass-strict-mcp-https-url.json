@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "description": "Only file:// URIs are local files",
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "mcp__web__fetch",
+    "tool_input": {
+      "url": "https://example.com/.env"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

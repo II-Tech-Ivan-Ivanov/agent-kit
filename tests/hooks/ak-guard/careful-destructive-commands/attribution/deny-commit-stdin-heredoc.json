@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "env": {
+    "HOOK_CAREFUL_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -F - <<'EOF'\nfix: x\n\nCo-authored-by: A Person <a@example.invalid>\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "attribution line",
+  "sweep": true
+}

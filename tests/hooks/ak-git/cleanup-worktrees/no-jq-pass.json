@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-git/bin/ak-cleanup-worktrees",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir {{PROJ}}/.nojq && IFS=: read -ra ds <<<\"$PATH\" && for d in \"${ds[@]}\"; do [ -d \"$d\" ] && ln -s \"$d\"/* {{PROJ}}/.nojq/ 2>/dev/null; done; rm -f {{PROJ}}/.nojq/jq"
+  ],
+  "env": {
+    "PATH": "{{PROJ}}/.nojq"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "description": "Without jq the SessionStart upkeep exits 0 (fails open, constitution I), never a hook error at every session start"
+}

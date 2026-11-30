@@ -1,0 +1,15 @@
+{
+  "description": "setup failed",
+  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "setup": [
+    "false"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ls"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

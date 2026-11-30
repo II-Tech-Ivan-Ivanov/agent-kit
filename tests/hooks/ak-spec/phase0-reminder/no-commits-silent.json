@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-spec/hooks/phase0-reminder.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "config": {},
+  "payload": {
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "session_id": "s1",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true,
+  "description": "no commits: no code to read, silent"
+}

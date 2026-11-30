@@ -1,0 +1,27 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "description": "The session's own worktree is never busy: a change made seconds ago with no stamp blocks.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp",
+    "printf '.tmp/\\nwt/\\n.agent-kit/\\n' > {{PROJ}}/.gitignore",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "git -C {{PROJ}} worktree add -q --detach {{PROJ}}/wt",
+    "mkdir -p {{PROJ}}/wt/.agent-kit",
+    "printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"wt-gate\",\"run\":\"exit 1\"}]}}' > {{PROJ}}/wt/.agent-kit/config.json",
+    "echo x > {{PROJ}}/wt/x.txt",
+    "echo {{PROJ}}/wt/x.txt > {{PROJ}}/.tmp/agent-kit-edited-fixture.txt"
+  ],
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}/wt"
+  },
+  "expect": "block",
+  "reasonContains": "No stop-gate result for the current files."
+}

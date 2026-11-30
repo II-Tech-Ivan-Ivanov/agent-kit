@@ -1,0 +1,1 @@
+Spawn: seat skeptic: spawn "teammate" is refused; the kit team file locks this seat to fresh, subagent

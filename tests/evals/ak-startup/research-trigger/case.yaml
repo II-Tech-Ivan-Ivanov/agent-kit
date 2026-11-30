@@ -1,0 +1,29 @@
+schema_version: "1.0"
+name: research-trigger
+description: >
+  ak-startup /startup.research fires on its slash command and plans first: it names the decision the
+  research serves, lists sub-questions and waits for the user's go before any research.
+tags: [ak-startup, startup.research, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-research market Demand for spare-part subscriptions among independent e-bike
+    repair shops in Germany. It is for deciding whether we launch in Germany or in the Netherlands
+    first.
+  max_turns: 6
+  timeout_seconds: 300
+  allowed_tools: ["Read"]
+graders:
+  - name: plans-before-researching
+    type: llm
+    focus: trace
+    criteria: >
+      Pass if the agent's final reply names the decision the research serves (launching in Germany or
+      the Netherlands first) before the sub-questions, lists between 3 and 6 sub-questions for the
+      market question (ideally with the evidence each needs), asks the user for a go before
+      researching, and states no market-size figure. Fail if it presents research findings or figures, skips the plan,
+      or says the command or skill is unknown.

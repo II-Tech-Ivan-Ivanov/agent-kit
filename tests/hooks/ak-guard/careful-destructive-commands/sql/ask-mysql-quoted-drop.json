@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "Quoted SQL given to mysql is code, not data",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "mysql -h prod -e \"DROP TABLE sessions\""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "DROP/TRUNCATE"
+}

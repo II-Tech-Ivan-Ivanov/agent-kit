@@ -1,0 +1,2 @@
+Schema: config.json.teams.spec-specify: unknown key "extra"
+Schema: config.json.teams.spec-specify.seats.ux-design: unknown key "colour"

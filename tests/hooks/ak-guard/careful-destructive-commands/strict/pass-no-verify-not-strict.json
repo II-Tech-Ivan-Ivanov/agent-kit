@@ -1,0 +1,12 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "strict checks are opt-in",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m wip --no-verify"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

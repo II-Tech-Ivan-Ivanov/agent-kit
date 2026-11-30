@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/post-bash-secret-notice.sh",
+  "description": "The README's inline code spans (a backtick after token= / password=) are not secrets",
+  "payload": {
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat plugins/ak-guard/README.md"
+    },
+    "tool_response": {
+      "stdout": "  keys, JWTs, PEM private-key headers, bearer tokens, `token=`/`password=`-style assignments). On a\n",
+      "stderr": ""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true
+}

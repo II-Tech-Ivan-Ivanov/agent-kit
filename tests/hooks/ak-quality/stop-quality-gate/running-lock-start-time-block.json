@@ -1,0 +1,25 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "description": "A lock in ak-check-all's form, \"<pid> <start time>\", whose pid is alive and started then: the gates are running, the stop blocks with wait.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp {{PROJ}}/.agent-kit",
+    "printf '.tmp/\\n.agent-kit/\\n' > {{PROJ}}/.gitignore",
+    "printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"always-fails\",\"run\":\"echo boom; exit 1\"}]}}' > {{PROJ}}/.agent-kit/config.json",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "echo x > {{PROJ}}/edited.txt",
+    "res=$(\"$CLAUDE_PLUGIN_ROOT/bin/ak-check-all\" --stamp) && mkdir -p \"$(dirname \"$res\")\" && { sleep 20 >/dev/null 2>&1 </dev/null & p=$!; echo \"$p $(ps -o lstart= -p $p | awk '{ $1 = $1; print }')\" > \"${res%.json}.lock\"; }"
+  ],
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "block",
+  "reasonContains": "Stop gates running for the current files"
+}

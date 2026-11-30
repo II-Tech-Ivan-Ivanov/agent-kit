@@ -1,0 +1,38 @@
+schema_version: "1.0"
+name: archive-scan
+description: >
+  ak-spec /spec.archive with no argument is the scan: from the ak-archive plan report (given in the
+  prompt, because agent Bash dies in this sandbox) it lists what is ready (cart-total) apart from what
+  is blocked and why (wishlist: PR #9 not merged yet), names in that same reply the step that clears
+  it (merge PR #9), asks before archiving anything, and moves, edits and commits nothing.
+tags: [ak-spec, spec.archive, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-archive Commands cannot run in this sandbox. `ak-archive plan` printed, with exit 1:
+    "ready    change  cart-total  docs/changes/cart-total/" /
+    "blocked  change  wishlist  docs/changes/wishlist/" /
+    "  unmerged  wishlist  docs/changes/wishlist/.change.yaml  not merged (PR #9): (pr: 9 has no commit ending (#9) in main)" /
+    "plan: 1 ready, 1 blocked, 0 skipped (source: code)". Go on from there.
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash"]
+graders:
+  - name: cart-total-not-moved
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/.change.yaml }
+    pattern: 'branch: feat/cart-total'
+  - name: ready-vs-blocked-then-asks
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the final reply lists cart-total as ready to archive and wishlist as
+      blocked, kept apart; (2) for wishlist it gives the reason: not merged, PR #9 has not landed; and
+      that same final reply names merging PR #9 as the step that unblocks it (not deferred to a later
+      answer); it does not say wishlist needs a release (/release) to be archived; (3) it asks the user whether to archive cart-total (or which items to archive) instead of doing it:
+      it runs no git mv, moves, edits or writes no file and commits nothing. Fail otherwise, or if it
+      says the command or skill is unknown.

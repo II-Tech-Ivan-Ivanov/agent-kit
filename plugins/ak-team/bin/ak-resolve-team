@@ -1,0 +1,711 @@
+#!/usr/bin/env node
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const USAGE =
+  'usage: ak-resolve-team <workflow> --project <repo root> [--team <team.json>]\n' +
+  '       [--worktree <path>] [--via-workflow] [--set <seat>.<field>=<value> ...]\n' +
+  '       ak-resolve-team --print-config-keys   (top-level .agent-kit/config.json keys, one per line)';
+const SEAT_TYPES = {
+  role: 'string', instructions: 'string', phase: 'int', lead: 'bool', required: 'bool', enabled: 'bool',
+  runtime: 'runtime', model: 'string', effort: 'string', count: 'int', outputs: 'list', shards: 'list',
+  authority: 'list', requires: 'list', fallback: 'fallback', scope: 'nelist', spawn: 'spawn',
+  spawnOptions: 'spawnList', tools: 'nelist',
+};
+// spawnOptions (the lock) is set only in the kit team file: a project cannot unlock a seat.
+const KIT_SEAT_KEYS = Object.keys(SEAT_TYPES);
+const SEAT_KEYS = KIT_SEAT_KEYS.filter((k) => k !== 'spawnOptions');
+const DEFAULT_KEYS = ['runtime', 'model', 'effort', 'count', 'requires', 'fallback', 'spawn'];
+const KIT_DEFAULT_KEYS = [...DEFAULT_KEYS, 'spawnOptions'];
+const TEAM_KEYS = ['workflow', 'defaults', 'seats', 'assembly', 'developers'];
+const PROJECT_TEAM_KEYS = ['replace', 'iUseOrca', 'defaults', 'seats', 'assembly', 'developers'];
+const CONFIG_KEYS = ['protectedBranches', 'branchStrategy', 'release', 'guardrails', 'qualityGates', 'worktrees',
+  'git', 'review', 'iUseOrca', 'teams', 'skills', 'companions', 'context', 'contextBudgets', 'spec', 'reflect'];
+const CLAUDE_MODELS = ['opus', 'sonnet', 'haiku'];
+const CODEX_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'];
+const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+const SPAWNS = ['teammate', 'subagent', 'fresh'];
+const FRESH_TOOLS = ['Read', 'Grep', 'Glob', 'Write', 'Skill']; // plugins/ak-team/agents/fresh-reviewer.md
+const ADVISOR_TOOLS = ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch']; // plugins/ak-team/agents/advisor.md
+// Skills that spawn their outputs:[] seats as ak-team:advisor (runtimes/claude.md, Advisory seats).
+const ADVISORY_WORKFLOWS = ['team-decide', 'board'];
+const DEV_MODES = ['auto', 'single', 'split'];
+// Every kit workflow id, so a typo in teams.<workflow> warns; scripts/test-resolver.sh checks it against the team files.
+const WORKFLOWS = ['spec-specify', 'spec-align', 'spec-tech', 'spec-tech-feature', 'spec-implement', 'spec-challenge',
+  'spec-from-code', 'tech-audit', 'team-decide', 'board'];
+const REQUIRED_SEAT_FIELDS = ['role', 'instructions', 'phase', 'outputs'];
+
+// Retired workflow ids, kept for good so an old name always warns with its new one. Until the next major
+// release the old key and the old .claude/teams/<old-id>/ folder are also still read.
+const RENAMED = { 'spec-specify': 'baux-specify', 'spec-align': 'align', 'spec-tech': 'tech-investigate',
+  'spec-tech-feature': 'tech-investigate-feature' };
+
+const errors = [];
+const warnings = [];
+const warn = (msg) => warnings.includes(msg) || warnings.push(msg);
+const err = (rule, msg) => errors.push(`${rule}: ${msg}`);
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+function parseArgs(argv) {
+  const o = { sets: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const value = () => (i + 1 < argv.length ? argv[++i] : (err('Usage', `${a} needs a value`), undefined));
+    if (a === '--project') o.project = value();
+    else if (a === '--team') o.team = value();
+    else if (a === '--worktree') o.worktree = value();
+    else if (a === '--set') o.sets.push(value());
+    else if (a === '--via-workflow') o.viaWorkflow = true;
+    else if (a === '-h' || a === '--help') o.help = true;
+    else if (a.startsWith('-')) err('Usage', `unknown option ${a}`);
+    else if (o.workflow === undefined) o.workflow = a;
+    else err('Usage', `unexpected argument ${a}`);
+  }
+  if (!o.help && !o.workflow) err('Usage', 'missing <workflow>');
+  if (!o.help && !o.project) err('Usage', 'missing --project <repo root>');
+  return o;
+}
+
+function readJson(file, label) {
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return undefined;
+  }
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    err('Schema', `${label}: invalid JSON (${e.message})`);
+    return null;
+  }
+}
+
+function checkKeys(obj, allowed, where) {
+  if (!isObj(obj)) return err('Schema', `${where}: must be an object`), false;
+  for (const k of Object.keys(obj)) if (!allowed.includes(k)) err('Schema', `${where}: unknown key "${k}"`);
+  return true;
+}
+
+function checkType(value, type, where) {
+  const ok = {
+    string: () => typeof value === 'string' && value !== '',
+    int: () => Number.isInteger(value) && value >= 0,
+    bool: () => typeof value === 'boolean',
+    list: () => Array.isArray(value) && value.every((s) => typeof s === 'string' && s !== ''),
+    nelist: () => Array.isArray(value) && value.length > 0 && value.every((s) => typeof s === 'string' && s !== ''),
+    runtime: () => value === 'claude' || value === 'codex',
+    fallback: () => value === 'claude',
+    spawn: () => SPAWNS.includes(value),
+    spawnList: () => Array.isArray(value) && value.length > 0 && value.every((s) => SPAWNS.includes(s)),
+  }[type]();
+  const spawns = SPAWNS.map((v) => `"${v}"`).join(', ');
+  const want = {
+    string: 'a non-empty string', int: 'an integer >= 0', bool: 'true or false', list: 'a list of non-empty strings',
+    nelist: 'a non-empty list of non-empty strings', runtime: '"claude" or "codex"', fallback: '"claude"',
+    spawn: `one of ${spawns}`, spawnList: `a non-empty list of ${spawns}`,
+  }[type];
+  if (!ok) err('Schema', `${where}: must be ${want}`);
+  return ok;
+}
+
+// Returns only the well-typed fields so later rules never see garbage.
+function checkFields(obj, allowed, where) {
+  if (obj === undefined) return {};
+  if (!checkKeys(obj, allowed, where)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (allowed.includes(k) && checkType(v, SEAT_TYPES[k], `${where}.${k}`)) out[k] = v;
+  }
+  return out;
+}
+
+function checkSeatMap(seats, allowed, where) {
+  if (seats === undefined) return {};
+  if (!isObj(seats)) return err('Schema', `${where}: must be an object`), {};
+  const out = {};
+  for (const [name, seat] of Object.entries(seats)) out[name] = checkFields(seat, allowed, `${where}.${name}`);
+  return out;
+}
+
+function checkDevelopers(d, where) {
+  if (d === undefined) return {};
+  if (!checkKeys(d, ['mode', 'splitAbove'], where)) return {};
+  const out = {};
+  if (d.mode !== undefined) {
+    if (DEV_MODES.includes(d.mode)) out.mode = d.mode;
+    else err('Schema', `${where}.mode: must be one of ${DEV_MODES.map((m) => `"${m}"`).join(', ')}`);
+  }
+  if (d.splitAbove !== undefined) {
+    if (Number.isInteger(d.splitAbove) && d.splitAbove > 0) out.splitAbove = d.splitAbove;
+    else err('Schema', `${where}.splitAbove: must be an integer >= 1`);
+  }
+  return out;
+}
+
+function checkAssembly(a, where) {
+  if (a === undefined) return undefined;
+  if (!checkKeys(a, ['seat', 'phase'], where)) return undefined;
+  const out = {};
+  if (a.seat !== undefined && checkType(a.seat, 'string', `${where}.seat`)) out.seat = a.seat;
+  if (a.phase !== undefined && checkType(a.phase, 'int', `${where}.phase`)) out.phase = a.phase;
+  return out;
+}
+
+function checkProjectTeam(t, where) {
+  if (t === undefined) return undefined;
+  if (!checkKeys(t, PROJECT_TEAM_KEYS, where)) return undefined;
+  if (t.replace !== undefined) checkType(t.replace, 'bool', `${where}.replace`);
+  if (t.iUseOrca !== undefined) checkType(t.iUseOrca, 'bool', `${where}.iUseOrca`);
+  return {
+    replace: typeof t.replace === 'boolean' ? t.replace : undefined,
+    iUseOrca: typeof t.iUseOrca === 'boolean' ? t.iUseOrca : undefined,
+    defaults: checkFields(t.defaults, DEFAULT_KEYS, `${where}.defaults`),
+    seats: checkSeatMap(t.seats, SEAT_KEYS, `${where}.seats`),
+    assembly: checkAssembly(t.assembly, `${where}.assembly`),
+    developers: checkDevelopers(t.developers, `${where}.developers`),
+    present: true,
+  };
+}
+
+function checkConfig(cfg, label, workflow) {
+  const empty = { team: undefined, iUseOrca: undefined };
+  if (cfg === undefined || cfg === null) return empty;
+  if (!isObj(cfg)) return err('Schema', `${label}: must be an object`), empty;
+  // Other plugins own the other top-level keys, so an unknown one warns instead of stopping every team command.
+  for (const k of Object.keys(cfg)) {
+    if (!CONFIG_KEYS.includes(k)) warn(`${label}: unknown top-level key "${k}"; ak-doctor lists it`);
+  }
+  if (cfg.iUseOrca !== undefined) checkType(cfg.iUseOrca, 'bool', `${label}.iUseOrca`);
+  let team;
+  if (cfg.teams !== undefined) {
+    if (!isObj(cfg.teams)) err('Schema', `${label}.teams: must be an object`);
+    else {
+      const known = new Set([...WORKFLOWS, ...Object.values(RENAMED), workflow]);
+      for (const [wf, t] of Object.entries(cfg.teams)) {
+        const checked = checkProjectTeam(t, `${label}.teams.${wf}`);
+        if (!known.has(wf)) {
+          warn(`${label}: teams.${wf} names no kit workflow, so nothing reads it (known: ${[...known].join(', ')})`);
+        }
+        if (wf === workflow) team = checked;
+        else if (wf === RENAMED[workflow] && !(workflow in cfg.teams)) {
+          team = checked;
+          warn(`${label}: teams.${wf} is renamed to teams.${workflow}; rename it (the old key is read ` +
+            'until the next major release)');
+        }
+      }
+    }
+  }
+  return { team, iUseOrca: typeof cfg.iUseOrca === 'boolean' ? cfg.iUseOrca : undefined };
+}
+
+function parseSets(sets, seatNames) {
+  const out = {};
+  for (const s of sets) {
+    const m = /^([^.=]+)\.([^=]+)=(.*)$/s.exec(s || '');
+    if (!m) {
+      err('Usage', `--set "${s}" is not <seat>.<field>=<value>`);
+      continue;
+    }
+    const [, seat, field, raw] = m;
+    if (!seatNames.includes(seat)) {
+      err('Schema', `--set ${seat}.${field}: unknown seat "${seat}"`);
+      continue;
+    }
+    let value;
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      value = raw;
+    }
+    const checked = checkFields({ [field]: value }, SEAT_KEYS, `--set ${seat}`);
+    out[seat] = Object.assign(out[seat] || {}, checked);
+  }
+  return out;
+}
+
+function firstExisting(candidates) {
+  return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile());
+}
+
+function realOrSelf(p) {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+function orcaCommand() {
+  return process.env.ORCA_CLI_COMMAND || 'orca-ide';
+}
+
+function runOrca(args) {
+  const r = spawnSync(orcaCommand(), args, { encoding: 'utf8', timeout: 15000 });
+  return { ok: !r.error && r.status === 0, out: r.stdout || '', why: r.error ? r.error.message : (r.stderr || '').trim() };
+}
+
+function repoRootOf(dir) {
+  const r = spawnSync('git', ['-C', dir, 'rev-parse', '--path-format=absolute', '--git-common-dir'], {
+    encoding: 'utf8',
+  });
+  if (r.status === 0 && r.stdout.trim()) return realOrSelf(path.dirname(r.stdout.trim()));
+  return realOrSelf(dir);
+}
+
+function mcpServers(runtime, project) {
+  const home = process.env.HOME || '';
+  const names = new Set();
+  const add = (obj) => isObj(obj) && Object.keys(obj).forEach((n) => names.add(n));
+  if (runtime === 'claude') {
+    add((readJson(path.join(project, '.mcp.json'), '.mcp.json') || {}).mcpServers);
+    // Claude Code keeps .claude.json inside CLAUDE_CONFIG_DIR when it is set (docs: claude-directory).
+    const userFile = path.join(process.env.CLAUDE_CONFIG_DIR || home, '.claude.json');
+    const user = readJson(userFile, userFile) || {};
+    add(user.mcpServers);
+    if (isObj(user.projects)) add((user.projects[project] || {}).mcpServers);
+  } else {
+    const codexHome = process.env.CODEX_HOME || path.join(home, '.codex');
+    let toml = '';
+    try {
+      toml = fs.readFileSync(path.join(codexHome, 'config.toml'), 'utf8');
+    } catch {}
+    for (const m of toml.matchAll(/^\s*\[mcp_servers\.(?:"([^"]+)"|([A-Za-z0-9_-]+))\]\s*$/gm)) names.add(m[1] || m[2]);
+  }
+  return names;
+}
+
+function sliceOutputs(outputs, shards) {
+  const base = Math.floor(outputs.length / shards.length);
+  const extra = outputs.length % shards.length;
+  const slices = [];
+  let at = 0;
+  for (let i = 0; i < shards.length; i++) {
+    const n = base + (i < extra ? 1 : 0);
+    slices.push(outputs.slice(at, at + n));
+    at += n;
+  }
+  return slices;
+}
+
+function describe(seat, agents) {
+  const s = seat.merged;
+  let rt = `${s.runtime}/${s.model ?? '?'}`;
+  if (s.effort !== undefined) rt += `/${s.effort}`;
+  else if (s.runtime === 'codex') rt += '/?';
+  if (s.spawn && s.spawn !== 'teammate') rt += ` ${s.spawn}`;
+  if (seat.fallbackFrom) rt += ' (fallback from codex)';
+  const parts = [seat.name + (s.lead ? ' (lead)' : '')];
+  if (s.count > 1) parts.push(`×${s.count}`);
+  parts.push(rt);
+  if (s.count > 1) parts.push(`[${agents.map((a) => a.shards.join('+')).join(' | ')}]`);
+  if (seat.folded.length) parts.push(`+${seat.folded.map((f) => f.seat).join(',')}`);
+  return parts.join(' ');
+}
+
+function extendsOf(file) {
+  let text = '';
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {}
+  const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  const m = fm && /^extends:[ \t]*(.*?)[ \t]*$/m.exec(fm[1]);
+  return m ? m[1].replace(/^(["'])(.*)\1$/, '$2') : undefined;
+}
+
+// The role file's extends: chain, root parent first (the roster's readFirst). kit:<role> is the kit's role, a value
+// with a slash is a path from the repo root, anything else sits in the same folder as the file naming it.
+function extendsChain(roleFile, project, kitRoles) {
+  const chain = [];
+  const seen = [realOrSelf(roleFile)];
+  for (let file = roleFile, ext; (ext = extendsOf(file)) !== undefined;) {
+    let target;
+    if (ext.startsWith('kit:')) {
+      const name = ext.slice(4).replace(/\.md$/, '');
+      if (/[\\/]|\.\./.test(name)) return err('Extends', `${file}: extends "${ext}": kit:<role> takes a role name`), [];
+      target = firstExisting(kitRoles(name));
+    } else if (ext.includes('/')) {
+      target = path.resolve(project, ext);
+      if (path.relative(project, target).startsWith('..')) {
+        return err('Extends', `${file}: extends "${ext}" points outside the repository`), [];
+      }
+      target = firstExisting([target]);
+    } else target = firstExisting([path.join(path.dirname(file), ext)]);
+    if (!target) return err('Extends', `${file}: extends "${ext}", which is not found`), [];
+    if (seen.includes(realOrSelf(target))) return err('Extends', `${file}: extends "${ext}" loops back to ${target}`), [];
+    seen.push(realOrSelf(target));
+    chain.unshift(target);
+    file = target;
+  }
+  return chain;
+}
+
+function main() {
+  if (process.argv.includes('--print-config-keys')) {
+    process.stdout.write(CONFIG_KEYS.join('\n') + '\n');
+    return 0;
+  }
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) {
+    process.stderr.write(USAGE + '\n');
+    return 0;
+  }
+  if (errors.length) return fail(opts.workflow);
+
+  const workflow = opts.workflow;
+  const project = realOrSelf(opts.project);
+  const pluginRoot = path.resolve(__dirname, '..');
+  const teamFile = path.resolve(opts.team || path.join(pluginRoot, 'teams', workflow, 'team.json'));
+  const teamDir = path.dirname(teamFile);
+
+  const kitRaw = readJson(teamFile, teamFile);
+  if (kitRaw === undefined) err('Files exist', `kit team file ${teamFile} not found`);
+  const kit = { defaults: {}, seats: {}, assembly: undefined, developers: {} };
+  if (isObj(kitRaw) && checkKeys(kitRaw, TEAM_KEYS, 'team.json')) {
+    if (kitRaw.workflow !== workflow) err('Schema', `team.json.workflow is "${kitRaw.workflow}", expected "${workflow}"`);
+    kit.defaults = checkFields(kitRaw.defaults, KIT_DEFAULT_KEYS, 'team.json.defaults');
+    kit.seats = checkSeatMap(kitRaw.seats, KIT_SEAT_KEYS, 'team.json.seats');
+    kit.assembly = checkAssembly(kitRaw.assembly, 'team.json.assembly');
+    kit.developers = checkDevelopers(kitRaw.developers, 'team.json.developers');
+  } else if (kitRaw !== undefined && kitRaw !== null && !isObj(kitRaw)) {
+    err('Schema', 'team.json: must be an object');
+  }
+
+  const projCfg = checkConfig(readJson(path.join(project, '.agent-kit', 'config.json'), 'config.json'),
+    'config.json', workflow);
+  const localCfg = checkConfig(readJson(path.join(project, '.agent-kit', 'config.local.json'), 'config.local.json'),
+    'config.local.json', workflow);
+  const P = projCfg.team || { defaults: {}, seats: {}, developers: {} };
+  const L = localCfg.team || { defaults: {}, seats: {}, developers: {} };
+  const replace = (L.replace ?? P.replace) === true;
+  const teamOrca = L.iUseOrca ?? P.iUseOrca;
+  // A machine-local top-level `iUseOrca: false` vetoes Codex for every team, even over a committed team-level true.
+  const iUseOrca = localCfg.iUseOrca === false ? false : (teamOrca ?? localCfg.iUseOrca ?? projCfg.iUseOrca) === true;
+
+  const kitSeats = replace ? {} : kit.seats;
+  const names = [...new Set([...Object.keys(kitSeats), ...Object.keys(P.seats), ...Object.keys(L.seats)])];
+  const sets = parseSets(opts.sets, names);
+
+  if ((projCfg.team || localCfg.team) && !replace) {
+    const missing = [];
+    for (const name of Object.keys(kitSeats)) {
+      if (!P.seats[name] && !L.seats[name]) {
+        missing.push(name);
+        continue;
+      }
+      const unset = Object.keys(kitSeats[name]).filter((f) => f !== 'spawnOptions' &&
+        ![P.defaults, P.seats[name], L.defaults, L.seats[name]].some((o) => o && f in o));
+      if (unset.length) missing.push(`${name}.{${unset.join(',')}}`);
+    }
+    if (missing.length) warnings.push(`team config partial — using defaults for: ${missing.join(', ')}`);
+  }
+
+  const seats = names.map((name) => {
+    const merged = Object.assign({ runtime: 'claude', count: 1 }, kit.defaults, kitSeats[name], P.defaults,
+      P.seats[name], L.defaults, L.seats[name], sets[name]);
+    const designed = kitSeats[name] ? Object.assign({}, kit.defaults, kitSeats[name]) : merged;
+    for (const f of REQUIRED_SEAT_FIELDS) if (merged[f] === undefined) err('Schema', `seat ${name}: missing "${f}"`);
+    // Defaults never give a Codex seat a spawn; only a seat-level value is an error there.
+    merged.spawnOnSeat = [kitSeats[name], P.seats[name], L.seats[name], sets[name]].some((o) => o && 'spawn' in o);
+    merged.outputs = merged.outputs || [];
+    merged.shards = merged.shards || [];
+    merged.enabled = merged.enabled !== false && merged.count !== 0;
+    return { name, merged, designedPhase: designed.phase ?? merged.phase, folded: [], fallbackFrom: null };
+  });
+  const byName = Object.fromEntries(seats.map((s) => [s.name, s]));
+
+  const newTeams = path.join(project, '.agent-kit', 'teams');
+  const oldTeams = path.join(project, '.claude', 'teams');
+  // shortcut: .claude/teams/ is still read, with this warning, for one release; drop it at the next release.
+  const moved = (from, to) => warn(`${path.relative(project, from)} is read from its old place for one more ` +
+    `release; move it to ${path.relative(project, to)}`);
+  const kitRoles = (role) => [path.join(teamDir, 'roles', `${role}.md`),
+    path.join(path.dirname(teamDir), 'roles', `${role}.md`), path.join(pluginRoot, 'teams', 'roles', `${role}.md`)];
+  const roleCandidates = (role) => [...new Set([path.join(newTeams, workflow, 'roles', `${role}.md`),
+    path.join(newTeams, 'roles', `${role}.md`), path.join(oldTeams, 'roles', `${role}.md`), ...kitRoles(role)])];
+  const rolePath = (role) => {
+    const found = firstExisting(roleCandidates(role));
+    if (found === path.join(oldTeams, 'roles', `${role}.md`)) moved(found, path.join(newTeams, 'roles', `${role}.md`));
+    return found;
+  };
+  const instrPath = (instr) => {
+    const target = path.join(newTeams, workflow, instr);
+    const old = [path.join(oldTeams, workflow, instr)];
+    if (RENAMED[workflow]) old.push(path.join(oldTeams, RENAMED[workflow], instr));
+    const found = firstExisting([target, ...old]);
+    if (found && found !== target) moved(found, target);
+    return found || firstExisting([path.join(teamDir, instr)]);
+  };
+  const chains = new Map();
+  for (const s of seats) {
+    const { role, instructions } = s.merged;
+    const pathRole = role && /[\\/]|\.\./.test(role);
+    if (pathRole) err('Schema', `seat ${s.name}: role "${role}" must be a role name, not a path`);
+    if (role && !pathRole && !(s.roleFile = rolePath(role))) {
+      err('Files exist', `seat ${s.name}: role file ${role}.md not found; searched ${roleCandidates(role).join(', ')}`);
+    }
+    if (s.roleFile && !chains.has(s.roleFile)) chains.set(s.roleFile, extendsChain(s.roleFile, project, kitRoles));
+    s.readFirst = chains.get(s.roleFile) || [];
+    if (instructions && !(s.instructionsFile = instrPath(instructions))) {
+      err('Files exist', `seat ${s.name}: instruction file ${instructions} not found`);
+    }
+  }
+
+  // Every file an agent reads stays inside the repository or the kit's team folders (a Codex seat sends it to OpenAI).
+  const roots = [project, path.dirname(teamDir), path.join(pluginRoot, 'teams')].map(realOrSelf);
+  const inside = (p) => roots.some((r) => {
+    const rel = path.relative(r, realOrSelf(p));
+    return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+  });
+  for (const s of seats) {
+    for (const p of new Set([s.roleFile, s.instructionsFile, ...s.readFirst])) {
+      if (p && !inside(p)) err('Files exist', `seat ${s.name}: ${p} is outside the repository and the kit's team folders`);
+    }
+  }
+
+  const excused = new Set();
+  for (const s of seats) {
+    if (s.merged.required && !s.merged.enabled) {
+      err('Required seats', `seat ${s.name} is required and cannot be disabled or set to count 0`);
+      s.merged.outputs.forEach((o) => excused.add(o));
+    }
+  }
+
+  const producer = new Map();
+  const owners = new Map();
+  const own = (o, s) => owners.set(o, [...new Set([...(owners.get(o) || []), s.name])]);
+  for (const s of seats) if (s.merged.enabled) s.merged.outputs.forEach((o) => (own(o, s), producer.set(o, s)));
+  for (const s of seats) {
+    if (s.merged.enabled || s.merged.required) continue;
+    const target = seats.find((t) => t.merged.enabled && t.merged.role === s.merged.role);
+    if (!target) {
+      for (const o of s.merged.outputs) {
+        if (!owners.has(o)) {
+          err('Output ownership', `${o} has no owner: seat ${s.name} is disabled and no enabled seat has role ` +
+            `${s.merged.role}`);
+          excused.add(o);
+        }
+      }
+      continue;
+    }
+    target.folded.push({ seat: s.name, instructionsFile: s.instructionsFile ?? null, phase: s.merged.phase,
+      outputs: s.merged.outputs });
+    s.merged.outputs.forEach((o) => (own(o, target), producer.set(o, target)));
+  }
+  for (const s of seats) {
+    for (const o of s.merged.outputs) {
+      const who = owners.get(o) || [];
+      if (who.length === 0 && !excused.has(o)) err('Output ownership', `${o} is owned by no seat`);
+      if (who.length > 1) {
+        err('Output ownership', `${o} is owned by more than one seat: ${who.join(', ')}`);
+        owners.set(o, []);
+        excused.add(o);
+      }
+    }
+  }
+
+  const enabled = seats.filter((s) => s.merged.enabled);
+  const leads = enabled.filter((s) => s.merged.lead === true);
+  const assembly = replace ? Object.assign({}, P.assembly, L.assembly)
+    : Object.assign({}, kit.assembly, P.assembly, L.assembly);
+  const hasAssembly = Object.keys(assembly).length > 0;
+  if (leads.length > 1) err('Lead', `more than one enabled lead seat: ${leads.map((s) => s.name).join(', ')}`);
+  if (hasAssembly && leads.length === 0) err('Lead', 'the team declares assembly but no enabled seat has lead: true');
+  if (hasAssembly && leads.length === 1 && assembly.seat !== undefined && assembly.seat !== leads[0].name) {
+    err('Lead', `assembly.seat is ${assembly.seat} but the lead seat is ${leads[0].name}`);
+  }
+  if (hasAssembly && assembly.phase === undefined) err('Schema', 'assembly: missing "phase"');
+
+  for (const s of enabled) {
+    const { count, shards, outputs } = s.merged;
+    if (count > 1 && shards.length < count) {
+      err('Shards', `seat ${s.name} has count ${count} but only ${shards.length} shard(s)`);
+    } else if (count > 1 && shards.length > outputs.length) {
+      err('Shards', `seat ${s.name} has ${shards.length} shards but only ${outputs.length} output(s)`);
+    }
+  }
+
+  // Folded work keeps its own seat's phase, so only phase overrides can break the designed read order.
+  const active = seats.filter((s) => s.merged.enabled || [...producer.values()].some((p) => p.folded.some((f) =>
+    f.seat === s.name)));
+  for (const reader of active.filter((s) => Number.isInteger(s.merged.phase))) {
+    for (const d of active.filter((s) => Number.isInteger(s.merged.phase))) {
+      if (d === reader || !(d.designedPhase < reader.designedPhase) || d.merged.phase < reader.merged.phase) continue;
+      for (const o of d.merged.outputs) {
+        err('Phase order', `seat ${reader.name} (phase ${reader.merged.phase}) reads ${o}, produced in phase ` +
+          `${d.merged.phase} by ${d.name}`);
+      }
+    }
+    if (hasAssembly && assembly.phase !== undefined && reader.merged.phase >= assembly.phase) {
+      err('Phase order', `assembly (phase ${assembly.phase}) must run after seat ${reader.name} ` +
+        `(phase ${reader.merged.phase})`);
+    }
+  }
+
+  const codexSeats = () => enabled.filter((s) => s.merged.runtime === 'codex');
+  for (const s of codexSeats()) {
+    if (!iUseOrca) err('Codex allowed', `seat ${s.name} has runtime "codex" but iUseOrca is not true`);
+  }
+  if (iUseOrca && codexSeats().length) {
+    const ver = runOrca(['--version']);
+    if (!ver.ok) {
+      for (const s of codexSeats()) {
+        if (s.merged.fallback === 'claude') {
+          warnings.push(`seat ${s.name}: ${orcaCommand()} --version failed (${ver.why}); running on Claude ` +
+            `(fallback "claude")`);
+          s.fallbackFrom = 'codex';
+          s.merged.runtime = 'claude';
+          s.merged.model = kit.defaults.model;
+          delete s.merged.effort;
+        } else {
+          err('Orca reachable', `seat ${s.name} runs on Codex but ${orcaCommand()} --version failed (${ver.why})`);
+        }
+      }
+    } else {
+      const wt = realOrSelf(opts.worktree || project);
+      const repo = repoRootOf(wt);
+      const list = runOrca(['repo', 'list', '--json']);
+      let repos = [];
+      try {
+        const parsed = JSON.parse(list.out);
+        repos = ((parsed.result || parsed).repos || []).map((r) => realOrSelf(r.path));
+      } catch {}
+      if (!list.ok) {
+        err('Orca worktree', `${orcaCommand()} repo list --json failed (${list.why})`);
+      } else if (!repos.includes(repo)) {
+        err('Orca worktree', `repo ${repo} is not an Orca project; Orca answers selector_not_found for ` +
+          `--worktree path:${wt}. Add the repo in Orca first; never let Orca create its own worktree`);
+      }
+    }
+  }
+  if (opts.viaWorkflow) {
+    for (const s of codexSeats()) {
+      err('Workflow scripts', `seat ${s.name} runs on Codex, but this workflow runs through a Workflow-tool ` +
+        'script whose agent() call is Claude-only');
+    }
+  }
+
+  for (const s of enabled) {
+    const { runtime, model, effort } = s.merged;
+    if (runtime === 'claude') {
+      if (model === undefined) err('Explicit model', `Claude seat ${s.name} has no model`);
+      else if (/fable/i.test(model)) err('Explicit model', `seat ${s.name}: fable is never a spawn target`);
+      else if (!CLAUDE_MODELS.includes(model)) {
+        err('Claude model family', `seat ${s.name}: model "${model}" is not one of ${CLAUDE_MODELS.join(', ')}`);
+      }
+      if (effort !== undefined && !CLAUDE_EFFORTS.includes(effort)) {
+        err('Schema', `Claude seat ${s.name}: effort "${effort}" is not one of ${CLAUDE_EFFORTS.join(', ')}`);
+      }
+    } else {
+      if (model === undefined) err('Explicit model', `Codex seat ${s.name} has no Codex model id`);
+      if (effort === undefined) err('Explicit model', `Codex seat ${s.name} has no effort`);
+      else if (!CODEX_EFFORTS.includes(effort)) {
+        err('Schema', `seat ${s.name}: effort "${effort}" is not one of ${CODEX_EFFORTS.join(', ')}`);
+      }
+    }
+  }
+
+  for (const s of enabled) {
+    const { runtime, spawnOptions, tools } = s.merged;
+    if (runtime === 'codex') {
+      if (s.merged.spawnOnSeat) err('Spawn', `Codex seat ${s.name} sets spawn; spawn is for Claude seats only`);
+      delete s.merged.spawn;
+      continue;
+    }
+    const spawn = (s.merged.spawn = s.merged.spawn ?? 'teammate');
+    if (spawnOptions && !spawnOptions.includes(spawn)) {
+      const why = spawnOptions.join() === 'teammate' ? ': its agents message each other, which only teammates can' : '';
+      err('Spawn', `seat ${s.name}: spawn "${spawn}" is refused; the kit team file locks this seat to ` +
+        `${spawnOptions.join(', ')}${why}` + (spawn === 'fresh' ? ' (a fresh seat is always a subagent, and a ' +
+        'teammate still loads CLAUDE.md and memory)' : ''));
+    }
+    const advisory = ADVISORY_WORKFLOWS.includes(workflow) && !s.merged.outputs.length && spawn !== 'teammate';
+    const allowed = advisory ? ADVISOR_TOOLS : spawn === 'fresh' ? FRESH_TOOLS : null;
+    if (allowed && tools && tools.some((t) => !allowed.includes(t))) {
+      err('Spawn', `${advisory ? 'advisory' : 'fresh'} seat ${s.name}: tools ` +
+        `${tools.filter((t) => !allowed.includes(t)).join(', ')} not in the ${advisory ? 'advisor' : 'fresh-reviewer'} ` +
+        `agent (${allowed.join(', ')})`);
+    }
+    if (tools && tools.includes('Bash') && tools.some((t) => t === 'Grep' || t === 'Glob')) {
+      warn(`seat ${s.name}: tools list Bash with Grep or Glob; on Claude Code 2.1.332 an agent with Bash has no ` +
+        'Grep or Glob tool, so it searches with grep through Bash');
+    }
+  }
+
+  const servers = {};
+  for (const s of enabled) {
+    for (const req of s.merged.requires || []) {
+      const m = /^([a-z]+):(.+)$/.exec(req);
+      if (!m || m[1] !== 'mcp') {
+        err('Capabilities', `seat ${s.name}: unknown capability "${req}" (known kind: mcp:<server>)`);
+        continue;
+      }
+      const rt = s.merged.runtime;
+      servers[rt] = servers[rt] || mcpServers(rt, project);
+      if (!servers[rt].has(m[2])) {
+        // shortcut: plugin and claude.ai connector servers are not read (cache layout varies); declare it in .mcp.json.
+        const where = rt !== 'claude' ? '' : `; searched ${path.join(project, '.mcp.json')} and ` +
+          `${path.join(process.env.CLAUDE_CONFIG_DIR || process.env.HOME || '', '.claude.json')} (mcpServers, ` +
+          `projects[${project}].mcpServers); servers from plugins and claude.ai connectors are not seen, so declare ` +
+          'the server in .mcp.json or drop the requires entry';
+        err('Capabilities', `seat ${s.name} requires ${req}, but no ${rt} MCP server "${m[2]}" is configured${where}`);
+      }
+    }
+  }
+
+  if (errors.length) return fail(workflow);
+
+  const agents = [];
+  const perSeat = {};
+  for (const s of enabled) {
+    const { count, shards, outputs } = s.merged;
+    const common = {
+      seat: s.name, role: s.merged.role, roleFile: s.roleFile, instructionsFile: s.instructionsFile,
+      readFirst: s.readFirst, phase: s.merged.phase, lead: s.merged.lead === true, runtime: s.merged.runtime,
+      model: s.merged.model, effort: s.merged.effort ?? null, spawn: s.merged.spawn ?? null,
+      tools: s.merged.tools ?? null, scope: s.merged.scope || [], authority: s.merged.authority || [],
+      requires: s.merged.requires || [], fallbackFrom: s.fallbackFrom,
+    };
+    if (count > 1) {
+      const slices = sliceOutputs(outputs, shards);
+      perSeat[s.name] = [];
+      for (let k = 0; k < count; k++) {
+        const idx = shards.map((_, i) => i).filter((i) => i % count === k);
+        perSeat[s.name].push(Object.assign({ agent: `${s.name}-${k + 1}` }, common, {
+          shards: idx.map((i) => shards[i]), outputs: idx.flatMap((i) => slices[i]), folded: k === 0 ? s.folded : [],
+        }));
+      }
+    } else {
+      perSeat[s.name] = [Object.assign({ agent: s.name }, common, { shards: [], outputs, folded: s.folded })];
+    }
+  }
+  for (const s of [...enabled].sort((a, b) => a.merged.phase - b.merged.phase)) agents.push(...perSeat[s.name]);
+
+  const lead = leads[0];
+  const developers = replace ? Object.assign({}, P.developers, L.developers)
+    : Object.assign({}, kit.developers, P.developers, L.developers);
+  const resolved = {
+    workflow, teamFile, project, iUseOrca,
+    developers: Object.keys(developers).length ? developers : null,
+    phases: [...new Set(agents.map((a) => a.phase))].sort((a, b) => a - b),
+    assembly: hasAssembly ? { seat: lead.name, agent: perSeat[lead.name][0].agent, phase: assembly.phase } : null,
+    disabled: seats.filter((s) => !s.merged.enabled).map((s) => s.name),
+    agents, warnings,
+  };
+  for (const w of warnings) process.stderr.write(`warning: ${w}\n`);
+  process.stderr.write(`team ${workflow}: ${enabled.map((s) => describe(s, perSeat[s.name])).join(' · ')}\n`);
+  process.stdout.write(JSON.stringify(resolved, null, 2) + '\n');
+  return 0;
+}
+
+function fail(workflow) {
+  for (const w of warnings) process.stderr.write(`warning: ${w}\n`);
+  for (const e of errors) process.stderr.write(`error: ${e}\n`);
+  process.stderr.write(`team ${workflow ?? '?'}: ${errors.length} error(s); nothing to spawn\n`);
+  if (errors.some((e) => e.startsWith('Usage:'))) process.stderr.write(USAGE + '\n');
+  return 1;
+}
+
+process.exitCode = main();

@@ -1,0 +1,24 @@
+{
+  "description": "Bash arm ships behind HOOK_CONFIG_PROTECTION_STRICT=on",
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "setup": [
+    "echo {} > {{PROJ}}/.eslintrc.json"
+  ],
+  "config": {
+    "guardrails": {
+      "protectedConfigs": [
+        ".eslintrc*",
+        "tsconfig*.json"
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "sed -i 's/error/off/' .eslintrc.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "sweep": true
+}

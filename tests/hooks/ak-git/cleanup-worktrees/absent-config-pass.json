@@ -1,0 +1,10 @@
+{
+  "hook": "plugins/ak-git/bin/ak-cleanup-worktrees",
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

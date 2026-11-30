@@ -1,0 +1,23 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "description": "A checkout of a path (or an unprotected name) leaves the branch as it was: main.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main",
+      "production"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git checkout src/app.ts && git commit -m x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "'main'"
+}

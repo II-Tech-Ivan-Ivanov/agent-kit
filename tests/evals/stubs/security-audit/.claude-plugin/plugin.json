@@ -1,0 +1,5 @@
+{
+  "name": "security-audit-stub",
+  "version": "0.0.0",
+  "description": "Eval-only stand-in for the security-audit companion, so /spec.implement passes its preflight in the eval sandbox. Never installed."
+}

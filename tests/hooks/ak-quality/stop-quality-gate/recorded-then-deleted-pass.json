@@ -1,0 +1,27 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "description": "A path in the Edit record that no longer exists is not passed to the gates.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp",
+    "printf '.tmp/\\n.agent-kit/\\n' > {{PROJ}}/.gitignore",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "echo {{PROJ}}/scratch.json > {{PROJ}}/.tmp/agent-kit-edited-fixture.txt"
+  ],
+  "config": {
+    "qualityGates": {
+      "formatCheck": "ls"
+    }
+  },
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

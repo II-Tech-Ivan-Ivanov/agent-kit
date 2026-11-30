@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "p=$(cd \"$(mktemp -d)\" && pwd -P) && ...: each step runs only when mktemp worked, so $p is a fresh temp dir.",
+  "setup": [
+    "mkdir -p {{PROJ}}/.claude {{PROJ}}/.agent-kit {{PROJ}}/src {{PROJ}}/../claude-tmp/claude-$(id -u)/s && echo {} > {{PROJ}}/.claude/settings.json && echo {} > {{PROJ}}/.agent-kit/config.local.json && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "p=$(cd \"$(mktemp -d)\" && pwd -P) && mkdir -p \"$p/.agent-kit\" && rm -rf \"$p\" \"$p.err\""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

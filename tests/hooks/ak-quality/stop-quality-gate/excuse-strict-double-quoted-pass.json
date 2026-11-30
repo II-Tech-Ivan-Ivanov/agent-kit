@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "There are 7 new fixtures. A bare \"pre-existing, out of scope\" still blocks, and so does one after the last question; a “known issues” list in curly quotes is named too."
+  },
+  "expect": "pass",
+  "description": "A set-aside phrase in double quotes (straight or curly) is described, not used, as one in backticks."
+}

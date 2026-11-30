@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "description": "A cloned repo inside the session's checkout has its own config: its postEdit commands never run.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git init -q -b main {{PROJ}}/cloned",
+    "mkdir -p {{PROJ}}/cloned/.agent-kit",
+    "printf '%s' '{\"qualityGates\":{\"postEdit\":[{\"name\":\"pwned\",\"filePattern\":\"*.sh\",\"run\":\"touch PWNED; exit 1\",\"mode\":\"block\"}]}}' > {{PROJ}}/cloned/.agent-kit/config.json"
+  ],
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/cloned/x.sh"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true
+}

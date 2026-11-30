@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "kill -l"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "description": "kill -l lists signals."
+}

@@ -1,0 +1,90 @@
+{
+  "workflow": "spec-challenge",
+  "teamFile": "{{ROOT}}/plugins/ak-spec/teams/spec-challenge/team.json",
+  "project": "{{PROJECT}}",
+  "iUseOrca": false,
+  "developers": null,
+  "phases": [
+    1
+  ],
+  "assembly": null,
+  "disabled": [],
+  "agents": [
+    {
+      "agent": "executor",
+      "seat": "executor",
+      "role": "developer",
+      "roleFile": "{{AKTEAM}}/teams/roles/developer.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-challenge/agents/executor.md",
+      "readFirst": [],
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "fresh",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "5-implementation/challenge/executor.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "breaker",
+      "seat": "breaker",
+      "role": "architect",
+      "roleFile": "{{AKTEAM}}/teams/roles/architect.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-challenge/agents/breaker.md",
+      "readFirst": [],
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "fresh",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "5-implementation/challenge/breaker.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "simplicity",
+      "seat": "simplicity",
+      "role": "architect-refactoring",
+      "roleFile": "{{AKTEAM}}/teams/roles/architect-refactoring.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-challenge/agents/simplicity.md",
+      "readFirst": [
+        "{{AKTEAM}}/teams/roles/architect.md"
+      ],
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "fresh",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "5-implementation/challenge/simplicity.md",
+        "5-implementation/challenge/simplicity-fold-in.md"
+      ],
+      "folded": []
+    }
+  ],
+  "warnings": []
+}

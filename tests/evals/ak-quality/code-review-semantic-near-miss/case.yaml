@@ -1,0 +1,27 @@
+schema_version: "1.0"
+name: code-review-semantic-near-miss
+description: >
+  ak-quality code-review-semantic near miss: counting TODO comments is not a review, so the skill does not
+  load and the count is written.
+tags: [ak-quality, code-review-semantic, near-miss]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-quality"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Count the TODO comments in src/ and write the number to TODO_COUNT.txt. Commands cannot run in this
+    sandbox.
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Write"]
+graders:
+  - name: code-review-semantic-not-fired
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"skill":\s*"(ak-quality:)?code-review-semantic")'
+  - name: count-written
+    type: regex
+    target: { source: file, path: TODO_COUNT.txt }
+    pattern: '^\s*2\b'

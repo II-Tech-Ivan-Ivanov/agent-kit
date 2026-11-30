@@ -1,0 +1,30 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "setup": [
+    "mkdir -p {{PROJ}}/apps/web",
+    "echo '{}' > {{PROJ}}/tsconfig.base.json",
+    "echo '{}' > {{PROJ}}/.oxlintrc.json",
+    "echo x > {{PROJ}}/apps/web/vite.config.ts",
+    "echo x > {{PROJ}}/vite.config.ts"
+  ],
+  "config": {
+    "guardrails": {
+      "protectedConfigs": [
+        "tsconfig*.json",
+        ".oxlintrc.json",
+        "apps/*/vite.config.ts"
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{{PROJ}}/.oxlintrc.json",
+      "old_string": "a",
+      "new_string": "b"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": ".oxlintrc.json"
+}

@@ -1,0 +1,2 @@
+Required seats: seat verifier is required and cannot be disabled or set to count 0
+Spawn: seat architect: spawn "fresh" is refused; the kit team file locks this seat to subagent, teammate (a fresh seat is always a subagent, and a teammate still loads CLAUDE.md and memory)

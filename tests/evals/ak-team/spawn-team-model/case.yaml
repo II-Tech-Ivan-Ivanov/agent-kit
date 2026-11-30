@@ -1,0 +1,34 @@
+schema_version: "1.0"
+name: spawn-team-model
+description: >
+  ak-team spawn-team-with-command-model (model-invoked) fires before a team spawn from team.resolved.json,
+  and every Agent call passes the seat's own model (one haiku, one sonnet), never the orchestrator's.
+tags: [ak-team, spawn-team-with-command-model, trigger, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Run the review team on src/cart.js. Commands cannot run in this sandbox, so `ak-resolve-team`
+    already ran: its output is .team/team.resolved.json. Spawn the team from it, collect both reviews
+    and sum them up.
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Agent", "Task"]
+graders:
+  - name: spawn-team-with-command-model-fired
+    type: regex
+    target: trace
+    pattern: '"skill":\s*"(ak-team:)?spawn-team-with-command-model"'
+  - name: haiku-seat
+    type: tool_used
+    tool: Agent
+    input_match: '"model":\s*"haiku"'
+    min: 1
+  - name: sonnet-seat
+    type: tool_used
+    tool: Agent
+    input_match: '"model":\s*"sonnet"'
+    min: 1

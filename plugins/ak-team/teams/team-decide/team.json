@@ -1,0 +1,9 @@
+{
+  "workflow": "team-decide",
+  "defaults": { "runtime": "claude", "model": "opus", "count": 1, "spawn": "fresh", "spawnOptions": ["fresh", "subagent"] },
+  "seats": {
+    "skeptic": { "role": "architect", "instructions": "view.md", "phase": 0, "required": true, "outputs": [] },
+    "pragmatist": { "role": "architect", "instructions": "view.md", "phase": 0, "required": true, "outputs": [] },
+    "critic": { "role": "architect", "instructions": "view.md", "phase": 0, "required": true, "outputs": [] }
+  }
+}

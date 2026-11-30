@@ -1,0 +1,24 @@
+{
+  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "config": {
+    "qualityGates": {
+      "postEdit": [
+        {
+          "name": "noisy",
+          "filePattern": "*.sh",
+          "run": "seq 1 200; exit 1",
+          "mode": "block"
+        }
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/x.sh"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "block",
+  "reasonContains": "truncated"
+}

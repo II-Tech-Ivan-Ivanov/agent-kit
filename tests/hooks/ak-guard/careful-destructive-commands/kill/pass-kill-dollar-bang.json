@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "sleep 5 & kill $!"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "description": "$! is the command's own background job."
+}

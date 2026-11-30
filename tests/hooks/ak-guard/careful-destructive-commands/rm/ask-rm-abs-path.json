@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "rm called by absolute path",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "/bin/rm -rf /some/dir"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm"
+}

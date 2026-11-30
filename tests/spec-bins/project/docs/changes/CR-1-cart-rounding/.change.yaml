@@ -1,0 +1,4 @@
+schema: baux-pipeline
+description: "rounding"
+branch: feat/CR-1-cart-rounding
+status: planning

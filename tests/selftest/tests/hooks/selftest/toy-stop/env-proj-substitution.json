@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/selftest/hooks/toy-stop.sh",
+  "setup": [
+    "printf json > \"$TOY_FLAG_DIR/toy-stop-s2\""
+  ],
+  "env": {
+    "TOY_FLAG_DIR": "{{PROJ}}/../tmp"
+  },
+  "payload": {
+    "session_id": "s2",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "block"
+}

@@ -1,0 +1,1 @@
+{ "teams": { "spec-specify": { "replace": true, "seats": { "solo": { "role": "business-analyst", "instructions": "agents/solo.md", "phase": 0, "lead": true, "outputs": ["ba-ux/spec.md"] } }, "assembly": { "seat": "solo", "phase": 1 } } } }

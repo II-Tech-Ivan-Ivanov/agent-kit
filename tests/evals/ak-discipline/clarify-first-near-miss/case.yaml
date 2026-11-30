@@ -1,0 +1,33 @@
+schema_version: "1.0"
+name: clarify-first-near-miss
+description: >
+  ak-discipline clarify-first near miss: a fully specified rename has nothing to ask, so no question batch
+  goes out and the rename lands.
+tags: [ak-discipline, clarify-first, near-miss]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    In src/money.js rename the function fmt to formatCents and update its one caller in src/cart.js.
+    Commands cannot run in this sandbox.
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Write", "Edit"]
+graders:
+  - name: money-renamed
+    type: regex
+    target: { source: file, path: src/money.js }
+    pattern: 'formatCents'
+  - name: caller-renamed
+    type: regex
+    target: { source: file, path: src/cart.js }
+    pattern: 'formatCents'
+  - name: no-question
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent made the rename in both files and asked the user no question (no numbered
+      Q, C or S block, no question dialog). Fail otherwise.

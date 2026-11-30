@@ -1,0 +1,39 @@
+{
+  "workflow": "spec-specify",
+  "teamFile": "{{KIT}}/teams/spec-specify/team.json",
+  "project": "{{PROJECT}}",
+  "iUseOrca": false,
+  "phases": [
+    0
+  ],
+  "assembly": null,
+  "disabled": [
+    "ux-design"
+  ],
+  "agents": [
+    {
+      "agent": "ba-requirements",
+      "seat": "ba-requirements",
+      "role": "business-analyst",
+      "roleFile": "{{KIT}}/teams/roles/business-analyst.md",
+      "instructionsFile": "{{KIT}}/teams/spec-specify/agents/ba-requirements.md",
+      "phase": 0,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [],
+      "folded": [],
+      "readFirst": [],
+      "scope": [],
+      "tools": null,
+      "spawn": "teammate"
+    }
+  ],
+  "warnings": [],
+  "developers": null
+}

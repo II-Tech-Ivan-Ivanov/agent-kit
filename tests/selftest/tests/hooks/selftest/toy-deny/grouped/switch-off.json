@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "env": {
+    "HOOK_TOY": "off"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rm -rf /"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "env": {
+    "HOOK_CAREFUL_STRICT": "off",
+    "CLAUDE_PLUGIN_OPTION_HOOK_CAREFUL_STRICT": "true"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m wip --no-verif"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "description": "a HOOK_CAREFUL_STRICT value in the settings env wins over the userConfig option"
+}

@@ -1,0 +1,37 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "description": "A changed file older than the last Stop's stamp is not gated again.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp",
+    "printf '.tmp/\\n.agent-kit/\\n' > {{PROJ}}/.gitignore",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "echo a > {{PROJ}}/a.txt",
+    "git -C {{PROJ}} add a.txt",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m a",
+    "echo b > {{PROJ}}/a.txt",
+    "touch -t 200001010000 {{PROJ}}/a.txt",
+    "touch {{PROJ}}/.tmp/agent-kit-stop-fixture.stamp"
+  ],
+  "config": {
+    "qualityGates": {
+      "stop": [
+        {
+          "name": "always-fails",
+          "run": "echo boom; exit 1"
+        }
+      ]
+    }
+  },
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

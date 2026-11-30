@@ -1,0 +1,2 @@
+Schema: config.json.teams.spec-specify.defaults: unknown key "spawnOptions"
+Schema: config.json.teams.spec-specify.seats.ux-review: unknown key "spawnOptions"

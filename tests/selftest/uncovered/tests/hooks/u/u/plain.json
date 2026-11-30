@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/u/hooks/u.sh",
+  "config": {
+    "x": 1
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ls"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

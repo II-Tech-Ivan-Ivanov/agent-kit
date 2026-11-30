@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Self-test toy: a hook registered from bin/ in hooks.json (as ak-git's SessionStart upkeep is); it fails
+# closed (exit 4) without jq, so the entry checks must reach bin/ hooks too.
+command -v jq >/dev/null || exit 4
+exit 0

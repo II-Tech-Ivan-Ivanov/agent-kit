@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "A $VAR path that resolves inside Claude Code's temp root.",
+  "setup": [
+    "mkdir -p {{PROJ}}/../claude-tmp/claude-$(id -u)/s && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "config": {},
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "S={{PROJ}}/../ct/s; mkdir -p $S/p3/.agent-kit; printf '{}' > $S/p3/.agent-kit/config.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

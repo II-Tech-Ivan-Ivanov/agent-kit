@@ -1,0 +1,20 @@
+{
+  "hook": "plugins/ak-git/bin/ak-cleanup-worktrees",
+  "description": "A session in the primary checkout links nothing into other worktrees (the landed worktree is removed)",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "printf '.claude/settings.local.json\\n' > .gitignore && git add .gitignore && git commit -q -m init",
+    "git init -q --bare {{PROJ}}/.origin.git && git remote add origin {{PROJ}}/.origin.git && git push -q origin main && git fetch -q origin",
+    "mkdir -p .claude && echo '{}' > .claude/settings.local.json",
+    "git worktree add -q --detach {{PROJ}}/.claude/worktrees/x main",
+    "find .claude/worktrees/x -exec touch -h -t 200001010000 {} +"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "Removed stale worktrees"
+}

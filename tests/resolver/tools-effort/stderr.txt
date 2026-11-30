@@ -1,0 +1,2 @@
+warning: seat ux-review: tools list Bash with Grep or Glob; on Claude Code 2.1.332 an agent with Bash has no Grep or Glob tool, so it searches with grep through Bash
+team spec-specify: ba-requirements (lead) claude/opus · ux-design claude/opus · ba-quality claude/opus · ux-review claude/opus/max

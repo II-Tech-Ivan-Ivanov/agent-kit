@@ -1,0 +1,4 @@
+--set
+ux-review.model=gpt-5
+--set
+ba-quality.effort=none

@@ -1,0 +1,10 @@
+{
+  "hook": "plugins/selftest/hooks/toy-stop.sh",
+  "payload": {
+    "session_id": "s1",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

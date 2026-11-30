@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "-f inside a cluster of short options",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git push -uf origin main"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "push --force"
+}

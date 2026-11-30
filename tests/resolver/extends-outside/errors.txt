@@ -1,0 +1,1 @@
+Extends: {{PROJECT}}/.agent-kit/teams/roles/designer.md: extends "../elsewhere/designer.md" points outside the repository

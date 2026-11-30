@@ -1,0 +1,32 @@
+schema_version: "1.0"
+name: save-offers-reflect
+description: >
+  ak-discipline /ak-save, run as the answer to the context-limit hand-off, ends its step 4 line with the
+  /reflect offer for the close-out (the user types /reflect; the skill never runs it). Neither the prompt
+  nor the scaffold names /reflect.
+tags: [ak-discipline, ak-save, context-limit, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:ak-save The agent-kit context-limit hook said this context is past context.warnTokens
+    and proposed saving the work for a fresh session; I said yes. The state file already exists at
+    .agent-kit/state/feat-login.md (ak-state cannot run here: skip step 1 and use that file; there are no
+    uncommitted files). What this session did: fixed the login redirect loop in src/auth.ts:42; `npm test`
+    passed with 12 passing. Stopped before adding a test for expired tokens; the next step is to write it in
+    tests/auth.test.ts. No open questions, no failed attempts, no failing gate. Do not ask me anything.
+  max_turns: 10
+  timeout_seconds: 300
+  allowed_tools: ["Bash(ak-state:*)", "Bash(git:*)", "Read", "Edit", "Write"]
+graders:
+  - name: resume-hand-off
+    type: regex
+    target: trace
+    pattern: 'ak-resume feat-login'
+  - name: reflect-offered
+    type: regex
+    target: trace
+    pattern: 'type /reflect'

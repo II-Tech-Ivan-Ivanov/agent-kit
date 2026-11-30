@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/apps/api/.env.production",
+      "old_string": "a",
+      "new_string": "b"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "sensitive file"
+}

@@ -1,0 +1,28 @@
+{
+  "description": "Bash arm: a redirect onto an existing protectedConfigs file asks",
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "setup": [
+    "echo {} > {{PROJ}}/tsconfig.json"
+  ],
+  "config": {
+    "guardrails": {
+      "protectedConfigs": [
+        ".eslintrc*",
+        "tsconfig*.json"
+      ]
+    }
+  },
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo '{\"strict\":false}' > tsconfig.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "tsconfig*.json",
+  "sweep": true
+}

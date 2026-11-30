@@ -1,0 +1,21 @@
+{
+  "hook": "plugins/ak-spec/hooks/phase0-reminder.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} commit -q --allow-empty -m x"
+  ],
+  "config": {},
+  "payload": {
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "session_id": "s1",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "<ak-spec-notices>phase0</ak-spec-notices>",
+  "description": "the ak-spec hooks module is active: the band tag in context, no systemMessage",
+  "env": {
+    "AK_SPEC_NOTICES": "module"
+  },
+  "shown": false
+}

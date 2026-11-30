@@ -1,0 +1,24 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "description": "Edited files with no ak-check-all --stop result: the stop blocks with the exact command to start the gates in the background.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp {{PROJ}}/.agent-kit",
+    "printf '.tmp/\\n.agent-kit/\\n' > {{PROJ}}/.gitignore",
+    "printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"always-fails\",\"run\":\"echo boom; exit 1\"}]}}' > {{PROJ}}/.agent-kit/config.json",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "echo x > {{PROJ}}/edited.txt"
+  ],
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "block",
+  "reasonContains": "--stop\nWait for it to finish"
+}

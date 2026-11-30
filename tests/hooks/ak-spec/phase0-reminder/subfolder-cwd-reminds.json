@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-spec/hooks/phase0-reminder.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} commit -q --allow-empty -m x",
+    "mkdir -p {{PROJ}}/src/app"
+  ],
+  "config": {},
+  "payload": {
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "session_id": "s1",
+    "cwd": "{{PROJ}}/src/app"
+  },
+  "expect": "pass",
+  "reasonContains": "/spec.from-code",
+  "description": "cwd below the project root: the config is found walking up"
+}

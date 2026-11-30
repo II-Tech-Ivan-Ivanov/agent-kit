@@ -1,0 +1,13 @@
+{
+  "description": "stdout must be empty or one JSON object, got: {} {}",
+  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "payload": {
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "twice"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

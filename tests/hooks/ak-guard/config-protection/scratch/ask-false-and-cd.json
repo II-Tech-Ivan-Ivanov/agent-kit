@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "false && cd skips the cd; the write after ; lands in the project.",
+  "setup": [
+    "mkdir -p {{PROJ}}/.claude {{PROJ}}/.agent-kit {{PROJ}}/src {{PROJ}}/../claude-tmp/claude-$(id -u)/s && echo {} > {{PROJ}}/.claude/settings.json && echo {} > {{PROJ}}/.agent-kit/config.json && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "false && cd {{PROJ}}/../ct/s; echo '{}' > .claude/settings.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask"
+}

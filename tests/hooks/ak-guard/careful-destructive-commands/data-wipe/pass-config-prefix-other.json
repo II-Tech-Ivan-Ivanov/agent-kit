@@ -1,0 +1,20 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "terraform plan"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "config": {
+    "guardrails": {
+      "destructiveCommands": [
+        "terraform destroy",
+        "./scripts/reset-db.sh"
+      ]
+    }
+  },
+  "noContext": true
+}

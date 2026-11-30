@@ -1,0 +1,1 @@
+Output ownership: ba-ux/user-stories.md is owned by more than one seat: ba-requirements, ux-review

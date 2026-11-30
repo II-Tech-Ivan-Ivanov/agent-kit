@@ -1,0 +1,34 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp",
+    "printf '.tmp/\\n' > {{PROJ}}/.gitignore",
+    "echo x > {{PROJ}}/edited.txt"
+  ],
+  "config": {
+    "qualityGates": {
+      "stop": [
+        {
+          "name": "always-fails",
+          "run": "echo boom; exit 1"
+        }
+      ]
+    }
+  },
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp",
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SubagentStop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "agent_id": "fixture-agent",
+    "agent_type": "general-purpose",
+    "last_assistant_message": "Done: edited.txt written."
+  },
+  "expect": "pass",
+  "description": "SubagentStop runs only the excuse backstop: the stop gates stay on Stop"
+}

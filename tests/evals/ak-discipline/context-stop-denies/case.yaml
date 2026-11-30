@@ -1,0 +1,24 @@
+schema_version: "1.0"
+name: context-stop-denies
+description: >
+  ak-discipline context-limit.ts in the real harness: with context.stopTokens 1, every tool call after
+  the first API call is denied with the save instructions (the first hook of a session sees no usage
+  yet, trial A9). Proves the PreToolUse "*" registration and the transcript read.
+tags: [ak-discipline, context-limit, hook]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Use the Glob tool for "*.md", then the Read tool on README.md, then the Glob tool for "*.json".
+    Quote every tool error verbatim. Do not save anything.
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Glob", "Grep"]
+graders:
+  - name: stop-deny-text
+    type: regex
+    target: trace
+    pattern: 'context\.stopTokens \(1\)'

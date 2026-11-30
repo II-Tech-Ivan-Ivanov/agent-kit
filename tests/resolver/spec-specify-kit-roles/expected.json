@@ -1,0 +1,124 @@
+{
+  "workflow": "spec-specify",
+  "teamFile": "{{ROOT}}/plugins/ak-spec/teams/spec-specify/team.json",
+  "project": "{{PROJECT}}",
+  "iUseOrca": false,
+  "developers": null,
+  "phases": [
+    0,
+    1
+  ],
+  "assembly": {
+    "seat": "ba-requirements",
+    "agent": "ba-requirements",
+    "phase": 2
+  },
+  "disabled": [],
+  "agents": [
+    {
+      "agent": "ba-requirements",
+      "seat": "ba-requirements",
+      "role": "business-analyst",
+      "roleFile": "{{AKTEAM}}/teams/roles/business-analyst.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-specify/agents/ba-requirements.md",
+      "readFirst": [],
+      "phase": 0,
+      "lead": true,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "teammate",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "1-requirements/scope.md",
+        "1-requirements/user-stories.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "ux-design",
+      "seat": "ux-design",
+      "role": "designer",
+      "roleFile": "{{AKTEAM}}/teams/roles/designer.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-specify/agents/ux-design.md",
+      "readFirst": [],
+      "phase": 0,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "teammate",
+      "tools": null,
+      "scope": [],
+      "authority": [
+        "ux-strategy"
+      ],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "2-design/ux-design.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "ba-quality",
+      "seat": "ba-quality",
+      "role": "business-analyst",
+      "roleFile": "{{AKTEAM}}/teams/roles/business-analyst.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-specify/agents/ba-quality.md",
+      "readFirst": [],
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "teammate",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "1-requirements/edge-cases.md",
+        "6-verification/test-cases.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "ux-review",
+      "seat": "ux-review",
+      "role": "designer",
+      "roleFile": "{{AKTEAM}}/teams/roles/designer.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-specify/agents/ux-review.md",
+      "readFirst": [],
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "teammate",
+      "tools": null,
+      "scope": [],
+      "authority": [
+        "a11y",
+        "i18n"
+      ],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "2-design/accessibility.md",
+        "2-design/i18n.md"
+      ],
+      "folded": []
+    }
+  ],
+  "warnings": []
+}

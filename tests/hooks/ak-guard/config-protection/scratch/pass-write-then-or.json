@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "|| after the write: the write still runs in the temp dir.",
+  "setup": [
+    "mkdir -p {{PROJ}}/.claude {{PROJ}}/src {{PROJ}}/../claude-tmp/claude-$(id -u)/s/proj && echo {} > {{PROJ}}/.claude/settings.json && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd {{PROJ}}/../ct/s && mkdir -p p/.agent-kit && echo '{}' > p/.agent-kit/config.json || true"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

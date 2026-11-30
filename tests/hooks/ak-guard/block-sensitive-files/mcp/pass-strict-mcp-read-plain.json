@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "mcp__filesystem__read_text_file",
+    "tool_input": {
+      "path": "{{PROJ}}/README.md"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

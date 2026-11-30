@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "mcp__filesystem__read_multiple_files",
+    "tool_input": {
+      "paths": [
+        "{{PROJ}}/a.txt",
+        "{{PROJ}}/.env"
+      ]
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "holds secrets"
+}

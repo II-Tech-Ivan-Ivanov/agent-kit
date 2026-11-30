@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "A heredoc piped into a shell (cat <<EOF | sh) is code too.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat <<'EOF' | sh\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm"
+}

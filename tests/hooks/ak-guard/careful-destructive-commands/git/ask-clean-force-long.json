@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "git clean --force",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git clean --force -d"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "git clean"
+}

@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "description": "A digits-only id (CI run, issue number) is not a commit sha: the excuse still blocks.",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "Done. The flaky e2e test is pre-existing (CI run 19283746501)."
+  },
+  "expect": "block",
+  "reasonContains": "pre-existing (CI run 19283746501)"
+}

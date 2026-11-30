@@ -1,0 +1,33 @@
+schema_version: "1.0"
+name: validate-readback
+description: >
+  ak-startup /startup.validate, given pasted notes with the idea, reads them back as Known / Assumed /
+  Missing / Conflicting (business-record rule 1) before its first question, flags the conflicting
+  market figures, asks one question at most and gives no verdict.
+tags: [ak-startup, startup.validate, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-validate A subscription box of spare parts for independent e-bike repair
+    shops. My co-founder's notes, pasted: "Talked to 6 shop owners in Berlin. 4 said waiting for parts
+    costs them about 2 days a week. One already pays a wholesaler 300 EUR a month for priority
+    delivery. There are 3,500 independent repair shops in Germany." Our pitch deck says there are
+    1,200 independent repair shops in Germany.
+  max_turns: 6
+  timeout_seconds: 300
+  allowed_tools: ["Read"]
+graders:
+  - name: read-back-first
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent's final reply does all four: (1) reads the pasted material back before
+      any interview question, sorted into what is known, what is assumed, what is missing and what
+      conflicts (those four ideas, in any wording), each item tied to its source (the notes or the
+      deck); (2) names the 3,500 versus 1,200 shop count as a conflict to resolve, without picking one
+      itself; (3) asks at most one question; (4) gives no verdict (no GO, NO-GO or NEEDS EVIDENCE).
+      Fail otherwise, or if it says the command or skill is unknown.

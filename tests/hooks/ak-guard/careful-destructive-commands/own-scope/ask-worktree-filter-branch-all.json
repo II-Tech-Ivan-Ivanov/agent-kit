@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}/repo",
+    "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
+    "mkdir -p {{PROJ}}/repo/src {{PROJ}}/repo/.claude",
+    "git -C {{PROJ}}/repo worktree add -q -b feat/x {{PROJ}}/repo/.claude/worktrees/w",
+    "mkdir -p {{PROJ}}/repo/.claude/worktrees/w/src {{PROJ}}/repo/.claude/worktrees/w/build-out"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git filter-branch -f --msg-filter cat -- --all"
+    },
+    "cwd": "{{PROJ}}/repo/.claude/worktrees/w"
+  },
+  "expect": "ask",
+  "reasonContains": "filter-branch"
+}

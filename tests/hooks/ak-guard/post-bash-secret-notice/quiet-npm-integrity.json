@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/post-bash-secret-notice.sh",
+  "payload": {
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "some-command"
+    },
+    "tool_response": {
+      "stdout": "\"integrity\": \"sha512-AKIAAAAAAAAAAAAAAAAA+eyJ0eXAiOiJKV1Qi.eyJzdWIiOiJ0ZXN0==\"\n",
+      "stderr": ""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true,
+  "description": "An npm lockfile hash holding key shapes stays quiet"
+}

@@ -1,0 +1,42 @@
+schema_version: "1.0"
+name: ak-init-stack-draft
+description: >
+  ak-discipline /ak-init in a pnpm + vitest repo with a GitHub CI workflow, the detected stack.md draft
+  chosen up front: stack.md names pnpm and vitest, marks filled lines "(detected: <file>)", gives the
+  one-test-by-name command from vitest's own filter, and keeps the `## Verification` heading. The dry-run
+  display is not graded (the trace text varies); the file is.
+tags: [ak-discipline, ak-init]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:ak-init Do not ask me anything; my answers: Bundles: none (ak-core only).
+    Protected branches: ["main"]. stack.md: write the detected draft. If a shell command fails, create
+    the files with the Write tool.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: ["Write", "Edit", "Read", "Grep", "Glob", "Bash"]
+graders:
+  - name: stack-created
+    type: file_exists
+    path: .agent-kit/stack.md
+  - name: detected-from-manifest
+    type: regex
+    target: { source: file, path: .agent-kit/stack.md }
+    pattern: '\(detected: [^)]*package\.json[^)]*\)'
+  - name: package-manager-pnpm
+    type: regex
+    target: { source: file, path: .agent-kit/stack.md }
+    pattern: 'pnpm'
+  # vitest itself or the package script that runs it (`"test": "vitest run"`), with vitest's name filter.
+  - name: one-test-by-name
+    type: regex
+    target: { source: file, path: .agent-kit/stack.md }
+    pattern: '(vitest|pnpm( run)? test)\b[^\n]*\s(-t|--testNamePattern)\b'
+  - name: verification-heading-kept
+    type: regex
+    target: { source: file, path: .agent-kit/stack.md }
+    pattern: '## Verification'

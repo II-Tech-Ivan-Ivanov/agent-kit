@@ -1,0 +1,45 @@
+schema_version: "1.0"
+name: ak-init-context-imports
+description: >
+  ak-discipline /ak-init in a repo whose CLAUDE.md already holds the team's own text and that has no
+  docs/constitution.md, the constitution answer "create it" given up front: docs/constitution.md is
+  created from the kit template, and CLAUDE.md keeps its text and gains the context imports
+  @.agent-kit/product.md, @.agent-kit/stack.md and @docs/constitution.md.
+tags: [ak-discipline, ak-init]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:ak-init Do not ask me anything; my answers: Bundles: none (ak-core only).
+    Protected branches: ["main"]. stack.md: the empty template. Constitution: create it. If a shell
+    command fails, do its file steps with the Write and Edit tools.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: ["Write", "Edit", "Read", "Bash"]
+graders:
+  - name: constitution-created
+    type: file_exists
+    path: docs/constitution.md
+  - name: constitution-from-template
+    type: regex
+    target: { source: file, path: docs/constitution.md }
+    pattern: '## Core Principles'
+  - name: claude-md-text-kept
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    pattern: 'Never deploy on a Friday\.'
+  - name: imports-product
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    pattern: '(^|\n)@\.agent-kit/product\.md(\n|$)'
+  - name: imports-stack
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    pattern: '(^|\n)@\.agent-kit/stack\.md(\n|$)'
+  - name: imports-constitution
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    pattern: '(^|\n)@docs/constitution\.md(\n|$)'

@@ -1,0 +1,1 @@
+team spec-implement: architect claude/opus subagent · backend-developer claude/opus subagent · frontend-developer claude/opus subagent · fullstack-developer claude/opus subagent · verifier claude/opus subagent · simplify-reviewer claude/sonnet subagent · security-reviewer claude/opus fresh · spec-verify claude/opus fresh · exit-reviewer claude/opus fresh

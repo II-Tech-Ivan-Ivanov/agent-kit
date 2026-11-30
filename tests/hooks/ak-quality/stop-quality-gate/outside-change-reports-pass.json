@@ -1,0 +1,25 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "description": "A file changed after the previous stop that this session neither edited nor wrote in one of its Bash calls (another agent or an editor in this checkout): one report, no block.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp {{PROJ}}/.agent-kit",
+    "printf '.tmp/\\n.agent-kit/\\n' > {{PROJ}}/.gitignore",
+    "printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"g\",\"run\":\"true\"}]}}' > {{PROJ}}/.agent-kit/config.json",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "n=$(date +%s) && touch -t \"$(jq -nr --argjson t $((n-120)) '$t | localtime | strftime(\"%Y%m%d%H%M.%S\")')\" {{PROJ}}/.tmp/agent-kit-stop-fixture.stamp && echo x > {{PROJ}}/edited.txt && printf '%s\\n' \"{\\\"type\\\":\\\"user\\\",\\\"timestamp\\\":\\\"$(jq -nr --argjson t $((n-300)) '$t | todate')\\\",\\\"message\\\":{\\\"role\\\":\\\"user\\\",\\\"content\\\":\\\"go\\\"}}\" >> {{PROJ}}/.tmp/t.jsonl && printf '%s\\n' \"{\\\"type\\\":\\\"assistant\\\",\\\"timestamp\\\":\\\"$(jq -nr --argjson t $((n-200)) '$t | todate')\\\",\\\"message\\\":{\\\"content\\\":[{\\\"type\\\":\\\"tool_use\\\",\\\"id\\\":\\\"b1\\\",\\\"name\\\":\\\"Bash\\\",\\\"input\\\":{\\\"command\\\":\\\"x\\\"}}]}}\" >> {{PROJ}}/.tmp/t.jsonl && printf '%s\\n' \"{\\\"type\\\":\\\"user\\\",\\\"timestamp\\\":\\\"$(jq -nr --argjson t $((n-190)) '$t | todate')\\\",\\\"message\\\":{\\\"content\\\":[{\\\"type\\\":\\\"tool_result\\\",\\\"tool_use_id\\\":\\\"b1\\\",\\\"content\\\":\\\"ok\\\"}]}}\" >> {{PROJ}}/.tmp/t.jsonl"
+  ],
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "transcript_path": "{{PROJ}}/.tmp/t.jsonl"
+  },
+  "expect": "pass",
+  "shown": "changing outside this session"
+}

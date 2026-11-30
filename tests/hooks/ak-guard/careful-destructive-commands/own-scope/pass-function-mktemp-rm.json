@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "A function that makes p=$(cd \"$(mktemp -d)\" && pwd -P) and removes it again.",
+  "setup": [
+    "mkdir -p {{PROJ}}/../claude-tmp/claude-$(id -u)/s && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "T=tests/x; AK=$(cd {{PROJ}} && pwd -P)\nmk() { # mk <case>\n  local c=$1; mkdir -p $T/$c\n  local p; p=$(cd \"$(mktemp -d)\" && pwd -P); mkdir -p \"$p/.agent-kit\"\n  cat \"$p.err\"; rm -rf \"$p\" \"$p.err\"\n}\nmk a"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

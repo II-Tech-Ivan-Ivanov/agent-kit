@@ -1,0 +1,28 @@
+{
+  "description": "Bash arm: sed -i on an existing protectedConfigs file asks",
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "setup": [
+    "echo {} > {{PROJ}}/.eslintrc.json"
+  ],
+  "config": {
+    "guardrails": {
+      "protectedConfigs": [
+        ".eslintrc*",
+        "tsconfig*.json"
+      ]
+    }
+  },
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "sed -i 's/error/off/' .eslintrc.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": ".eslintrc*",
+  "sweep": true
+}

@@ -1,0 +1,95 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/main.mjs", "PreToolUse", "block-sensitive-files"],
+            "onFailure": "block",
+            "statusMessage": "Checking file sensitivity..."
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/main.mjs", "PreToolUse", "config-protection"],
+            "statusMessage": "Checking quality-gate configs..."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/main.mjs", "PreToolUse", "block-commit-on-main"],
+            "onFailure": "block",
+            "statusMessage": "Checking protected branches..."
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/main.mjs", "PreToolUse", "careful-destructive-commands"],
+            "statusMessage": "Checking for destructive commands..."
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/main.mjs", "PreToolUse", "block-sensitive-files"],
+            "statusMessage": "Checking file sensitivity..."
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/main.mjs", "PreToolUse", "config-protection"],
+            "statusMessage": "Checking guard configs..."
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/main.mjs", "PreToolUse", "confirm-prod-database"],
+            "statusMessage": "Checking production database targets..."
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/main.mjs", "PreToolUse", "block-sensitive-files"],
+            "statusMessage": "Checking file sensitivity..."
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|ReadMcpResourceTool",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/main.mjs", "PreToolUse", "block-sensitive-files"],
+            "statusMessage": "Checking file sensitivity..."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/main.mjs", "PostToolUse", "post-bash-secret-notice"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

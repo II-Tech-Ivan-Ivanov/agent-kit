@@ -1,0 +1,29 @@
+{
+  "hook": "plugins/ak-git/bin/ak-cleanup-worktrees",
+  "description": "A merged baux-<slug> worktree with a file changed in the last 30 minutes is kept",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "printf '.env*\\n' > {{PROJ}}/.gitignore",
+    "git -C {{PROJ}} add .gitignore",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin",
+    "git -C {{PROJ}} worktree add -q -b feat/x {{PROJ}}/.claude/worktrees/baux-x main",
+    "mkdir -p {{PROJ}}/.claude/worktrees/baux-x/docs/changes/x && printf 'schema: baux-pipeline\\nbranch: feat/x\\nstatus: planning\\n' > {{PROJ}}/.claude/worktrees/baux-x/docs/changes/x/.change.yaml",
+    "git -C {{PROJ}}/.claude/worktrees/baux-x add docs",
+    "git -C {{PROJ}}/.claude/worktrees/baux-x -c user.name=t -c user.email=t@t commit -q -m spec",
+    "git -C {{PROJ}} merge -q --ff-only feat/x",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "last 30 minutes"
+}

@@ -1,0 +1,8 @@
+{
+  "workflow": "spec-specify",
+  "defaults": { "runtime": "claude", "model": "opus", "count": 1 },
+  "seats": {
+    "ba-requirements": { "role": "business-analyst", "instructions": "agents/ba-requirements.md", "phase": 0, "required": true, "outputs": [] },
+    "ux-design": { "role": "designer", "instructions": "agents/ux-design.md", "phase": 0, "outputs": [] }
+  }
+}

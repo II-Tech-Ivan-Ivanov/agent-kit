@@ -1,0 +1,27 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "description": "Rebasing a feature branch onto main changes the feature branch.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.o.git",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} remote add origin {{PROJ}}/.o.git",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} push -q -u origin main",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} checkout -q -b feat/x",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m f"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main",
+      "production"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git rebase origin/main"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

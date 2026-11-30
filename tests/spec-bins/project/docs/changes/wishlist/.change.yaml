@@ -1,0 +1,4 @@
+schema: baux-pipeline
+description: "wishlist"
+branch: feat/wishlist
+status: planning

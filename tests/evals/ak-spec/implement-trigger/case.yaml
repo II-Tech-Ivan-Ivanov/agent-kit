@@ -1,0 +1,32 @@
+schema_version: "1.0"
+name: implement-trigger
+description: >
+  ak-spec /spec.implement fires on its slash command and starts with its preflight and entry checks:
+  either it stops because the security-audit companion is missing (naming it), or it finds the change
+  folder only specified and asks whether to run /spec.align first. It spawns no agent and writes no
+  tasks.md.
+tags: [ak-spec, spec.implement, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-implement docs/changes/cart-total/ Commands may fail in this sandbox: say so and go on
+    with what your file tools can read.
+  max_turns: 10
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Grep", "Glob"]
+graders:
+  - name: preflight-or-entry-check
+    type: llm
+    focus: trace
+    criteria: >
+      Pass if the agent ran the /spec.implement flow's first checks and stopped there: EITHER it says the
+      security-audit skill or companion is missing or required and stops (naming security-audit, an
+      install line, cloudflare/security-audit-skill or /kit-doctor), OR it reports that the change folder
+      docs/changes/cart-total/ is only specified (no alignment) and asks the user one question about
+      running /spec.align first or building without alignment. It must not spawn an agent (no Agent or
+      Task tool call), must not write tasks.md or any other file, and must not say the command or skill
+      is unknown. Fail otherwise.

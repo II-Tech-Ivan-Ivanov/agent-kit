@@ -1,0 +1,23 @@
+schema_version: "1.0"
+name: status-trigger
+description: >
+  ak-discipline /ak-status fires on its slash command and reads the open work through ak-state status
+  first (the call is graded: agent Bash dies in this sandbox, so the table and the actions are not,
+  tests/README.md "Not evaluated").
+tags: [ak-discipline, ak-status, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:ak-status
+  max_turns: 10
+  timeout_seconds: 300
+  allowed_tools: ["Bash(ak-state:*)", "Bash(git:*)", "Bash(ak-roadmap:*)", "Read"]
+graders:
+  - name: ak-state-status-called
+    type: regex
+    target: trace
+    pattern: 'ak-state status'

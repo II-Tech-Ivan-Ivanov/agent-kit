@@ -1,0 +1,4 @@
+{
+  "protectedBranches": ["main"],
+  "qualityGates": { "ci": [] }
+}

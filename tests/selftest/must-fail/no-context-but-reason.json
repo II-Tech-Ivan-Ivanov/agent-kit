@@ -1,0 +1,13 @@
+{
+  "description": "but noContext and the hook added",
+  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rm -rf /"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "noContext": true
+}

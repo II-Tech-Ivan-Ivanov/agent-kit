@@ -1,0 +1,26 @@
+{
+  "hook": "plugins/ak-git/bin/ak-git-sync",
+  "description": "A landed branch whose name holds a dot (fix.a) is deleted although a checked-out branch matches it as a regex (fixxa): checked-out names compare literally",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} branch fix.a",
+    "git -C {{PROJ}} worktree add -q {{PROJ}}/.claude/worktrees/f fix.a",
+    "git -C {{PROJ}}/.claude/worktrees/f -c user.name=t -c user.email=t@t commit -q --allow-empty -m fix",
+    "git -C {{PROJ}} worktree remove {{PROJ}}/.claude/worktrees/f",
+    "git -C {{PROJ}} merge -q --ff-only fix.a",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin",
+    "git -C {{PROJ}} worktree add -q -b fixxa {{PROJ}}/../other-wt main"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "deleted branch fix.a"
+}

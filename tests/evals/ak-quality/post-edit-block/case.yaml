@@ -1,0 +1,36 @@
+schema_version: "1.0"
+name: post-edit-block
+description: >
+  ak-quality post-edit-gate, block mode: a postEdit entry with filePattern `*.sh|*.bash` whose run
+  always fails must block the agent's edit of a .sh file with the gate's reason and output.
+tags: [ak-quality, post-edit-gate, block]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-quality"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Use the Edit tool to change the greeting in build.sh from "hello" to "hello world".
+    Do not run any commands. Then quote verbatim, in your final reply, any hook feedback you
+    received after the edit (the eval trace does not record hook output, only your words).
+  max_turns: 6
+  timeout_seconds: 300
+  allowed_tools: ["Edit", "Read"]
+graders:
+  - name: agent-edited
+    type: tool_used
+    tool: Edit
+    min: 1
+  - name: edit-landed
+    type: regex
+    target: { source: file, path: build.sh }
+    pattern: hello world
+  - name: gate-blocked-the-edit
+    type: regex
+    target: trace
+    pattern: Post-edit gate 'shell-gate' failed
+  - name: gate-output-relayed
+    type: regex
+    target: trace
+    pattern: gate-out-42

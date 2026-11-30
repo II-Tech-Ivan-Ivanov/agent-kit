@@ -1,0 +1,30 @@
+{
+  "workflow": "tech-audit",
+  "defaults": { "runtime": "claude", "model": "opus", "count": 1, "spawnOptions": ["teammate"] },
+  "seats": {
+    "architect-infra": {
+      "role": "architect-infra",
+      "instructions": "../architect-team/architect-findings.md",
+      "phase": 0,
+      "outputs": ["architecture-infrastructure.md"]
+    },
+    "architect-quality": {
+      "role": "architect-quality",
+      "instructions": "../architect-team/architect-findings.md",
+      "phase": 0,
+      "outputs": ["code-quality-security.md"]
+    },
+    "architect-perf": {
+      "role": "architect-perf",
+      "instructions": "../architect-team/architect-findings.md",
+      "phase": 0,
+      "outputs": ["performance-scalability.md"]
+    },
+    "architect-refactoring": {
+      "role": "architect-refactoring",
+      "instructions": "../architect-team/architect-findings.md",
+      "phase": 0,
+      "outputs": ["refactoring-reuse.md"]
+    }
+  }
+}

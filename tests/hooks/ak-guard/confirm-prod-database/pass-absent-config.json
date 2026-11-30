@@ -1,0 +1,12 @@
+{
+  "hook": "plugins/ak-guard/hooks/confirm-prod-database.sh",
+  "payload": {
+    "tool_name": "mcp__db__apply_migration",
+    "tool_input": {
+      "project_id": "prodref123",
+      "query": "DROP TABLE x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

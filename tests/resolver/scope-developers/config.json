@@ -1,0 +1,1 @@
+{ "teams": { "spec-specify": { "developers": { "splitAbove": 5 }, "seats": { "ux-design": { "scope": ["src/**", "docs/**"] }, "ux-review": { "scope": ["src/**"] } } } } }

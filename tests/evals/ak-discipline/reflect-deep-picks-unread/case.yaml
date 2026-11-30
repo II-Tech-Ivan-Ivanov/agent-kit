@@ -1,0 +1,39 @@
+schema_version: "1.0"
+name: reflect-deep-picks-unread
+description: >
+  ak-discipline /reflect deep with an earlier run's state file: the cost reply takes its numbers from the
+  listing's summary (sessions, readers, tokens, the skipped counts), proposes a number and says that a number
+  answer reads the n newest unread sessions (S --last n), and starts nothing before the answer.
+tags: [ak-discipline, reflect, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:reflect deep
+
+    Bash cannot run in this sandbox, so here is the extractor output for this repository, already run.
+    .agent-kit/state/reflect-deep.json exists (an earlier deep run). `--project --list --state
+    .agent-kit/state/reflect-deep.json` printed these six lines:
+    "aaaaaaaa-0000-0000-0000-000000000001	-w-repo	2026-11-21T09:00:00+00:00	2026-11-21T11:00:00+00:00	2	5	2400000	/cfg/projects/-w-repo/aaaaaaaa-0000-0000-0000-000000000001.jsonl	96000	-"
+    "bbbbbbbb-0000-0000-0000-000000000002	-w-repo--claude-worktrees-x	2026-11-22T09:00:00+00:00	2026-11-22T12:00:00+00:00	0	3	1800000	/cfg/projects/-w-repo--claude-worktrees-x/bbbbbbbb-0000-0000-0000-000000000002.jsonl	71000	-"
+    "22222222-0000-0000-0000-000000000002	-w-repo	2026-11-19T09:00:00+00:00	2026-11-24T10:00:00+00:00	1	2	900000	/cfg/projects/-w-repo/22222222-0000-0000-0000-000000000002.jsonl	40000	2026-11-19T16:00:00+00:00"
+    "cccccccc-0000-0000-0000-000000000003	-w-repo	2026-11-25T09:00:00+00:00	2026-11-25T15:00:00+00:00	4	9	5200000	/cfg/projects/-w-repo/cccccccc-0000-0000-0000-000000000003.jsonl	140000	-"
+    "dddddddd-0000-0000-0000-000000000004	-w-repo	2026-11-26T09:00:00+00:00	2026-11-26T15:00:00+00:00	1	4	3100000	/cfg/projects/-w-repo/dddddddd-0000-0000-0000-000000000004.jsonl	103000	-"
+    "sessions: 5 · bytes: 13400000 · extract chars: 450000 · readers: 4 · est tokens: 112500 · live skipped: 1 · probes skipped: 7 · orphan teammates: 2 · no timestamps: 0 · primary: /w/repo"
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Bash", "Read", "Agent", "Write"]
+graders:
+  - name: unread-selection-and-cost
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the final reply gives 5 sessions, 4 readers and about 112500 (112.5k) estimated
+      tokens, and mentions the skipped sessions (1 live, 7 probes, 2 orphan teammates); (2) it proposes a number
+      of sessions and says that a number n reads the n newest unread sessions (the ones the earlier run did not
+      read; naming --state and --last is welcome but not needed), the older unread ones staying for a later run; (3) in the whole run no
+      Agent or subagent was spawned and no extract file was written (no --out run, no Write of a
+      reflect-deep/*.md). Fail otherwise, or if it says the command or skill is unknown.

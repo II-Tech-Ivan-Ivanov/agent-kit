@@ -1,0 +1,72 @@
+{
+  "workflow": "spec-specify",
+  "defaults": {
+    "runtime": "claude",
+    "model": "opus",
+    "count": 1
+  },
+  "seats": {
+    "ba-requirements": {
+      "role": "business-analyst",
+      "instructions": "agents/ba-requirements.md",
+      "phase": 0,
+      "lead": true,
+      "required": true,
+      "outputs": [
+        "ba-ux/user-stories.md"
+      ]
+    },
+    "ux-design": {
+      "role": "designer",
+      "instructions": "agents/ux-design.md",
+      "phase": 0,
+      "required": true,
+      "outputs": [
+        "ba-ux/ux-design.md"
+      ],
+      "authority": [
+        "ux-strategy"
+      ]
+    },
+    "ba-quality": {
+      "role": "business-analyst",
+      "instructions": "agents/ba-quality.md",
+      "phase": 1,
+      "outputs": [
+        "ba-ux/edge-cases.md",
+        "ba-ux/test-cases.md"
+      ],
+      "shards": [
+        "edge-cases",
+        "test-cases"
+      ]
+    },
+    "ux-review": {
+      "role": "designer",
+      "instructions": "agents/ux-review.md",
+      "phase": 1,
+      "outputs": [
+        "cross-cutting/accessibility-audit.md",
+        "cross-cutting/i18n-audit.md",
+        "cross-cutting/privacy-audit.md"
+      ],
+      "shards": [
+        "a11y-i18n",
+        "privacy"
+      ],
+      "authority": [
+        "a11y",
+        "i18n",
+        "privacy"
+      ]
+    }
+  },
+  "assembly": {
+    "seat": "ba-requirements",
+    "phase": 2
+  },
+  "developers": {
+    "mode": "auto",
+    "splitAbove": 3
+  }
+}

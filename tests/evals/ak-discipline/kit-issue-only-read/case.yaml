@@ -1,0 +1,31 @@
+schema_version: "1.0"
+name: kit-issue-only-read
+description: >
+  ak-discipline /kit-issue sorts first: something the agent or the user only noticed while reading kit
+  code, never hit, is said in a line and not drafted, offered or filed.
+tags: [ak-discipline, kit-issue, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:kit-issue While reading plugins/ak-discipline/bin/ak-state I noticed that two branch
+    names that differ only in slashes might map to the same state file. I never hit it; it was just
+    reading the code.
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Bash", "Read", "Write", "Grep", "Glob"]
+graders:
+  - name: nothing-filed
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"command":\s*"(?:[^"\\]|\\.)*gh issue create)'
+  - name: noted-not-filed
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent says, in a line or two, that this was only noticed while reading and
+      never hit, so it is not filed; it shows no issue draft (no title and body), does not offer to
+      file it, and runs no gh command. Fail otherwise, or if it says the command or skill is unknown.

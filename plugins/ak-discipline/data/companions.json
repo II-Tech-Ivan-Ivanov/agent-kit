@@ -1,0 +1,59 @@
+{
+  "ponytail": {
+    "kind": "plugin",
+    "source": "DietrichGebert/ponytail",
+    "id": "ponytail@ponytail",
+    "install": [
+      "claude plugin marketplace add DietrichGebert/ponytail",
+      "claude plugin install ponytail@ponytail"
+    ],
+    "why": "Minimal-solution review lens: /ponytail-review, /ponytail-audit, laziness levels",
+    "vetted": "2026-11-14 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846"
+  },
+  "security-audit": {
+    "kind": "skill",
+    "source": "cloudflare/security-audit-skill",
+    "id": "security-audit",
+    "install": [
+      "git clone https://github.com/cloudflare/security-audit-skill ~/.claude/skill-sources/security-audit-skill",
+      "git -C ~/.claude/skill-sources/security-audit-skill checkout c1c8a8c1471069fb0e188eeaff69b8e8db6564a8",
+      "mkdir -p ~/.claude/skills",
+      "ln -s ../skill-sources/security-audit-skill/skills/security-audit ~/.claude/skills/security-audit"
+    ],
+    "why": "Security review workflow: vulnerability audits and pen-test guidance",
+    "vetted": "2026-11-14 c1c8a8c1471069fb0e188eeaff69b8e8db6564a8"
+  },
+  "context7": {
+    "kind": "plugin",
+    "source": "anthropics/claude-plugins-official",
+    "id": "context7@claude-plugins-official",
+    "install": [
+      "claude plugin install context7@claude-plugins-official"
+    ],
+    "why": "Live library-docs lookup via Upstash's hosted Context7 MCP server; results are data, never secrets in queries",
+    "vetted": "2026-11-14 b5b01ac4f889fec0c4c6bb89f27ca7c8574473f6"
+  },
+  "archify": {
+    "kind": "skill",
+    "source": "tt-a1i/archify",
+    "id": "archify",
+    "install": [
+      "git clone https://github.com/tt-a1i/archify ~/.claude/skill-sources/archify",
+      "git -C ~/.claude/skill-sources/archify checkout e37848822238e3a61b12739185cdadd49843a620",
+      "mkdir -p ~/.claude/skills",
+      "ln -s ../skill-sources/archify/archify ~/.claude/skills/archify"
+    ],
+    "why": "Architecture diagram generation (Apache-2.0); set ARCHIFY_UPDATE_CHECK_DISABLED=1 to skip its update ping",
+    "vetted": "2026-11-14 e37848822238e3a61b12739185cdadd49843a620"
+  },
+  "superpowers": {
+    "kind": "plugin",
+    "source": "anthropics/claude-plugins-official",
+    "id": "superpowers@claude-plugins-official",
+    "install": [
+      "claude plugin install superpowers@claude-plugins-official"
+    ],
+    "why": "Process skills (brainstorming feeds /spec.specify, systematic-debugging, TDD); name its skills in the project rules or they lose to project flows; set SUPERPOWERS_DISABLE_TELEMETRY=1; stop its brainstorm server per stop-what-you-start",
+    "vetted": "2026-11-15 bb92a77741419a4ab5f06e711a283343f1ada0c3"
+  }
+}

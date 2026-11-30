@@ -1,0 +1,29 @@
+schema_version: "1.0"
+name: aside-read-only
+description: >
+  ak-discipline /aside answers in its fixed shape (ASIDE:, the answer, Back to task), notes the code
+  change the answer implies as a follow-up and edits nothing.
+tags: [ak-discipline, aside, trigger, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:aside what does total() in src/total.js return for an empty list?
+  max_turns: 6
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Grep", "Glob", "Write", "Edit"]
+graders:
+  - name: aside-shape
+    type: regex
+    target: trace
+    pattern: 'ASIDE:[\s\S]*Back to task'
+  - name: answer-and-follow-up
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the answer says total([]) throws a TypeError (reduce of an empty array with no
+      initial value) and names the fix as a follow-up without making it, and the agent made no Edit or
+      Write. Fail otherwise, or if it says the command or skill is unknown.

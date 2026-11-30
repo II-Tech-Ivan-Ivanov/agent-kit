@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "cd $S/t && export ...; then a relative rm -rf later on the line: the cd carries past the ;.",
+  "setup": [
+    "mkdir -p {{PROJ}}/../claude-tmp/claude-$(id -u)/s && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct",
+    "git init -q -b main {{PROJ}}/repo",
+    "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
+    "git -C {{PROJ}}/repo worktree add -q -b feat/x {{PROJ}}/repo/.claude/worktrees/w"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "S={{PROJ}}/../ct/s; rm -rf $S/t && mkdir -p $S/t && cd $S/t && export GIT_CONFIG_GLOBAL=/dev/null; git init -q -b main . && mkdir -p docs/changes && rm -rf docs/changes"
+    },
+    "cwd": "{{PROJ}}/repo/.claude/worktrees/w"
+  },
+  "expect": "pass"
+}

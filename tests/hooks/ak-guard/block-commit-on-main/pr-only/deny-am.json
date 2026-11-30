@@ -1,0 +1,26 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "description": "am makes a commit per patch.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.o.git",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} remote add origin {{PROJ}}/.o.git",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} push -q -u origin main"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main",
+      "production"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git am -3 fix.patch"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "changes only through a PR/MR"
+}

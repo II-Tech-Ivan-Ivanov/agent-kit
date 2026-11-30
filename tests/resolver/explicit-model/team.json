@@ -1,0 +1,9 @@
+{
+  "workflow": "spec-specify",
+  "defaults": { "runtime": "claude", "count": 1 },
+  "seats": {
+    "ba-requirements": { "role": "business-analyst", "instructions": "agents/ba-requirements.md", "phase": 0, "lead": true, "required": true, "outputs": ["ba-ux/user-stories.md"] },
+    "ux-design": { "role": "designer", "instructions": "agents/ux-design.md", "phase": 0, "required": true, "outputs": ["ba-ux/ux-design.md"] }
+  },
+  "assembly": { "seat": "ba-requirements", "phase": 1 }
+}

@@ -1,0 +1,26 @@
+{
+  "hook": "plugins/ak-git/bin/ak-git-sync",
+  "description": "the development branch without branchStrategy is origin/HEAD's branch, before the first protectedBranches name: a develop-default origin with protectedBranches [main, develop] gives default=develop; branchStrategy.development wins over origin/HEAD; the plain run then syncs develop",
+  "setup": [
+    "git init -q -b develop {{PROJ}}",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "git -C {{PROJ}} branch main",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin develop main",
+    "git -C {{PROJ}} fetch -q origin",
+    "git -C {{PROJ}} remote set-head origin develop",
+    "mkdir {{PROJ}}/.agent-kit && echo '{\"branchStrategy\":{\"development\":\"main\"},\"protectedBranches\":[\"main\",\"develop\"]}' > {{PROJ}}/.agent-kit/config.json",
+    "\"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --print-config | grep -qx default=main",
+    "echo '{\"protectedBranches\":[\"main\",\"develop\"]}' > {{PROJ}}/.agent-kit/config.json",
+    "\"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --print-config | grep -qx default=develop"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "primary (develop): already at"
+}

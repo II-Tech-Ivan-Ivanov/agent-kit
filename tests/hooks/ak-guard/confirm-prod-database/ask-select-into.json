@@ -1,0 +1,26 @@
+{
+  "hook": "plugins/ak-guard/hooks/confirm-prod-database.sh",
+  "config": {
+    "guardrails": {
+      "productionDatabases": [
+        {
+          "toolPattern": "^mcp__db__(apply_migration|execute_sql|deploy_function)$",
+          "projectRefs": [
+            "prodref123"
+          ]
+        }
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "mcp__db__execute_sql",
+    "tool_input": {
+      "project_id": "prodref123",
+      "query": "SELECT * INTO backup FROM users"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Non-read-only SQL",
+  "description": "SELECT … INTO writes a table: asks"
+}

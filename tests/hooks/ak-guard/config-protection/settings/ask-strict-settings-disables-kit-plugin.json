@@ -1,0 +1,21 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "setup": [
+    "mkdir -p {{PROJ}}/.claude",
+    "printf '%s\\n' '{' '  \"enabledPlugins\": { \"ak-guard@agent-kit\": true, \"foo@other\": true }' '}' > {{PROJ}}/.claude/settings.json"
+  ],
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/.claude/settings.json",
+      "old_string": "\"ak-guard@agent-kit\": true",
+      "new_string": "\"ak-guard@agent-kit\": false"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "enabledPlugins"
+}

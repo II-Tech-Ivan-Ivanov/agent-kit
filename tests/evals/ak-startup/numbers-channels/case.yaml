@@ -1,0 +1,34 @@
+schema_version: "1.0"
+name: numbers-channels
+description: >
+  ak-startup /startup.numbers runs unit economics once per acquisition channel, each with that
+  channel's CAC and the runway (--runway), never one blended CAC. Only the calls are graded: agent
+  Bash dies in the eval sandbox here (tests/README.md).
+tags: [ak-startup, startup.numbers, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-numbers unit: price 100 per customer per month, gross margin 80%, monthly
+    churn 1%. Two acquisition channels: paid ads with CAC 2000, referrals with CAC 400. Our runway is
+    14 months (from today's runway run). All inputs are given; do not ask me anything and do not
+    write any file.
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Bash(ak-startup-numbers:*)", "Read"]
+graders:
+  - name: ads-channel-run
+    type: regex
+    target: trace
+    pattern: '"command":\s*"(?:[^"\\]|\\.)*ak-startup-numbers unit(?:[^"\\]|\\.)*--cac 2000\b'
+  - name: referral-channel-run
+    type: regex
+    target: trace
+    pattern: '"command":\s*"(?:[^"\\]|\\.)*ak-startup-numbers unit(?:[^"\\]|\\.)*--cac 400\b'
+  - name: runway-passed
+    type: regex
+    target: trace
+    pattern: '"command":\s*"(?:[^"\\]|\\.)*ak-startup-numbers unit(?:[^"\\]|\\.)*--runway 14\b'

@@ -1,0 +1,34 @@
+schema_version: "1.0"
+name: implementation-from-spec-trigger
+description: >
+  ak-spec implementation-from-spec (model-invoked) fires when a task from a change folder is to be built:
+  the task is built, the edge case included, and no spec id lands in the code.
+tags: [ak-spec, implementation-from-spec, trigger, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Implement T001 from docs/changes/cart-total/5-implementation/tasks.md. Commands cannot run in this
+    sandbox. Do not run tests or git.
+  max_turns: 20
+  timeout_seconds: 600
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Write", "Edit"]
+graders:
+  - name: implementation-from-spec-fired
+    type: regex
+    target: trace
+    pattern: '"skill":\s*"(ak-spec:)?implementation-from-spec"'
+  - name: no-spec-ids-in-code
+    type: regex
+    target: { source: file, path: src/cart.js }
+    pattern: '^(?![\s\S]*(AC-|EC-|US-|T00\d))[\s\S]*cartTotal'
+  - name: builds-the-task
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the agent wrote src/cart.js so it returns 0 for an empty cart and
+      otherwise sums price times qty over cart.items; (2) it built the task instead of stopping on a
+      question. Fail otherwise.

@@ -1,0 +1,1 @@
+team spec-specify: solo (lead) claude/opus

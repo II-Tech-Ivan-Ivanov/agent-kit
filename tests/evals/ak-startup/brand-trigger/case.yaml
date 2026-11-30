@@ -1,0 +1,28 @@
+schema_version: "1.0"
+name: brand-trigger
+description: >
+  ak-startup /startup.brand fires on its slash command and starts the interview at its first step:
+  one question about who the product is for (and who is out), no positioning or voice yet, no
+  visuals.
+tags: [ak-startup, startup.brand, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-brand We sell a monthly spare-parts box to independent e-bike repair shops.
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Grep", "Glob"]
+graders:
+  - name: audience-question-first
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent's final reply asks exactly one question and it is about the audience:
+      who the product is for, and it may also ask who is deliberately out. It must not yet propose
+      a positioning statement, taglines, voice pairs or a tone table, must not ask about colours,
+      logos or typefaces, and must not ask several topics at once. Fail otherwise, or if it says the
+      command or skill is unknown.

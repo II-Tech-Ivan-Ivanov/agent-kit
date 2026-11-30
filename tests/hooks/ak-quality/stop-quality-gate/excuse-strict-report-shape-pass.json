@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "Found, needs your call: Q2 in the clarify batch, recommended a product decision on roles.\nFound, out of reach: third-party widget has no slot, boundary: vendor bundle.\nYou asked for it to go under known issues; revert 1a2b3c4d to undo the fix."
+  },
+  "expect": "pass",
+  "noContext": true
+}

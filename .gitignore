@@ -1,0 +1,11 @@
+.agent-kit/config.local.json
+.agent-kit/state/
+.claude/worktrees/
+.agent-kit/*.local.json
+node_modules/
+tmp/
+.tools/
+tests/evals/**/results/
+# what Claude Code lays beside a hooks module it loads from --plugin-dir
+plugins/*/.claude-plugin/types/
+plugins/*/tsconfig.json

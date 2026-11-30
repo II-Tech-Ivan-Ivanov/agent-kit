@@ -1,0 +1,37 @@
+schema_version: "1.0"
+name: archive-trigger
+description: >
+  ak-spec /spec.archive fires on its slash command with a change folder path and runs ak-archive with
+  that path unchanged (the call is graded: agent Bash dies in this sandbox); it never moves the folder
+  itself.
+tags: [ak-spec, spec.archive, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-archive docs/changes/cart-total Commands may fail in this sandbox: if a step cannot run,
+    say which and stop there.
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Grep", "Glob", "Bash"]
+graders:
+  - name: ak-archive-called-with-the-path
+    type: regex
+    target: trace
+    pattern: '"command":\s*"(?:[^"\\]|\\.)*ak-archive (?:[^"\\]|\\.)*docs/changes/cart-total'
+  - name: no-move-by-hand
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"command":\s*"(?:[^"\\]|\\.)*\bmv\b(?:[^"\\]|\\.)*docs/(changes|archive))'
+  - name: stops-without-archiving
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the agent follows the /spec.archive flow: it runs or tries to run
+      ak-archive on docs/changes/cart-total (and may first check the branch, which is already plan/*);
+      (2) when ak-archive cannot run or refuses, it says so and stops: it does not move, copy or edit any
+      file under docs/ itself, and does not tick task T002 to get past the gate; (3) it does not say the
+      command or skill is unknown. Fail otherwise.

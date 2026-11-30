@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "30 git options before a DROP TABLE: the git patterns stay linear (an ambiguous option pattern backtracked past the hook timeout, so the DROP ran unasked)",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab --ab x; psql -c 'DROP TABLE users'"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "DROP/TRUNCATE"
+}

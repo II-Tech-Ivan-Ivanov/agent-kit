@@ -1,0 +1,11 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git gc --auto"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

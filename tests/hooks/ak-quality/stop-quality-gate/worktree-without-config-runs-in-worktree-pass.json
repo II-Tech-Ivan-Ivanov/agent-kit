@@ -1,0 +1,35 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "description": "A worktree without its own config runs the found config's stop gates from the worktree root, where AK_EDITED_FILES paths resolve: its --stop run passes, so the stop does.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp",
+    "printf '.tmp/\\n.agent-kit/\\n.claude/\\n' > {{PROJ}}/.gitignore",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "git -C {{PROJ}} worktree add -q {{PROJ}}/.claude/worktrees/wt -b wt",
+    "mkdir -p {{PROJ}}/.agent-kit && printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"files-exist\",\"run\":\"while IFS= read -r f; do [ -z \\\"$f\\\" ] || [ -f \\\"$f\\\" ] || { echo missing $f; exit 1; }; done <<<\\\"$AK_EDITED_FILES\\\"\"}]}}' > {{PROJ}}/.agent-kit/config.json",
+    "echo x > {{PROJ}}/.claude/worktrees/wt/new.txt",
+    "cd {{PROJ}}/.claude/worktrees/wt && \"$CLAUDE_PLUGIN_ROOT/bin/ak-check-all\" --stop"
+  ],
+  "config": {
+    "qualityGates": {
+      "stop": [
+        {
+          "name": "files-exist",
+          "run": "while IFS= read -r f; do [ -z \"$f\" ] || [ -f \"$f\" ] || { echo missing $f; exit 1; }; done <<<\"$AK_EDITED_FILES\""
+        }
+      ]
+    }
+  },
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}/.claude/worktrees/wt"
+  },
+  "expect": "pass"
+}

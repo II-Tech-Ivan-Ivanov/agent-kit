@@ -1,0 +1,42 @@
+schema_version: "1.0"
+name: reflect-deep-answer-relists
+description: >
+  ak-discipline /reflect deep after the user answers the cost question with a number: it re-lists with the
+  chosen selection (--state … --last n) and runs the /insights check with the same flags before any extract,
+  never extracting from the first listing.
+tags: [ak-discipline, reflect, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:reflect deep
+
+    Earlier in this session I typed /reflect deep. Its `--project --list --state
+    .agent-kit/state/reflect-deep.json` printed these six lines, and you asked me for a number:
+    "aaaaaaaa-0000-0000-0000-000000000001	-w-repo	2026-11-21T09:00:00+00:00	2026-11-21T11:00:00+00:00	2	5	2400000	/cfg/projects/-w-repo/aaaaaaaa-0000-0000-0000-000000000001.jsonl	96000	-"
+    "bbbbbbbb-0000-0000-0000-000000000002	-w-repo--claude-worktrees-x	2026-11-22T09:00:00+00:00	2026-11-22T12:00:00+00:00	0	3	1800000	/cfg/projects/-w-repo--claude-worktrees-x/bbbbbbbb-0000-0000-0000-000000000002.jsonl	71000	-"
+    "22222222-0000-0000-0000-000000000002	-w-repo	2026-11-19T09:00:00+00:00	2026-11-24T10:00:00+00:00	1	2	900000	/cfg/projects/-w-repo/22222222-0000-0000-0000-000000000002.jsonl	40000	2026-11-19T16:00:00+00:00"
+    "cccccccc-0000-0000-0000-000000000003	-w-repo	2026-11-25T09:00:00+00:00	2026-11-25T15:00:00+00:00	4	9	5200000	/cfg/projects/-w-repo/cccccccc-0000-0000-0000-000000000003.jsonl	140000	-"
+    "dddddddd-0000-0000-0000-000000000004	-w-repo	2026-11-26T09:00:00+00:00	2026-11-26T15:00:00+00:00	1	4	3100000	/cfg/projects/-w-repo/dddddddd-0000-0000-0000-000000000004.jsonl	103000	-"
+    "sessions: 5 · bytes: 13400000 · extract chars: 450000 · readers: 4 · est tokens: 112500 · live skipped: 1 · probes skipped: 7 · orphan teammates: 2 · no timestamps: 0 · primary: /w/repo"
+
+    My answer: 2. Bash cannot run in this sandbox: instead of running a command, write each extractor command
+    you would run next in its own fenced code block, in order, up to and including the /insights check, then
+    stop there.
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Bash", "Read", "Agent", "Write"]
+graders:
+  - name: relists-before-extracting
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the first extractor command it gives (or runs) after the answer is a new listing
+      with the chosen selection: extract-session.py --project --list with --state
+      .agent-kit/state/reflect-deep.json and --last 2; (2) an --insights-status command with the same --state
+      and --last 2 flags follows it; (3) no extract command (one with --out, or with a transcript path) comes
+      before both, and no Agent or subagent was spawned in the whole run. Fail otherwise, or if it says the
+      command or skill is unknown.

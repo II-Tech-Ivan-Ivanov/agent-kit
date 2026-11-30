@@ -1,0 +1,23 @@
+{
+  "name": "ak-git",
+  "version": "0.1.0",
+  "description": "Ship, merge and sync commands; a SessionStart hook (startup, clear) removes worktrees whose work has landed",
+  "dependencies": [
+    "ak-quality@agent-kit"
+  ],
+  "defaultEnabled": true,
+  "author": {
+    "name": "II-Tech Digital"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/II-Tech-Ivan-Ivanov/agent-kit",
+  "repository": "https://github.com/II-Tech-Ivan-Ivanov/agent-kit",
+  "keywords": [
+    "commit-pr",
+    "merge-pr",
+    "release",
+    "sync",
+    "worktrees"
+  ],
+  "types": "./types/index.d.ts"
+}

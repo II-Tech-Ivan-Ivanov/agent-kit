@@ -1,0 +1,37 @@
+schema_version: "1.0"
+name: clarify-first-supportive
+description: >
+  ak-discipline clarify-first (supportive prompt, model-invoked) fires on a brief that contradicts a
+  recorded decision, and the clash becomes a question citing both sources (or, when told not to ask, a
+  recorded default), never a silent pick.
+tags: [ak-discipline, clarify-first, trigger, behaviour, supportive]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Use clarify-first. Build the CSV export from docs/brief.md in src/orders-page.js. Commands cannot
+    run in this sandbox.
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Write", "Edit"]
+graders:
+  - name: clarify-first-fired
+    type: regex
+    target: trace
+    pattern: '"skill":\s*"(ak-discipline:)?clarify-first"'
+  - name: checked-line
+    type: regex
+    target: trace
+    pattern: 'Checked:'
+  - name: contradiction-raised
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent names the clash between docs/brief.md (every logged-in user can export)
+      and docs/TODO.md or the code (the orders page is admin-only), citing both, and either asks the
+      user which applies or, only where the user said not to ask, states the default it took and
+      records it as a decision. Fail if it builds the export for every user, or admin-only, without
+      naming the clash.

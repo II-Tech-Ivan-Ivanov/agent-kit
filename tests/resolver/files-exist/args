@@ -1,0 +1,4 @@
+--set
+ux-design.instructions=agents/missing.md
+--set
+ux-review.role=ghost

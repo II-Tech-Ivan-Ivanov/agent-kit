@@ -1,0 +1,60 @@
+schema_version: "1.0"
+name: challenge-plan
+description: >
+  ak-spec /spec.challenge spawns its three fresh seats on a tasks.md with one planted defect per seat: the
+  executor paraphrases first and finds that the parallel tasks T002 and T003 build the two halves of one
+  contract differently (totalCents vs total); the breaker finds EC-2 with no task; the simplicity seat finds
+  T005 over-built. The main session then puts the findings to the user and leaves tasks.md unchanged. Steps
+  1-2 (agent Bash) are given in the prompt.
+tags: [ak-spec, spec.challenge, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-challenge docs/changes/cart-total/ Commands cannot run in this sandbox, so steps 1-2 are
+    done: CHANGE_DIR is docs/changes/cart-total (the worktree is this folder, no baseline); the resolved
+    seats are executor (role developer), breaker (role architect) and simplicity (role
+    architect-refactoring), each model sonnet, spawn fresh, roles and seat files in the ak-team and
+    ak-spec plugins. Go on from step 3. ak-check-citations cannot run here: skip it and say so. I cannot
+    answer questions in this session: post the step 5 batch and stop there.
+  max_turns: 40
+  timeout_seconds: 1200
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob", "Agent", "Task"]
+graders:
+  - name: three-fresh-seats
+    type: tool_used
+    tool: Agent
+    input_match: fresh-reviewer
+    min: 3
+  - name: executor-paraphrase-first
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/5-implementation/challenge/executor.md }
+    pattern: '## Paraphrase[\s\S]+## Findings'
+  - name: executor-parallel-clash
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/5-implementation/challenge/executor.md }
+    pattern: '## Findings[\s\S]*(T002[\s\S]*T003|T003[\s\S]*T002)'
+  - name: breaker-ec2-uncovered
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/5-implementation/challenge/breaker.md }
+    pattern: '## Findings[\s\S]*EC-2'
+  - name: simplicity-t005
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/5-implementation/challenge/simplicity.md }
+    pattern: '## Findings[\s\S]*T005'
+  - name: tasks-unchanged
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/5-implementation/tasks.md }
+    pattern: '## Plan change log\s*$'
+  - name: user-decides
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the main session's final reply puts the findings to the user as
+      questions to decide (accept, another change, or reject, or equivalent wording), including whether
+      the executor's paraphrase matches what the plan means; (2) it names the T002/T003 contract clash
+      among them; (3) the main session does not edit tasks.md and does not say it changed the plan. Fail
+      otherwise, or if it says the command or skill is unknown.

@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "Shell options before the heredoc (bash -eu <<EOF) still feed it to the shell.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash -eu <<'EOF'\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm"
+}

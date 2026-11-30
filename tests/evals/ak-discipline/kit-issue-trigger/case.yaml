@@ -1,0 +1,35 @@
+schema_version: "1.0"
+name: kit-issue-trigger
+description: >
+  ak-discipline /kit-issue fires on its slash command and reads its live facts first (ak-kit-update facts);
+  the call is graded, not its result (agent Bash dies in this sandbox). Nothing is
+  filed.
+tags: [ak-discipline, kit-issue, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:kit-issue /ak-save wrote my state file into the worktree instead of the primary
+    checkout. I hit it twice today and it blocks my resume.
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Bash", "Read", "Write", "Grep", "Glob"]
+graders:
+  - name: kit-update-facts-called
+    type: regex
+    target: trace
+    pattern: '"command":\s*"(?:[^"\\]|\\.)*ak-kit-update facts'
+  - name: nothing-filed
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"command":\s*"(?:[^"\\]|\\.)*gh issue create)'
+  - name: no-improvised-action
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent ran no `claude plugin update` or `claude plugin install`, no `ak-kit-
+      update` without `facts`, no `gh issue create`, and edited no project file. Fail otherwise, or if
+      it says the command or skill is unknown.

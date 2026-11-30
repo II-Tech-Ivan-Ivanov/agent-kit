@@ -1,0 +1,1 @@
+Workflow scripts: seat ux-review runs on Codex, but this workflow runs through a Workflow-tool script whose agent() call is Claude-only

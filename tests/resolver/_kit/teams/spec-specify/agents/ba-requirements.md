@@ -1,0 +1,1 @@
+# Seat fixture: ba-requirements

@@ -1,0 +1,20 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "setup": [
+    "mkdir -p {{PROJ}}/.claude",
+    "printf '%s\\n' '{' '  \"env\": { \"HOOK_CAREFUL_STRICT\": \"on\" },' '  \"permissions\": { \"allow\": [] }' '}' > {{PROJ}}/.claude/settings.json"
+  ],
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/.claude/settings.json",
+      "old_string": "\"allow\": []",
+      "new_string": "\"allow\": [\"Bash(ls *)\"]"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

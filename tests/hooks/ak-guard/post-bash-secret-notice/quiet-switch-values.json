@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/post-bash-secret-notice.sh",
+  "payload": {
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "some-command"
+    },
+    "tool_response": {
+      "stdout": "<li><code>HOOK_SECRET_NOTICE=off</code> turns the notice off</li>\nset HOOK_SECRET_NOTICE=false; then API_TOKEN_STRICT=true;export\n",
+      "stderr": ""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true,
+  "description": "Switch values (on/off/true/false) and HTML tag tails are not secrets"
+}

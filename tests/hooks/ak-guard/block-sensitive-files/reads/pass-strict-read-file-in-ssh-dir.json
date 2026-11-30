@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "description": "A single file inside a secret directory follows the file-name rules",
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "{{PROJ}}/home/.ssh/known_hosts"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

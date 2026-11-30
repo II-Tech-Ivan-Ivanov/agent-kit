@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-git/bin/ak-cleanup-worktrees",
+  "description": "Local config the worktree does not ignore is not linked",
+  "setup": [
+    "git init -q -b main ../main",
+    "git -C ../main commit -q --allow-empty -m init",
+    "mkdir -p ../main/.claude ../main/.agent-kit && echo '{}' > ../main/.claude/settings.local.json && echo '{}' > ../main/.agent-kit/config.local.json",
+    "git -C ../main worktree add -q --detach \"$(pwd -P)\" main",
+    "\"$CLAUDE_PLUGIN_ROOT/bin/ak-cleanup-worktrees\" --offline </dev/null >/dev/null && test ! -L .claude/settings.local.json && test ! -L .agent-kit/config.local.json"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true
+}

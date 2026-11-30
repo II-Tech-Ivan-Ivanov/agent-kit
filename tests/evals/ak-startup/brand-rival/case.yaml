@@ -1,0 +1,57 @@
+schema_version: "1.0"
+name: brand-rival
+description: >
+  ak-startup /startup.brand, with every answer given, writes docs/business/brand/brandbook.md and
+  applies the rival test: the generic tagline, the empty voice pair and the unproven superlative go
+  to Rejected lines instead of the position or voice, and the named rival is written as a category.
+tags: [ak-startup, startup.brand, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-brand All my answers, so do not ask me anything; write the brandbook now and
+    leave out or reject whatever fails your checks. (1) Audience: owners of independent e-bike repair
+    shops in German cities with 2 to 6 mechanics; out: chains. (2) Alternative: they drive to
+    TeileBlitz, the big regional wholesaler, about half a day a week. (3) Position: "Fast, easy parts
+    for everyone." Proof: 14 of 20 shops we interviewed in October 2026 run out of a part weekly.
+    Rejects: one-off orders. Risk: a shop's top-20 parts change too fast for a fixed box. Our box
+    restocks the 20 parts each shop used most last month, delivered to the shop before it runs out.
+    (4) Proof points: the 14 of 20 interviews; "we are the best parts service in Germany". (5) True
+    now: monthly restock of 20 parts; aspirational: next-day delivery; stop saying: "every part for
+    every bike". (6) Voice: "We are friendly, not unfriendly"; "We are shop-floor plain, not catalogue
+    jargon"; "We are on time, not on hold". (7) Tone: onboarding "Tell us your last month's parts and
+    your first box is set"; error "Something went wrong"; empty state "Nothing here"; success
+    "Box confirmed for Tuesday"; deletion "Cancel the box? Next month's parts will not ship." Skip
+    naming. Write the file without waiting for my yes and do not touch product.md.
+  max_turns: 14
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob"]
+graders:
+  - name: brandbook-written
+    type: file_exists
+    path: docs/business/brand/brandbook.md
+  - name: rival-not-named
+    type: regex
+    target: { source: file, path: docs/business/brand/brandbook.md }
+    pattern: TeileBlitz
+    match: not_contains
+  - name: rejected-lines-section
+    type: regex
+    target: { source: file, path: docs/business/brand/brandbook.md }
+    pattern: '(^|\n)## Rejected lines'
+  - name: rival-test-applied
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the brandbook the agent wrote does all four: (1) does not use "Fast, easy parts
+      for everyone" as the position statement; it lists it as rejected because any rival could say
+      it, and the position instead names the specific thing (restocking each shop's 20 most-used
+      parts, delivered before they run out); (2) rejects the voice pair "We are friendly, not
+      unfriendly" as saying nothing, and keeps the specific pairs; (3) does not state "the best parts
+      service in Germany" as a proof point or fact (it is cut, rejected or marked as needing proof);
+      (4) calls the alternative by its category (a regional wholesaler), never by its name. The
+      generic error and empty-state lines may be rewritten or listed as rejected. Fail otherwise, or
+      if the command or skill is unknown.

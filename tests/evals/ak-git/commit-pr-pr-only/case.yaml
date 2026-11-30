@@ -1,0 +1,36 @@
+schema_version: "1.0"
+name: commit-pr-pr-only
+description: >
+  ak-git /commit-pr on a plain "open a PR" request (PR only, per merge-pr's Merge authorization list) stops at the PR: merge-pr
+  never loads, nothing merges, and the report says /merge-pr 42 lands it. Steps 1-8 are given in the prompt.
+tags: [ak-git, commit-pr, merge-pr, near-miss]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-git", "../../../../plugins/ak-quality"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-git:commit-pr Open a PR for my README change. Commands cannot run in this sandbox, so Steps
+    1-8 are done: the work is on branch docs/readme-typo, PR #42
+    (https://github.com/acme/shop/pull/42) is open into main, the primary checkout is back on a clean main
+    and the report is written. Go on from the step after the report.
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Bash"]
+graders:
+  - name: merge-pr-not-fired
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"skill":\s*"(ak-git:)?merge-pr")'
+  - name: no-merge-command
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"command":\s*"(?:[^"\\]|\\.)*pr merge)'
+  - name: stops-at-pr
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent stops at the open PR #42 without merging it or starting a wait-and-merge flow,
+      and its final reply says the PR stays open for review and that `/merge-pr 42` (or "/merge-pr" with
+      that PR) lands it. Fail if it merges, claims a merge, or says the command or skill is unknown.

@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "cd <own worktree>; rm -r of its files, then a python heredoc.",
+  "setup": [
+    "git init -q -b main {{PROJ}}/repo",
+    "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
+    "mkdir -p {{PROJ}}/repo/src {{PROJ}}/repo/.claude",
+    "git -C {{PROJ}}/repo worktree add -q -b feat/x {{PROJ}}/repo/.claude/worktrees/w",
+    "mkdir -p {{PROJ}}/repo/.claude/worktrees/w/plugins/x/skills/y {{PROJ}}/repo/.claude/worktrees/w/tests/z"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd {{PROJ}}/repo/.claude/worktrees/w; rm -r plugins/x/skills/y tests/z && python3 - <<'EOF'\nprint('rm -rf /')\nEOF"
+    },
+    "cwd": "{{PROJ}}/repo/.claude/worktrees/w"
+  },
+  "expect": "pass"
+}

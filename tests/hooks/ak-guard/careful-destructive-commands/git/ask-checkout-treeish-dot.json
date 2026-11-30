@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "checkout <tree-ish> -- . discards the working tree",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git checkout HEAD -- ."
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "uncommitted"
+}

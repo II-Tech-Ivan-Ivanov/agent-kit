@@ -1,0 +1,31 @@
+{
+  "description": "userConfig hook_stop_quality_gate=false turns the Stop gate off for this user",
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp",
+    "CLAUDE_PLUGIN_OPTION_HOOK_STOP_QUALITY_GATE": "false"
+  },
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "printf '.tmp/\\n' > {{PROJ}}/.gitignore",
+    "mkdir -p {{PROJ}}/.tmp",
+    "echo x > {{PROJ}}/edited.txt"
+  ],
+  "config": {
+    "qualityGates": {
+      "stop": [
+        {
+          "name": "always-fails",
+          "run": "echo boom; exit 1"
+        }
+      ]
+    }
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

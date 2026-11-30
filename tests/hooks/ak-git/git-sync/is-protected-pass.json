@@ -1,0 +1,24 @@
+{
+  "hook": "plugins/ak-git/bin/ak-git-sync",
+  "description": "--is-protected (no fetch): 0 for the default, production, release/* and a protectedBranches name or glob, 1 for other branches, 2 without a branch; the plain run then syncs as usual",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "\"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --is-protected main && \"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --is-protected release/1.0 && ! \"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --is-protected feat/x && ! \"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --is-protected develop",
+    "\"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --is-protected; [ $? = 2 ]",
+    "mkdir {{PROJ}}/.agent-kit && echo '{\"protectedBranches\":[\"develop\",\"hotfix/*\"],\"branchStrategy\":{\"production\":\"prod\"}}' > {{PROJ}}/.agent-kit/config.json",
+    "\"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --is-protected develop && \"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --is-protected prod && \"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --is-protected hotfix/1.0/a && \"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --is-protected release/2.0 && ! \"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --is-protected hotfix && ! \"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --is-protected feat/x",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin main:develop",
+    "git -C {{PROJ}} fetch -q origin"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "origin/develop:"
+}

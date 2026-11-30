@@ -1,0 +1,17 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "A heredoc body that mentions psql stays data (it used to pull the whole command into the scan).",
+  "setup": [
+    "git init -q -b main {{PROJ}}/repo",
+    "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
+    "mkdir -p {{PROJ}}/repo/src {{PROJ}}/repo/.claude"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "python3 - <<'EOF'\nprint(\"psql -c 'git reset --hard'\")\nEOF"
+    },
+    "cwd": "{{PROJ}}/repo"
+  },
+  "expect": "pass"
+}

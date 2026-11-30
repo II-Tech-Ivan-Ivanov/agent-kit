@@ -1,0 +1,1 @@
+warning: team config partial — using defaults for: ba-requirements.{role,instructions,phase,lead,required,outputs}, ux-design.{role,instructions,phase,required,outputs,authority}, ba-quality, ux-review

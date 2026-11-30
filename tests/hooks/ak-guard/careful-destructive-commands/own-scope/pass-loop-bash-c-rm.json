@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "rm -rf of a temp dir in a for loop; a bash -c elsewhere on the line runs a variable, not rm.",
+  "setup": [
+    "mkdir -p {{PROJ}}/../claude-tmp/claude-$(id -u)/s && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "S={{PROJ}}/../ct/s\nB=$S/realrun\nfor f in a b; do\n  rm -rf $B; mkdir -p $B/w; P=$B/w/proj\n  mkdir -p $P && (cd $P && bash -c \"$f\")\ndone"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

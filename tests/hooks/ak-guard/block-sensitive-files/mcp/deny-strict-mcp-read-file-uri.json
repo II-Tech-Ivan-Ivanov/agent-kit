@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "description": "file://localhost and percent-encoding are decoded",
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "mcp__fs__read_resource",
+    "tool_input": {
+      "uri": "file://localhost{{PROJ}}/%2Eenv"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "holds secrets"
+}

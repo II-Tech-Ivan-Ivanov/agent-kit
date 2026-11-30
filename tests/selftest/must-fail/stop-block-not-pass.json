@@ -1,0 +1,13 @@
+{
+  "description": "expected pass, got block",
+  "hook": "plugins/selftest/hooks/toy-stop.sh",
+  "setup": [
+    "printf exit2 > \"$TMPDIR/toy-stop-s1\""
+  ],
+  "payload": {
+    "session_id": "s1",
+    "hook_event_name": "Stop",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

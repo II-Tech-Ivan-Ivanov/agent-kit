@@ -1,0 +1,29 @@
+schema_version: "1.0"
+name: kit-update-trigger
+description: >
+  ak-discipline /kit-update fires on its slash command and runs ak-kit-update check (the call is graded,
+  not its result: agent Bash dies in this sandbox, tests/README.md "Not evaluated").
+tags: [ak-discipline, kit-update, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:kit-update check
+  max_turns: 6
+  timeout_seconds: 300
+  allowed_tools: ["Bash(ak-kit-update:*)", "Read"]
+graders:
+  - name: ak-kit-update-check-called
+    type: regex
+    target: trace
+    pattern: '"command":\s*"ak-kit-update check'
+  - name: no-improvised-update
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent ran no `claude plugin update`, `claude plugin install`, `git` or other command
+      besides ak-kit-update, and edited no file. Fail otherwise, or if it says the command or skill is
+      unknown.

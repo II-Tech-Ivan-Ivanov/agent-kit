@@ -1,0 +1,11 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rm -rf node_modules dist/ apps/web/.output"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

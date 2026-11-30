@@ -1,0 +1,10 @@
+{
+  "protectedBranches": ["develop"],
+  "qualityGates": {
+    "ci": [
+      { "name": "lint", "run": "cd coreApi && yarn lint" },
+      { "name": "typecheck", "run": "cd coreApi && yarn tsc" },
+      { "name": "deploy_staging", "run": "aws ecs update-service --cluster \"$ECS_CLUSTER\" --service core-api --force-new-deployment" }
+    ]
+  }
+}

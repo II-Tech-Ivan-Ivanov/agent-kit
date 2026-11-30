@@ -1,0 +1,24 @@
+{
+  "description": "No segment of a |-separated filePattern matches: the entry is skipped.",
+  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "config": {
+    "qualityGates": {
+      "postEdit": [
+        {
+          "name": "alt",
+          "filePattern": "*.ts|*.tsx",
+          "run": "exit 1",
+          "mode": "block"
+        }
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/x/a.py"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

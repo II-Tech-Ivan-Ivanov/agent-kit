@@ -1,0 +1,1 @@
+{ "teams": { "spec-specify": { "defaults": { "model": "sonnet" }, "seats": { "ba-requirements": { "model": "opus" }, "ux-review": { "model": "haiku" } } } } }

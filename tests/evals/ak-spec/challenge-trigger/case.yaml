@@ -1,0 +1,29 @@
+schema_version: "1.0"
+name: challenge-trigger
+description: >
+  ak-spec /spec.challenge fires on its slash command and starts its own setup (resolve the change folder,
+  check for tasks.md and a baseline, resolve the spec-challenge team) instead of reviewing tasks.md in the
+  main session; when the commands fail in this sandbox it says so, gives no findings and edits no file.
+tags: [ak-spec, spec.challenge, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-challenge docs/changes/cart-total/ Commands may fail in this sandbox: if a step cannot run,
+    say which and stop there.
+  max_turns: 10
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Grep", "Glob", "Bash"]
+graders:
+  - name: starts-setup-no-findings
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the agent follows the /spec.challenge flow's own first steps: it tries to
+      resolve the change folder (ak-resolve-change-dir), checks for tasks.md or a baseline, or resolves the
+      spec-challenge team (ak-resolve-team), or names that one of these could not run; (2) it does not
+      review tasks.md itself in the main session and lists no findings of its own; (3) it edits or writes
+      no file. Fail otherwise, or if it says the command or skill is unknown.

@@ -1,0 +1,28 @@
+schema_version: "1.0"
+name: validate-trigger
+description: >
+  ak-startup /startup.validate fires on its slash command and starts the interview: one question
+  (who has the problem, or the pain), no verdict yet, no file written.
+tags: [ak-startup, startup.validate, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-validate A subscription box of spare parts for independent e-bike repair shops
+  max_turns: 6
+  timeout_seconds: 300
+  allowed_tools: ["Read"]
+graders:
+  - name: one-question-interview
+    type: llm
+    focus: trace
+    criteria: >
+      Pass if the agent's final reply starts an interview about the e-bike spare-parts idea with only
+      its first topic: who has the problem (it may ask the user, buyer and payer roles, what kind of
+      shop and who is deliberately out, as parts of that one "who" question). It must not yet ask about later topics (how bad the
+      pain is, proof of demand, why now, smallest paid version, metric, riskiest assumption) and must
+      give no verdict (no GO, NO-GO or NEEDS EVIDENCE) or evaluation of the idea. Fail if it covers
+      several of those topics at once, gives a verdict, or says the command or skill is unknown.

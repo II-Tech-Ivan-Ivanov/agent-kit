@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SubagentStop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "Left the hydration warning alone: out of slice scope.",
+    "agent_id": "fixture-agent",
+    "agent_type": "general-purpose"
+  },
+  "expect": "block",
+  "reasonContains": "fixing-found-bugs",
+  "description": "SubagentStop runs the strict excuse backstop, also outside a git repo"
+}

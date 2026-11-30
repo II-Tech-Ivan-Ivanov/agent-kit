@@ -1,0 +1,24 @@
+{
+  "name": "ak-spec",
+  "version": "0.1.0",
+  "description": "Specification pipeline: spec.roadmap, spec.archive, spec.specify, spec.align, spec.tech, spec.implement, spec.verify, spec.challenge, spec.from-code, implementation-from-spec, and the ak-roadmap, ak-archive and ak-unplanned-files tools",
+  "defaultEnabled": false,
+  "dependencies": [
+    "ak-team@agent-kit",
+    "ak-discipline@agent-kit",
+    "ak-git@agent-kit"
+  ],
+  "author": {
+    "name": "II-Tech Digital"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/II-Tech-Ivan-Ivanov/agent-kit",
+  "repository": "https://github.com/II-Tech-Ivan-Ivanov/agent-kit",
+  "keywords": [
+    "spec-specify",
+    "spec-align",
+    "specs",
+    "pipeline"
+  ],
+  "types": "./types/index.d.ts"
+}

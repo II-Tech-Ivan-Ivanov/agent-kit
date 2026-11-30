@@ -1,0 +1,8 @@
+--set
+architect-perf.enabled=false
+--set
+architect-infra.outputs=["3-technical/architecture-infrastructure.md","3-technical/performance-scalability.md"]
+--set
+architect-refactoring.enabled=false
+--set
+architect-quality.outputs=["3-technical/code-quality-security.md","3-technical/privacy.md","3-technical/refactoring-reuse.md"]

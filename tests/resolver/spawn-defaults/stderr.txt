@@ -1,0 +1,1 @@
+team spec-specify: ba-requirements (lead) claude/opus subagent · ux-design claude/opus subagent · ba-quality claude/opus subagent · ux-review claude/opus subagent

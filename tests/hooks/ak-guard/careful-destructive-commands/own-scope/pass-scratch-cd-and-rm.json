@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "S=<Claude temp root>/...; mkdir -p $S/p && cd $S/p && rm -rf repo: the target is in the temp root.",
+  "setup": [
+    "mkdir -p {{PROJ}}/../claude-tmp/claude-$(id -u)/s && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "S={{PROJ}}/../ct/s; mkdir -p $S/p && cd $S/p && rm -rf repo && git init -q -b main repo"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

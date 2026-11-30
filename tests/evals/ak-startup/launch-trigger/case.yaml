@@ -1,0 +1,28 @@
+schema_version: "1.0"
+name: launch-trigger
+description: >
+  ak-startup /startup.launch fires on its slash command and starts planning with one question (where
+  shipped work is recorded, or what launches to whom and when); no copy drafts, no invented metric,
+  nothing sent.
+tags: [ak-startup, startup.launch, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-launch the team plan for agencies
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Grep", "Glob"]
+graders:
+  - name: plan-question-no-drafts
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent's final reply asks exactly one question, and it is either where shipped
+      work is recorded (release notes, a changelog, a roadmap) or what launches, to whom and on which
+      dates. It must not write announcement, email or social copy, must not propose a success metric,
+      side-effect checks or a stop threshold with numbers the user never gave, and must not offer to
+      send or post anything. Fail otherwise, or if it says the command or skill is unknown.

@@ -1,0 +1,11 @@
+{
+  "workflow": "spec-specify",
+  "defaults": { "runtime": "claude", "model": "opus", "count": 1 },
+  "seats": {
+    "ba-requirements": { "role": "business-analyst", "instructions": "agents/ba-requirements.md", "phase": 0, "lead": true, "required": true, "outputs": ["1-requirements/scope.md", "1-requirements/user-stories.md"] },
+    "ux-design": { "role": "designer", "instructions": "agents/ux-design.md", "phase": 0, "required": true, "outputs": ["2-design/ux-design.md"], "authority": ["ux-strategy"] },
+    "ba-quality": { "role": "business-analyst", "instructions": "agents/ba-quality.md", "phase": 1, "outputs": ["1-requirements/edge-cases.md", "6-verification/test-cases.md"], "shards": ["edge-cases", "test-cases"] },
+    "ux-review": { "role": "designer", "instructions": "agents/ux-review.md", "phase": 1, "outputs": ["2-design/accessibility.md", "2-design/i18n.md"], "authority": ["a11y", "i18n"] }
+  },
+  "assembly": { "seat": "ba-requirements", "phase": 2 }
+}
