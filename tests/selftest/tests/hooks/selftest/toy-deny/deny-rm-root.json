@@ -1,0 +1,12 @@
+{
+  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rm -rf /"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "recursive delete"
+}

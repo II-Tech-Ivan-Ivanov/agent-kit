@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "description": "A second profile (CLAUDE_CONFIG_DIR) keeps its own plugin cache outside ~/.claude",
+  "env": {
+    "HOME": "{{PROJ}}/home",
+    "CLAUDE_CONFIG_DIR": "{{PROJ}}/profile-work"
+  },
+  "payload": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{{PROJ}}/profile-work/plugins/cache/agent-kit/ak-guard/0.1.0/hooks/_lib.sh",
+      "content": "x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "plugin cache"
+}

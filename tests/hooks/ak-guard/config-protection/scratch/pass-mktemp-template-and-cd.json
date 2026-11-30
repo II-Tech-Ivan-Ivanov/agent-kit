@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "mktemp -d <template> && mkdir && cd: each step runs only when the one before worked.",
+  "setup": [
+    "mkdir -p {{PROJ}}/.claude {{PROJ}}/src {{PROJ}}/../claude-tmp/claude-$(id -u)/s/proj && echo {} > {{PROJ}}/.claude/settings.json && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "t=$(mktemp -d {{PROJ}}/../ct/ckXXXX) && mkdir -p $t/g/.agent-kit && cd $t/g && printf '{}' > .agent-kit/config.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

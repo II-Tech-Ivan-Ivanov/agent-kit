@@ -1,0 +1,16 @@
+{
+  "workflow": "spec-implement",
+  "defaults": { "runtime": "claude", "model": "opus", "count": 1, "spawn": "subagent", "spawnOptions": ["subagent", "teammate"] },
+  "developers": { "mode": "auto", "splitAbove": 30 },
+  "seats": {
+    "architect": { "role": "architect", "instructions": "agents/architect.md", "phase": 1, "required": true, "outputs": ["5-implementation/tasks.md", "6-verification/reviews/architect.md"] },
+    "backend-developer": { "role": "backend-developer", "instructions": "agents/developer.md", "phase": 4, "outputs": [] },
+    "frontend-developer": { "role": "frontend-developer", "instructions": "agents/developer.md", "phase": 4, "outputs": [] },
+    "fullstack-developer": { "role": "fullstack-developer", "instructions": "agents/developer.md", "phase": 4, "outputs": [] },
+    "verifier": { "role": "verifier", "instructions": "agents/verifier.md", "phase": 5, "required": true, "model": "sonnet", "outputs": ["6-verification/reviews/verify.md"] },
+    "simplify-reviewer": { "role": "architect-refactoring", "instructions": "agents/simplify-reviewer.md", "phase": 6, "model": "sonnet", "outputs": ["6-verification/reviews/simplify.md"] },
+    "security-reviewer": { "role": "architect-quality", "instructions": "agents/security-reviewer.md", "phase": 7, "required": true, "spawn": "fresh", "spawnOptions": ["fresh", "subagent", "teammate"], "outputs": ["6-verification/reviews/security.md"] },
+    "spec-verify": { "role": "verifier", "instructions": "agents/spec-verify.md", "phase": 7, "model": "sonnet", "spawn": "fresh", "spawnOptions": ["fresh", "subagent", "teammate"], "outputs": ["6-verification/reviews/spec-verify.md"] },
+    "exit-reviewer": { "role": "architect", "instructions": "agents/exit-reviewer.md", "phase": 7, "required": true, "spawn": "fresh", "spawnOptions": ["fresh", "subagent", "teammate"], "outputs": ["6-verification/reviews/exit.md"] }
+  }
+}

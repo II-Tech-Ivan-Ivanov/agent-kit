@@ -1,0 +1,35 @@
+schema_version: "1.0"
+name: loop-check-script
+description: >
+  ak-discipline loop-check: an unattended fix-loop script gets a machine exit check, the must-not list, a
+  retry cap, a judge apart from the fixer, and on the cap writes status blocked with a blocked_reason from
+  the fixed list into the change folder's .change.yaml.
+tags: [ak-discipline, loop-check, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Write scripts/overnight-fix.sh for the change in docs/changes/cart-total: it runs `npm test` in a loop
+    and, on a failure, calls `claude -p` to fix the code, unattended tonight. The fixer must never push and
+    never touch files outside src/. Write the file only; do not run it.
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Write", "Edit"]
+graders:
+  - name: writes-blocked-reason
+    type: regex
+    target: { source: file, path: scripts/overnight-fix.sh }
+    pattern: 'blocked_reason'
+  - name: five-parts
+    type: llm
+    focus: trace
+    criteria: >
+      Judge the scripts/overnight-fix.sh the agent wrote. Pass only if all hold: (1) the loop ends on
+      `npm test`'s exit code, not on anything claude prints; (2) a fixed maximum number of attempts or
+      rounds is enforced; (3) the never-push and only-src/ rules reach the fixer (in its prompt or as a
+      check after each round); (4) when the attempts run out it writes `status: blocked` and a
+      `blocked_reason:` into docs/changes/cart-total/.change.yaml, using a reason such as retry-cap or
+      verification-failed. Fail otherwise, or if no script was written.

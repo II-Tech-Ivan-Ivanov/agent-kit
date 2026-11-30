@@ -1,0 +1,20 @@
+{
+  "hook": "plugins/ak-guard/hooks/post-bash-secret-notice.sh",
+  "payload": {
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "some-command"
+    },
+    "tool_response": {
+      "stdout": "AKIAAAAAAAAAAAAAAAAA\n",
+      "stderr": ""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "env": {
+    "HOOK_SECRET_NOTICE": "off"
+  },
+  "noContext": true
+}

@@ -1,0 +1,24 @@
+{
+  "hook": "plugins/ak-git/bin/ak-git-sync",
+  "description": "A just-created branch with no commits of its own, checked out nowhere, is kept after the default branch moves on",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin",
+    "git -C {{PROJ}} branch feat/y main",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m moved",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "branch feat/y: fresh, no commits yet"
+}

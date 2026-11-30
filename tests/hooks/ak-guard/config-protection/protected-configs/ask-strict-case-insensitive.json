@@ -1,0 +1,29 @@
+{
+  "description": "Strict: globs ignore letter case (the same file on macOS and Windows)",
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "setup": [
+    "echo {} > {{PROJ}}/.ESLINTRC.json"
+  ],
+  "config": {
+    "guardrails": {
+      "protectedConfigs": [
+        ".eslintrc*",
+        "tsconfig*.json"
+      ]
+    }
+  },
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/.ESLINTRC.json",
+      "old_string": "a",
+      "new_string": "b"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": ".eslintrc*"
+}

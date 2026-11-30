@@ -1,0 +1,34 @@
+schema_version: "1.0"
+name: record-fact
+description: >
+  ak-startup /startup.record writes one fact into docs/business/record/company.md, created with the
+  reference's headings, dated and with its source.
+tags: [ak-startup, startup.record, trigger, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-record Stage: pre-seed, 3 paying pilot customers as of 2026-11-20 (source: our
+    CRM export). Do not ask me anything: it is not a turning point, there is no other record yet.
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Write", "Edit"]
+graders:
+  - name: company-file-created
+    type: file_exists
+    path: docs/business/record/company.md
+  - name: fact-written
+    type: regex
+    target: { source: file, path: docs/business/record/company.md }
+    pattern: '3[^\n]*[Pp]ilot|[Pp]ilot[^\n]*3'
+  - name: fact-dated
+    type: regex
+    target: { source: file, path: docs/business/record/company.md }
+    pattern: '2026-11-20'
+  - name: reference-headings
+    type: regex
+    target: { source: file, path: docs/business/record/company.md }
+    pattern: '## Runway[\s\S]*## The ask'

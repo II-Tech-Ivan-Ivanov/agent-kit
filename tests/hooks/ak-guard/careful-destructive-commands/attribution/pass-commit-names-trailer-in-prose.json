@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "env": {
+    "HOOK_CAREFUL_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m \"fix(ak-guard): deny Co-authored-by: trailers and Generated with lines\""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "sweep": true
+}

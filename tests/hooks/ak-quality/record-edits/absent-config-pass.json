@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-quality/hooks/record-edits.sh",
+  "setup": [
+    "mkdir -p {{PROJ}}/.tmp"
+  ],
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/a.txt"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

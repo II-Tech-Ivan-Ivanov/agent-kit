@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-git/bin/ak-cleanup-worktrees",
+  "description": "Nothing is linked (no folder made) when the primary checkout has no local config",
+  "setup": [
+    "git init -q -b main ../main",
+    "printf '.claude/settings.local.json\\n.agent-kit/config.local.json\\n' > ../main/.gitignore && git -C ../main add .gitignore && git -C ../main commit -q -m init",
+    "git -C ../main worktree add -q --detach \"$(pwd -P)\" main",
+    "\"$CLAUDE_PLUGIN_ROOT/bin/ak-cleanup-worktrees\" --offline </dev/null >/dev/null && test ! -e .claude && test ! -e .agent-kit"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true
+}

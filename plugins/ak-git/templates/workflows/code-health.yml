@@ -1,0 +1,74 @@
+# agent-kit template — copy into the project's .github/workflows/, resolve every FILL-IN mark,
+# then set git.codeHealthWorkflow in .agent-kit/config.json. Setup guide: docs/code-health.md
+# in the agent-kit repo. The run-code-health skill dispatches this workflow from the terminal.
+name: Agent Code Health
+
+on:
+  schedule:
+    - cron: '0 3 * * *' # FILL-IN: nightly incremental scan (UTC)
+    - cron: '0 5 * * 0' # FILL-IN: weekly full scan (UTC); keep the SCAN MODE literal below in sync
+  workflow_dispatch:
+    inputs:
+      full_scan:
+        description: 'Force a full-project scan (ignore the agent-last-analyzed tag)'
+        type: boolean
+        default: false
+
+# Only one code health run at a time — queue, don't cancel.
+concurrency:
+  group: agent-code-health
+  cancel-in-progress: false
+
+jobs:
+  code-health:
+    name: Analyze & Fix Code Health
+    runs-on: ubuntu-latest # FILL-IN: self-hosted if the project's toolchain needs it
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          # claude-code-action replaces the checkout credential with its own token before git push
+          persist-credentials: false
+
+      # FILL-IN: project setup steps (package-manager install, toolchains, codegen).
+
+      - name: Prepare agent Claude home
+        run: mkdir -p ${{ runner.temp }}/claude-home
+
+      - name: Run Code Health Agent
+        uses: anthropics/claude-code-action@6fed3ca145920b639991cb756090506e1bcaf515 # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Git identity for the agent's commits; email derives as <bot_id>+<bot_name>@users.noreply.github.com.
+          bot_name: agent-health
+          bot_id: '0'
+          prompt: |
+            Read the file .github/git-agent/code-health.md and follow ALL instructions in it exactly.
+            This is a scheduled code health run. Execute all phases autonomously; do NOT pause
+            between phases to ask for confirmation. This run is non-interactive: ending your turn
+            ends the job. Run every subagent in the foreground and wait for its result; never
+            start background agents or tasks.
+
+            SCAN MODE: ${{ (github.event.schedule == '0 5 * * 0' || github.event.inputs.full_scan == 'true') && 'FULL' || 'INCREMENTAL' }}
+            - FULL: ignore the `agent-last-analyzed` tag and analyze the entire codebase.
+            - INCREMENTAL: analyze only what changed since the `agent-last-analyzed` tag.
+
+            ATTRIBUTION RULES (strict):
+            - NEVER add Co-Authored-By trailers or any AI attribution to commit messages,
+              PR descriptions, or issue comments.
+            - Commit author identity is set by the workflow — do NOT override it.
+          claude_args: '--model claude-opus-5-5'
+          display_report: true
+          show_full_output: true
+        env:
+          HOME: ${{ runner.temp }}/claude-home
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

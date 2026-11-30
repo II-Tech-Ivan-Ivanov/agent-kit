@@ -1,0 +1,26 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "setup": [
+    "echo {} > {{PROJ}}/report.ipynb"
+  ],
+  "config": {
+    "guardrails": {
+      "protectedConfigs": [
+        "*.ipynb"
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "NotebookEdit",
+    "tool_input": {
+      "notebook_path": "{{PROJ}}/report.ipynb",
+      "cell_id": "c1",
+      "new_source": "x = 1",
+      "edit_mode": "replace"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "report.ipynb",
+  "description": "NotebookEdit sends notebook_path, not file_path"
+}

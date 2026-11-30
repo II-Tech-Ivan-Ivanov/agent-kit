@@ -1,0 +1,183 @@
+{
+  "workflow": "spec-specify",
+  "teamFile": "{{KIT}}/teams/spec-specify/team.json",
+  "project": "{{PROJECT}}",
+  "iUseOrca": false,
+  "phases": [
+    0,
+    1
+  ],
+  "assembly": {
+    "seat": "ba-requirements",
+    "agent": "ba-requirements",
+    "phase": 2
+  },
+  "disabled": [],
+  "agents": [
+    {
+      "agent": "ba-requirements",
+      "seat": "ba-requirements",
+      "role": "business-analyst",
+      "roleFile": "{{KIT}}/teams/roles/business-analyst.md",
+      "instructionsFile": "{{KIT}}/teams/spec-specify/agents/ba-requirements.md",
+      "phase": 0,
+      "lead": true,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "ba-ux/user-stories.md"
+      ],
+      "folded": [],
+      "readFirst": [],
+      "scope": [],
+      "tools": null,
+      "spawn": "teammate"
+    },
+    {
+      "agent": "ux-design",
+      "seat": "ux-design",
+      "role": "designer",
+      "roleFile": "{{KIT}}/teams/roles/designer.md",
+      "instructionsFile": "{{KIT}}/teams/spec-specify/agents/ux-design.md",
+      "phase": 0,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "authority": [
+        "ux-strategy"
+      ],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "ba-ux/ux-design.md"
+      ],
+      "folded": [],
+      "readFirst": [],
+      "scope": [],
+      "tools": null,
+      "spawn": "teammate"
+    },
+    {
+      "agent": "ba-quality-1",
+      "seat": "ba-quality",
+      "role": "business-analyst",
+      "roleFile": "{{KIT}}/teams/roles/business-analyst.md",
+      "instructionsFile": "{{KIT}}/teams/spec-specify/agents/ba-quality.md",
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [
+        "edge-cases"
+      ],
+      "outputs": [
+        "ba-ux/edge-cases.md"
+      ],
+      "folded": [],
+      "readFirst": [],
+      "scope": [],
+      "tools": null,
+      "spawn": "teammate"
+    },
+    {
+      "agent": "ba-quality-2",
+      "seat": "ba-quality",
+      "role": "business-analyst",
+      "roleFile": "{{KIT}}/teams/roles/business-analyst.md",
+      "instructionsFile": "{{KIT}}/teams/spec-specify/agents/ba-quality.md",
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [
+        "test-cases"
+      ],
+      "outputs": [
+        "ba-ux/test-cases.md"
+      ],
+      "folded": [],
+      "readFirst": [],
+      "scope": [],
+      "tools": null,
+      "spawn": "teammate"
+    },
+    {
+      "agent": "ux-review-1",
+      "seat": "ux-review",
+      "role": "designer",
+      "roleFile": "{{KIT}}/teams/roles/designer.md",
+      "instructionsFile": "{{KIT}}/teams/spec-specify/agents/ux-review.md",
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "authority": [
+        "a11y",
+        "i18n",
+        "privacy"
+      ],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [
+        "a11y-i18n"
+      ],
+      "outputs": [
+        "cross-cutting/accessibility-audit.md",
+        "cross-cutting/i18n-audit.md"
+      ],
+      "folded": [],
+      "readFirst": [],
+      "scope": [],
+      "tools": null,
+      "spawn": "teammate"
+    },
+    {
+      "agent": "ux-review-2",
+      "seat": "ux-review",
+      "role": "designer",
+      "roleFile": "{{KIT}}/teams/roles/designer.md",
+      "instructionsFile": "{{KIT}}/teams/spec-specify/agents/ux-review.md",
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "authority": [
+        "a11y",
+        "i18n",
+        "privacy"
+      ],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [
+        "privacy"
+      ],
+      "outputs": [
+        "cross-cutting/privacy-audit.md"
+      ],
+      "folded": [],
+      "readFirst": [],
+      "scope": [],
+      "tools": null,
+      "spawn": "teammate"
+    }
+  ],
+  "warnings": [],
+  "developers": null
+}

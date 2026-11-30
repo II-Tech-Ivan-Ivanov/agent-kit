@@ -1,0 +1,24 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "description": "A glob entry protects every branch it matches; its * crosses / (release/1.2/rc).",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init",
+    "git -C {{PROJ}} checkout -q -b release/1.2/rc"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main",
+      "release/*"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "'release/1.2/rc'"
+}

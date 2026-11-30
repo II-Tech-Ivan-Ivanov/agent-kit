@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "A write into a fresh mktemp dir (t=$(mktemp -d)) is a throwaway project, not this one's config.",
+  "config": {},
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "t=$(mktemp -d) && mkdir -p $t/e/.agent-kit && echo '{}' > $t/e/.agent-kit/config.json && cd $t/e && true"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

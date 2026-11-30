@@ -1,0 +1,12 @@
+{
+  "description": "which its header's writes: does not name",
+  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "litter"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

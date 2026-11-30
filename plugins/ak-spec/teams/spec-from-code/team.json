@@ -1,0 +1,8 @@
+{
+  "workflow": "spec-from-code",
+  "defaults": { "runtime": "claude", "model": "opus", "count": 1, "spawn": "subagent", "spawnOptions": ["subagent", "fresh"] },
+  "seats": {
+    "miner": { "role": "architect", "instructions": "agents/miner.md", "phase": 1, "required": true, "outputs": ["requirements.md", "evidence.md", "1-requirements/scope.md", "1-requirements/user-stories.md", "1-requirements/edge-cases.md"] },
+    "verifier": { "role": "verifier", "instructions": "agents/verifier.md", "phase": 2, "required": true, "model": "sonnet", "spawn": "fresh", "spawnOptions": ["fresh"], "outputs": ["verify.md"] }
+  }
+}

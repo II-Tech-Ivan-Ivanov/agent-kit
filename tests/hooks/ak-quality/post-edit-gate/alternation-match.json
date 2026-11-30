@@ -1,0 +1,25 @@
+{
+  "description": "A |-separated filePattern matches when any segment matches (second segment here).",
+  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "config": {
+    "qualityGates": {
+      "postEdit": [
+        {
+          "name": "alt",
+          "filePattern": "*.ts|*.tsx",
+          "run": "exit 1",
+          "mode": "block"
+        }
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/x/a.tsx"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "block",
+  "reasonContains": "alt"
+}

@@ -1,0 +1,27 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "config": {
+    "guardrails": {
+      "devServers": {
+        "ports": [
+          3000,
+          4000
+        ],
+        "commands": [
+          "encore run",
+          "nuxt dev",
+          "pnpm dev"
+        ]
+      }
+    }
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash -c 'nuxt   dev'"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "nuxt dev"
+}

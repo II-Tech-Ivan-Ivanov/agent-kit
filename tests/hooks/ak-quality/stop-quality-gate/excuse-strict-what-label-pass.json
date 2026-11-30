@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "Done: the scanner gate is green.\n\n- **What it is:** the vet-static gate reads a known issues list and scans third-party skills with it.\n- **How it works:** one grep per rule."
+  },
+  "expect": "pass",
+  "description": "Bold 'What …:' / 'How …:' bullets explain a component; their words (known issues, third-party) set nothing aside."
+}

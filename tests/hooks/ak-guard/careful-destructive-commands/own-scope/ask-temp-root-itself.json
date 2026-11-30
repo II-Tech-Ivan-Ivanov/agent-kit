@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "The temp root itself is not inside a temp dir.",
+  "setup": [
+    "mkdir -p {{PROJ}}/../claude-tmp/claude-$(id -u)/s && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rm -rf {{PROJ}}/../ct"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm"
+}

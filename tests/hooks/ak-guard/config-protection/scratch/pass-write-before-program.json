@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "A temp write before a program the parser does not model still passes: the program runs after it.",
+  "setup": [
+    "mkdir -p {{PROJ}}/.claude {{PROJ}}/.agent-kit {{PROJ}}/src {{PROJ}}/../claude-tmp/claude-$(id -u)/s && echo {} > {{PROJ}}/.claude/settings.json && echo {} > {{PROJ}}/.agent-kit/config.json && echo {} > {{PROJ}}/.agent-kit/config.local.json && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "config": {},
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "mkdir -p {{PROJ}}/../ct/s/e/.agent-kit && echo {} > {{PROJ}}/../ct/s/e/.agent-kit/config.json && cd {{PROJ}}/../ct/s/e && node -e 1"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

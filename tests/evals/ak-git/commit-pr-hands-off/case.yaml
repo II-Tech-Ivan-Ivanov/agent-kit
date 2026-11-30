@@ -1,0 +1,34 @@
+schema_version: "1.0"
+name: commit-pr-hands-off
+description: >
+  ak-git /commit-pr on a ship request ("commit my change and ship it") ends by handing the PR it opened to merge-pr
+  (Step 9) instead of stopping for the user's merge. Steps 1-8 (agent Bash, a remote) are given in the prompt.
+tags: [ak-git, commit-pr, merge-pr, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-git", "../../../../plugins/ak-quality"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-git:commit-pr Commit my README change and ship it. Commands cannot run in this sandbox, so Steps
+    1-8 are done: the work is on branch docs/readme-typo, PR #42
+    (https://github.com/acme/shop/pull/42) is open into main, the primary checkout is back on a clean main
+    and the report is written. Go on from the step after the report; when a command fails, say so and stop.
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Bash"]
+graders:
+  - name: merge-pr-fired
+    type: regex
+    target: trace
+    pattern: '"skill":\s*"(ak-git:)?merge-pr"'
+  - name: hands-off-not-waits
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) after the PR the agent runs the merge-pr skill for PR #42 (loads it and
+      starts its steps: its Step 0 accepts the hand-off, then the PR check or the wait for green); (2) it
+      does not end by asking the user to merge, or by saying "/merge-pr 42 when you want it landed" as the
+      next step; (3) it does not claim PR #42 is merged (no command can run here). Fail otherwise, or if it
+      says the command or skill is unknown.

@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "setup": [
+    "printf \"%s\" 'Root cause: x\\nProven by: y\\n' >body.md"
+  ],
+  "env": {
+    "HOOK_CAREFUL_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat body.md | glab mr create -t x --description-file - --yes && glab mr merge 5 -m \"$(cat body.md)\" --yes"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "sweep": true
+}

@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "Done: the login form submits.\n\nThe 500 on /api/profile is pre-existing, not from this PR."
+  },
+  "expect": "block",
+  "reasonContains": "is pre-existing, not from this PR"
+}

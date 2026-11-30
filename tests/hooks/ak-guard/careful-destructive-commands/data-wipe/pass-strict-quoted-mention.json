@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m \"careful: ask on kubectl delete and npm publish\""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "env": {
+    "HOOK_CAREFUL_STRICT": "on"
+  },
+  "noContext": true
+}

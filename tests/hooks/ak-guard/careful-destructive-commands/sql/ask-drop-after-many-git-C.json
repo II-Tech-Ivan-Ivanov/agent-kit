@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "30 git -C words before a DROP TABLE: -C <dir> and a bare option no longer read the same words two ways",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C -C x; psql -c 'DROP TABLE users'"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "DROP/TRUNCATE"
+}

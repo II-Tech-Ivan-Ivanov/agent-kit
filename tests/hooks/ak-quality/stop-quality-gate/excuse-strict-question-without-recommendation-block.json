@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "The 500 on /api/profile is pre-existing, out of scope.\n\n1. Want me to look at the docs next?"
+  },
+  "expect": "block",
+  "reasonContains": "is pre-existing, out of scope",
+  "description": "A numbered question with no recommended option does not excuse the set-aside."
+}

@@ -1,0 +1,34 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "description": "A gitignored file in the Edit record reaches the stop gates.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp",
+    "printf '.tmp/\\n.agent-kit/\\nbad.json\\n' > {{PROJ}}/.gitignore",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "printf '{' > {{PROJ}}/bad.json",
+    "echo {{PROJ}}/bad.json > {{PROJ}}/.tmp/agent-kit-edited-fixture.txt"
+  ],
+  "config": {
+    "qualityGates": {
+      "stop": [
+        {
+          "name": "json-valid",
+          "run": "printf '%s' \"$AK_EDITED_FILES\" | grep '\\.json$' | xargs -r -n1 jq -e . >/dev/null"
+        }
+      ]
+    }
+  },
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "block",
+  "reasonContains": "No stop-gate result for the current files"
+}

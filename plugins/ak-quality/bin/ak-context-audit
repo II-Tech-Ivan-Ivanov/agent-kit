@@ -1,0 +1,1505 @@
+#!/usr/bin/env python3
+# Context and spend audit of this project's Claude Code transcripts; reads them, writes only stdout.
+# Usage: ak-context-audit [--json] [--since YYYY-MM-DD]
+import argparse
+import collections
+import glob
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import types
+from datetime import date
+
+VALIDATED = "2.1.326"
+SUBAGENT_USAGE_MIN = (2, 1, 307)
+KNOWN_TYPES = {
+    "assistant", "attachment", "user", "api-request-blob", "api-request", "mode", "permission-mode",
+    "atis-latch", "last-prompt", "custom-title", "agent-name", "bridge-session", "system", "ai-title",
+    "pr-link", "session-owner", "queue-operation", "agent-setting", "api-request-shape",
+    "file-history-snapshot", "cost-state", "tools-used", "file-history-delta", "history-suppression",
+    "continued-in", "summary",
+}
+# USD per million tokens: input, output, cache read, 5m cache write, 1h cache write.
+PRICES = {
+    "opus-5-5": (4, 20, 0.20, 5, 8),
+    "sonnet-5-5": (2, 10, 0.10, 2.5, 4),
+    "fable-5": (10, 50, 1.00, 12.5, 20),
+    "fable-5-1": (10, 50, 0.25, 12.5, 20),
+    "fable-5-2": (8, 40, 0.20, 10, 16),
+    "opus-5": (5, 25, 0.50, 6.25, 10),
+    "opus-4-8": (5, 25, 0.50, 6.25, 10),
+    "haiku-5-5": (0.10, 0.50, 0.01, 0.125, 0.20),
+}
+LONG_PROMPT_MODELS = {"haiku-5-5": (100_000, 5)}
+CHEAP_MODEL = "sonnet-5-5"
+MIN_PLUGIN_SESSIONS = 20
+ROUTINE_TOOLS = {"Bash", "Read", "Grep", "Glob", "Edit", "Write"}
+BUILTIN_COMMANDS = {
+    "compact", "clear", "login", "logout", "mcp", "exit", "quit", "model", "config", "help", "resume",
+    "cost", "status", "context", "plugin", "plugins", "agents", "hooks", "permissions", "memory",
+    "doctor", "ide", "vim", "theme", "rewind", "export", "add-dir", "bug", "feedback", "release-notes",
+    "upgrade", "usage", "statusline", "terminal-setup", "privacy-settings", "output-style", "todos",
+    "tasks", "reload-plugins", "artifacts", "effort", "fast", "remote-control", "btw", "files", "copy",
+    "rename", "login-status", "extra-usage", "workflows", "fork", "branch",
+}
+BOOT_ATTACHMENTS = {
+    "skill_listing": "skill listing",
+    "instructions": "instructions (CLAUDE.md + memory)",
+    "deferred_tools_delta": "deferred-tool names",
+    "mcp_instructions_delta": "MCP instructions",
+    "agent_listing_delta": "agent listing",
+    "hook_additional_context": "SessionStart hook context",
+    "session_context": "session context",
+    "environment": "environment",
+    "auto_mode": "auto-mode notice",
+    "remote_session_change": "remote-session notice",
+    "model": "model notice",
+    "date": "date",
+}
+# Boot attachments with their own category row; every other boot attachment is "other".
+CATEGORY_OF = {"skill_listing": "skills", "instructions": "memory files", "mcp_instructions_delta": "MCP instructions",
+               "hook_additional_context": "SessionStart hook context", "agent_listing_delta": "custom agents"}
+WINDOW_TIERS = (200_000, 400_000, 500_000, 1_000_000)
+ESTIMATE_NOTE = ("Estimates from past transcripts (~2.9 chars/token, API list prices); live /context shows exact "
+                 "counts for one session.")
+HOOK_TYPES = {"hook_additional_context", "hook_success", "hook_blocking_error", "hook_non_blocking_error"}
+PROMPT_NOISE = ("[", "stop hook feedback", "your response above was stopped", "<", "this session is being continued",
+                "another claude session sent a message")
+REINVOKE_RE = re.compile(r"\(re-invocation of /([\w.:-]+)|[Ss]kill /([\w.:-]+) was loaded earlier")
+COMMAND_RE = re.compile(r"<command-name>/?([\w.:-]+)</command-name>")
+
+
+def vtuple(v):
+    try:
+        return tuple(int(x) for x in v.split(".")[:3])
+    except (ValueError, AttributeError):
+        return None
+
+
+def tok(chars):
+    return chars / 2.9  # calibrated 2.88-2.95 chars/token on real boots (system text + tools JSON + tail vs API anchor)
+
+
+def norm_model(m):
+    if not m:
+        return None
+    m = re.sub(r"\[.*?\]$", "", m)
+    m = m[len("claude-"):] if m.startswith("claude-") else m
+    return re.sub(r"-\d{8}$", "", m)
+
+
+def call_cost(model, u, as_model=None):
+    key = as_model or norm_model(model)
+    p = PRICES.get(key)
+    if not p:
+        return None
+    cc = u.get("cache_creation_input_tokens") or 0
+    det = u.get("cache_creation") or {}
+    w1h = det.get("ephemeral_1h_input_tokens") or 0
+    w5m = max(cc - w1h, 0)
+    inp, out, cr = (u.get("input_tokens") or 0), (u.get("output_tokens") or 0), (u.get("cache_read_input_tokens") or 0)
+    mult = 1
+    lp = LONG_PROMPT_MODELS.get(key)
+    if lp and prompt_tokens(u) > lp[0]:
+        mult = lp[1]
+    return mult * (inp * p[0] + out * p[1] + cr * p[2] + w5m * p[3] + w1h * p[4]) / 1e6
+
+
+def prompt_tokens(u):
+    return sum((u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+
+
+def usage_tokens(u):
+    return prompt_tokens(u) + (u.get("output_tokens") or 0)
+
+
+def rendered_chars(rec):
+    rd = rec.get("rendered")
+    if isinstance(rd, list):
+        return sum(len(x.get("content") or "") for x in rd if isinstance(x, dict))
+    a = rec.get("attachment") or {}
+    c = a.get("content")
+    if isinstance(c, str):
+        return len(c)
+    if isinstance(c, list):
+        return sum(len(x) if isinstance(x, str) else len(json.dumps(x)) for x in c)
+    return 0
+
+
+def user_text(msg):
+    c = (msg or {}).get("content")
+    if isinstance(c, str):
+        return c, False
+    if isinstance(c, list):
+        texts, has_tool = [], False
+        for b in c:
+            if isinstance(b, dict):
+                if b.get("type") == "tool_result":
+                    has_tool = True
+                elif b.get("type") == "text":
+                    texts.append(b.get("text") or "")
+        return "\n".join(texts), has_tool
+    return "", False
+
+
+def norm_prompt(t):
+    return re.sub(r"\s+", " ", t.strip().lower())[:160]
+
+
+def short_path(p):
+    home = os.path.expanduser("~")
+    return "~" + p[len(home):] if p and p.startswith(home) else (p or "?")
+
+
+def parse_file(path, cov, sidechain_file=False):
+    s = {
+        "path": path, "calls": {}, "anon_calls": [], "cost_state": None, "versions": [], "team": None,
+        "agent_name": None, "entrypoint": None, "compacted": False, "first_ts": None, "first_main_ts": None,
+        "prompts": [], "skills": collections.Counter(), "commands": collections.Counter(),
+        "reinvoked": collections.Counter(), "boot": {}, "boot_detail": {}, "shape": None, "spawned": set(),
+        "hook_chars": collections.Counter(), "segments": [], "compactions": [], "last_model": None,
+        "mcp_calls": collections.Counter(), "agent_types": collections.Counter(), "hook_cmds": collections.Counter(),
+        "schemas": {}, "listing_ts": None, "req_ts": {},
+        "starts_compacted": False,
+    }
+    active, seg_id = None, 0
+    try:
+        fh = open(path, encoding="utf-8", errors="replace")
+    except OSError:
+        cov.failed_files.append(path)
+        return s
+    with fh:
+        for line in fh:
+            cov.lines += 1
+            try:
+                r = json.loads(line)
+            except ValueError:
+                cov.bad += 1
+                continue
+            if not isinstance(r, dict):
+                cov.bad += 1
+                continue
+            t = r.get("type")
+            if t in KNOWN_TYPES:
+                cov.ok += 1
+            else:
+                cov.unknown[str(t)] += 1
+            try:
+                active, seg_id = _record(s, r, t, active, seg_id, sidechain_file)
+            except (AttributeError, TypeError, KeyError, ValueError):
+                cov.ok -= 1 if t in KNOWN_TYPES else 0
+                cov.bad += 1
+    return s
+
+
+def _record(s, r, t, active, seg_id, sidechain_file):
+    v = vtuple(r.get("version") or "")
+    if v:
+        s["versions"].append(v)
+    ts = r.get("timestamp")
+    if ts and not s["first_ts"]:
+        s["first_ts"] = ts
+    if r.get("teamName") and not s["team"]:
+        s["team"] = r.get("teamName")
+        s["agent_name"] = r.get("agentName")
+    if r.get("entrypoint") and not s["entrypoint"]:
+        s["entrypoint"] = r.get("entrypoint")
+    if r.get("isCompactSummary") or (t == "system" and r.get("subtype") == "compact_boundary"):
+        s["compacted"] = True
+        if not s["first_main_ts"]:
+            s["starts_compacted"] = True  # a resumed transcript: its first calls are no boot
+    if t == "system" and r.get("subtype") == "compact_boundary":
+        cm = r.get("compactMetadata") or {}
+        s["compactions"].append({"trigger": cm.get("trigger"), "pre": cm.get("preTokens"), "model": s["last_model"],
+                                 "date": (ts or "")[:10]})
+    if t == "cost-state":
+        s["cost_state"] = r
+    elif t == "api-request-shape":
+        shape = r.get("shape") or {}
+        for d in shape.get("tools") or []:
+            note_schema(s, d)
+        if s["shape"] is None and not r.get("isSidechain"):
+            if not isinstance(shape.get("system") or [], list):
+                raise TypeError("shape.system is not a list")
+            s["shape"] = shape
+    elif t == "api-request":
+        s["req_ts"][r.get("id")] = r.get("timestamp")
+    elif t == "api-request-blob":
+        for b in (r.get("message") or {}).get("content") or []:
+            if isinstance(b, dict) and b.get("type") == "tool_addition":
+                note_schema(s, (b.get("tool") or {}).get("definition"))
+    elif t == "attachment":
+        a = r.get("attachment") or {}
+        at = a.get("type")
+        if at == "deferred_tools_delta":
+            for d in a.get("surfacedDefinitions") or []:
+                note_schema(s, d.get("definition") if isinstance(d, dict) else None)
+        if at in HOOK_TYPES:
+            s["hook_chars"][a.get("hookName") or at] += rendered_chars(r)
+            s["hook_cmds"][a.get("command") or ""] += 1
+        if at in BOOT_ATTACHMENTS and at not in s["boot"] and not r.get("isSidechain"):
+            check_boot_fields(at, a)
+            s["boot"][at] = rendered_chars(r)
+            if at == "skill_listing":
+                s["listing_ts"] = r.get("timestamp")
+            if at in ("skill_listing", "instructions", "mcp_instructions_delta", "deferred_tools_delta",
+                      "agent_listing_delta"):
+                s["boot_detail"][at] = a
+    elif t == "assistant":
+        m = r.get("message") or {}
+        model = m.get("model")
+        if model == "<synthetic>":
+            return active, seg_id
+        side = bool(r.get("isSidechain")) or sidechain_file
+        if not r.get("isSidechain") or sidechain_file:
+            s["last_model"] = norm_model(model)
+        tools, picked = [], []
+        for b in m.get("content") or []:
+            if isinstance(b, dict) and b.get("type") == "tool_use":
+                tools.append(b.get("name"))
+                if str(b.get("name")).startswith("mcp__"):
+                    s["mcp_calls"][b["name"]] += 1
+                elif b.get("name") in ("Agent", "Task"):
+                    st = (b.get("input") or {}).get("subagent_type")
+                    if st:
+                        s["agent_types"][st] += 1
+                if b.get("name") == "Skill":
+                    sk = (b.get("input") or {}).get("skill")
+                    if sk:
+                        s["skills"][sk] += 1
+                        picked.append(sk)
+        call = {"model": model, "usage": m.get("usage") or {}, "side": side, "tools": tools,
+                "skill": active, "seg": seg_id, "ts": ts, "ref": r.get("requestRef")}
+        if not side and not s["first_main_ts"]:
+            s["first_main_ts"] = ts
+        mid = m.get("id")
+        if mid:
+            prev = s["calls"].get(mid)
+            if prev:
+                call["tools"] = prev["tools"] + tools
+                call["skill"], call["seg"] = prev["skill"], prev["seg"]
+            s["calls"][mid] = call
+        else:
+            s["anon_calls"].append(call)
+        if picked:
+            seg_id += len(picked)
+            active = picked[-1].lstrip("/")
+    elif t == "user":
+        tur = r.get("toolUseResult")
+        if isinstance(tur, dict) and tur.get("status") == "teammate_spawned" and tur.get("agentId"):
+            s["spawned"].add(tur["agentId"])
+        if tur is not None or r.get("isSidechain"):
+            return active, seg_id
+        text, has_tool = user_text(r.get("message"))
+        if has_tool or not text:
+            return active, seg_id
+        mm = REINVOKE_RE.match(text.lstrip())
+        if mm:
+            s["reinvoked"][(mm.group(1) or mm.group(2)).lstrip("/")] += 1
+        if r.get("isMeta"):
+            return active, seg_id
+        cm = COMMAND_RE.search(text) or re.match(r"\s*/([\w.:-]+)(?:\s|$)", text)
+        if cm:
+            name = cm.group(1).lstrip("/")
+            s["commands"][name] += 1
+            if name not in BUILTIN_COMMANDS:
+                seg_id += 1
+                active = name
+            return active, seg_id
+        st = text.strip()
+        if st.startswith("<") or st.startswith("["):
+            return active, seg_id
+        s["prompts"].append(norm_prompt(st))
+        seg_id += 1
+        active = None
+    return active, seg_id
+
+
+def check_boot_fields(at, a):
+    # Analysis reads these fields later; a wrong type raises here, so the record counts as one bad line.
+    for k in ("addedNames", "addedBlocks", "addedTypes", "files", "surfacedDefinitions"):
+        if not isinstance(a.get(k) or [], list):
+            raise TypeError(f"{at}.{k} is not a list")
+    if not all(isinstance(f, dict) for f in a.get("files") or []):
+        raise TypeError(f"{at}.files holds a non-object")
+    if at == "skill_listing" and not isinstance(a.get("content") or "", str):
+        raise TypeError("skill_listing.content is not a string")
+
+
+def note_schema(s, d):
+    # Schema cache for "if all loaded": the largest JSON size seen per tool name.
+    if isinstance(d, dict) and d.get("name"):
+        s["schemas"][str(d["name"])] = max(len(json.dumps(d)), s["schemas"].get(str(d["name"]), 0))
+
+
+def all_calls(s):
+    return list(s["calls"].values()) + s["anon_calls"]
+
+
+def price_calls(calls):
+    total, unknown = 0.0, set()
+    for c in calls:
+        x = call_cost(c["model"], c["usage"])
+        if x is None:
+            if c["usage"]:
+                unknown.add(c["model"])
+        else:
+            total += x
+    return total, unknown
+
+
+def session_date(s):
+    ts = s["first_main_ts"] or ""
+    if not ts and s["cost_state"] and s["cost_state"].get("startTime"):
+        try:
+            return date.fromtimestamp(s["cost_state"]["startTime"] / 1000).isoformat()
+        except (TypeError, ValueError, OverflowError):
+            pass
+    ts = ts or s["first_ts"] or ""
+    return ts[:10] if len(ts) >= 10 else None
+
+
+def project_root():
+    try:
+        out = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                             capture_output=True, text=True, timeout=10)
+        if out.returncode == 0 and out.stdout.strip():
+            return os.path.dirname(os.path.realpath(out.stdout.strip()))
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return os.path.realpath(os.getcwd())
+
+
+def first_cwd(folder):
+    for f in glob.glob(os.path.join(glob.escape(folder), "*.jsonl"))[:5]:
+        try:
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                for i, line in enumerate(fh):
+                    if i > 50:
+                        break
+                    if '"cwd"' in line:
+                        cwd = json.loads(line).get("cwd")
+                        if cwd:
+                            return cwd
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def project_folders(projects, root):
+    slug = re.sub(r"[^a-zA-Z0-9]", "-", root)
+    worktree_slug = slug + "--claude-worktrees-"
+    found = []
+    try:
+        names = os.listdir(projects)
+    except OSError:
+        return slug, found
+    for n in sorted(names):
+        full = os.path.join(projects, n)
+        if not os.path.isdir(full):
+            continue
+        if n == slug or n.startswith(worktree_slug):
+            found.append(full)
+        elif n.startswith(slug + "-"):
+            cwd = first_cwd(full)
+            if cwd and (cwd == root or cwd.startswith(root + os.sep)):
+                found.append(full)
+    return slug, found
+
+
+def med(xs):
+    return statistics.median(xs) if xs else 0
+
+
+def iso_week(d):
+    y, w, _ = date.fromisoformat(d).isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+def plugin_of_tool(name):
+    m = re.match(r"mcp__plugin_([^_]+)_", name)
+    if m:
+        return "plugin " + m.group(1)
+    m = re.match(r"mcp__([^_]+(?:_[^_]+)*?)__", name)
+    if m:
+        return "MCP " + m.group(1)
+    return "built-in"
+
+
+def parse_listing(text):
+    entries = []
+    for line in (text or "").splitlines():
+        m = re.match(r"^- (.+?): ", line)
+        if m:
+            entries.append([m.group(1).split(" ")[0], 0])
+        if entries:
+            entries[-1][1] += len(line) + 1
+    return entries
+
+
+def skill_source(name, root):
+    if ":" in name:
+        return "plugin " + name.split(":", 1)[0]
+    if os.path.isdir(os.path.join(root, ".claude", "skills", name)):
+        return "project .claude/skills"
+    cfg = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    if os.path.isdir(os.path.join(cfg, "skills", name)):
+        return "user ~/.claude/skills"
+    return "built-in or other"
+
+
+def skill_sources(content, root):
+    out = collections.Counter()
+    longest = []
+    for name, n in parse_listing(content):
+        out[skill_source(name, root)] += n
+        longest.append((n, name))
+    longest.sort(reverse=True)
+    return out, longest[:5]
+
+
+def mcp_seg(name):
+    """Server segment of an MCP tool name (mcp__<server>__<tool>), else None."""
+    parts = str(name).split("__")
+    return parts[1] if len(parts) >= 3 and parts[0] == "mcp" else None
+
+
+def mcp_key(name):
+    # Joins tool segments (claude_ai_Claude_Docs) with instruction names (claude.ai Claude Docs).
+    return re.sub(r"[^a-z0-9]", "_", str(name).lower())
+
+
+def schema_estimator(schemas):
+    by_server = collections.defaultdict(list)
+    for n, c in schemas.items():
+        by_server[mcp_key(mcp_seg(n) or "")].append(c)
+    overall = med(list(schemas.values()))
+
+    def est(name):
+        """(chars, estimated) of one tool schema: measured, else its server's median, else the global median."""
+        if name in schemas:
+            return schemas[name], False
+        xs = by_server.get(mcp_key(mcp_seg(name) or ""))
+        return (med(xs) if xs else overall), True
+    return est
+
+
+def boot_tools(s):
+    """Full tool definitions in a session's boot: the first request's tools plus definitions surfaced at boot."""
+    dt = s["boot_detail"].get("deferred_tools_delta") or {}
+    surfaced = [d.get("definition") for d in dt.get("surfacedDefinitions") or [] if isinstance(d, dict)]
+    return [t for t in list((s["shape"] or {}).get("tools") or []) + surfaced if isinstance(t, dict)]
+
+
+def boot_categories(s):
+    """Chars and counts per context category of one session's boot."""
+    det, shape = s["boot_detail"], s["shape"] or {}
+    chars, count = collections.Counter(), collections.Counter()
+    if shape:
+        chars["system prompt"] = sum(len(json.dumps(b)) for b in shape.get("system") or [])
+    for t in boot_tools(s):
+        k = "MCP tools" if mcp_seg(t.get("name")) else "system tools"
+        chars[k] += len(json.dumps(t))
+        count[k] += 1
+    names = 0
+    for n in (det.get("deferred_tools_delta") or {}).get("addedNames") or []:
+        k = ("MCP" if mcp_seg(n) else "system") + " tools deferred"
+        chars[k] += len(str(n)) + 1
+        count[k] += 1
+        names += len(str(n)) + 1
+    for at, n in s["boot"].items():  # the deferred listing's own header text, beyond the names, is "other"
+        chars[CATEGORY_OF.get(at, "other")] += max(n - names, 0) if at == "deferred_tools_delta" else n
+    count["skills"] = len(parse_listing((det.get("skill_listing") or {}).get("content")))
+    count["MCP instructions"] = len((det.get("mcp_instructions_delta") or {}).get("addedNames") or [])
+    count["custom agents"] = len((det.get("agent_listing_delta") or {}).get("addedTypes") or [])
+    return chars, count
+
+
+def boot_servers(s):
+    """MCP servers in one session's boot, by mcp_key: instruction chars, listed names, loaded schema chars."""
+    det = s["boot_detail"]
+    out = collections.defaultdict(lambda: {"instr": 0, "names": set(), "loaded": {}, "seg": None, "display": None})
+    mi = det.get("mcp_instructions_delta") or {}
+    for n, b in zip(mi.get("addedNames") or [], mi.get("addedBlocks") or []):
+        e = out[mcp_key(n)]
+        e["display"] = str(n)
+        e["instr"] += len(b) if isinstance(b, str) else len(json.dumps(b))
+    for n in (det.get("deferred_tools_delta") or {}).get("addedNames") or []:
+        if mcp_seg(n):
+            e = out[mcp_key(mcp_seg(n))]
+            e["seg"] = mcp_seg(n)
+            e["names"].add(str(n))
+    for t in boot_tools(s):
+        if mcp_seg(t.get("name")):
+            e = out[mcp_key(mcp_seg(t["name"]))]
+            e["seg"] = mcp_seg(t["name"])
+            e["loaded"][str(t["name"])] = len(json.dumps(t))
+    return out
+
+
+def server_label(seg, display, shorts):
+    """(server name, source, owning plugin's full name or None) of one MCP server."""
+    raw = seg or display or "?"
+    key = mcp_key(raw)  # same length as raw, so offsets into key apply to raw
+    if key.startswith("claude_ai_"):
+        return raw[len("claude_ai_"):], "claude.ai", None
+    if key.startswith("plugin_"):
+        p = max((x for x in shorts if key.startswith("plugin_" + mcp_key(x) + "_")), key=len, default=None)
+        if p is None:
+            m = re.match(r"plugin_([^_]+)_", key)
+            p = m.group(1) if m else "?"
+        return raw[len("plugin_") + len(p) + 1:], "plugin " + p, shorts.get(p)
+    return raw, "user/project MCP", None
+
+
+def usage_flag(uses, rate, sessions_loaded):
+    if uses and rate >= 0.05:
+        return ""
+    if sessions_loaded < MIN_PLUGIN_SESSIONS:
+        return "few-sessions"
+    return "near-zero" if uses else "unused"
+
+
+def analyse(args):
+    cfg = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    projects = os.path.join(cfg, "projects")
+    root = project_root()
+    slug, folders = project_folders(projects, root)
+    if not folders:
+        return {"error": f"No transcript folder for {root}: expected {os.path.join(projects, slug)}. "
+                         "Run this from a project you have used Claude Code in."}
+    cov = types.SimpleNamespace(lines=0, ok=0, bad=0, unknown=collections.Counter(), failed_files=[])
+    sessions, subs = {}, []
+    for folder in folders:
+        for f in sorted(glob.glob(os.path.join(glob.escape(folder), "*.jsonl"))):
+            sid = os.path.basename(f)[:-6]
+            s = parse_file(f, cov)
+            s["sid"], s["folder"] = sid, os.path.basename(folder)
+            sessions[sid] = s
+        for f in sorted(glob.glob(os.path.join(glob.escape(folder), "*", "subagents", "agent-*.jsonl"))):
+            a = parse_file(f, cov, sidechain_file=True)
+            a["parent"] = os.path.basename(os.path.dirname(os.path.dirname(f)))
+            a["id"] = os.path.basename(f)[len("agent-"):-6]
+            meta = {}
+            for suffix in (".meta.json", ".forked-skill.json"):
+                try:
+                    with open(f[:-6] + suffix, encoding="utf-8") as fh:
+                        meta.update(json.load(fh))
+                except (OSError, ValueError):
+                    pass
+            a["meta"] = meta
+            subs.append(a)
+
+    schemas = {}
+    for x in list(sessions.values()) + subs:
+        for k, v in x["schemas"].items():
+            schemas[k] = max(v, schemas.get(k, 0))
+    est = schema_estimator(schemas)
+    for s in sessions.values():
+        s["date"] = session_date(s)
+    if args.since:
+        sessions = {k: v for k, v in sessions.items() if v["date"] and v["date"] >= args.since}
+        subs = [a for a in subs if a["parent"] in sessions]
+    subs_by_parent = collections.defaultdict(list)
+    for a in subs:
+        subs_by_parent[a["parent"]].append(a)
+
+    all_versions = [v for s in list(sessions.values()) + subs for v in s["versions"]]
+    old_files = [x for x in list(sessions.values()) + subs if x["versions"] and min(x["versions"]) < SUBAGENT_USAGE_MIN]
+    newest = max(all_versions) if all_versions else None
+    unknown_models = set()
+
+    for a in subs:
+        a["cost"], unk = price_calls(all_calls(a))
+        unknown_models |= unk
+        a["tokens"] = sum(usage_tokens(c["usage"]) for c in all_calls(a))
+        a["old"] = bool(a["versions"]) and min(a["versions"]) < SUBAGENT_USAGE_MIN
+
+    for s in sessions.values():
+        own, unk = price_calls(all_calls(s))
+        unknown_models |= unk
+        s["transcript_cost"] = own
+        s["tokens"] = sum(usage_tokens(c["usage"]) for c in all_calls(s))
+        cs = s["cost_state"]
+        if cs:
+            mu = cs.get("modelUsage") or {}
+            s["cost"] = cs.get("totalCostUSD") or sum((x.get("costUSD") or 0) for x in mu.values())
+            s["by_model"] = {norm_model(k) or k: (x.get("costUSD") or 0) for k, x in mu.items()}
+            s["label"] = "billed (cost-state)" + (", unknown-model cost" if cs.get("hasUnknownModelCost") else "")
+        else:
+            s["cost"] = own + sum(a["cost"] for a in subs_by_parent[s["sid"]])
+            bm = collections.Counter()
+            for c in all_calls(s) + [c for a in subs_by_parent[s["sid"]] for c in all_calls(a)]:
+                x = call_cost(c["model"], c["usage"])
+                if x:
+                    bm[norm_model(c["model"])] += x
+            s["by_model"] = dict(bm)
+            s["label"] = "lower bound (no cost-state" + (", compaction present)" if s["compacted"] else ")")
+
+    out = {
+        "schema": 2, "estimate_note": ESTIMATE_NOTE,
+        "project_root": root, "transcript_folders": len(folders), "since": args.since,
+        "validated_against": VALIDATED,
+        "newest_version_seen": ".".join(map(str, newest)) if newest else None,
+        "coverage": {
+            "lines": cov.lines, "understood": cov.ok, "bad_lines": cov.bad,
+            "percent": round(100 * cov.ok / cov.lines, 2) if cov.lines else 100.0,
+            "unknown_types": dict(cov.unknown.most_common(5)), "unreadable_files": len(cov.failed_files),
+        },
+        "warnings": [],
+    }
+    if old_files:
+        out["warnings"].append(
+            f"{len(old_files)} transcript files hold records older than 2.1.307: subagent counts from those "
+            "sessions hold placeholder usage and may be wrong (excluded from agent shares).")
+    if newest and newest > vtuple(VALIDATED):
+        out["warnings"].append(f"Newest Claude Code version seen ({out['newest_version_seen']}) is newer than the "
+                               f"validated {VALIDATED}; record formats may have changed.")
+    if out["coverage"]["percent"] < 95:
+        out["warnings"].append(f"Parse coverage {out['coverage']['percent']}% is below 95%; numbers may be incomplete.")
+    if unknown_models:
+        out["warnings"].append("Unpriced models (excluded from transcript prices): " + ", ".join(sorted(map(str, unknown_models))))
+
+    compaction = compaction_section(sessions, subs, cfg, root)
+    out["boot"] = boot_section(sessions, root, cfg, compaction, est)
+    out["spend"] = spend_section(sessions)
+    out["agents"] = agents_section(sessions, subs, subs_by_parent)
+    out["skill_candidates"] = skill_section(sessions)
+    out["lower_model_candidates"] = lower_model_section(sessions, subs)
+    out["compaction"] = compaction
+    out["plugin_usage"] = plugin_usage_section(sessions, subs_by_parent, cfg, root)
+    latest_sid, skill_rows = (out["boot"].get("attribution_latest_boot") or {}).get("from_session"), []
+    if latest_sid:
+        out["boot"]["mcp_servers"] = mcp_section(sessions, subs_by_parent, latest_sid, est, out["plugin_usage"]["rows"])
+        out["boot"]["skills"], skill_rows = skills_section(sessions, root, latest_sid,
+                                                           out["skill_candidates"]["all_invocations"])
+    out["top_savings"] = top_savings(out, skill_rows)
+    return out
+
+
+def boot_section(sessions, root, cfg, compaction, est):
+    boots, comps = [], []
+    for s in sessions.values():
+        mains = sorted((c for c in all_calls(s) if not c["side"] and prompt_tokens(c["usage"])),
+                       key=lambda c: c["ts"] or "")
+        if not mains or s["starts_compacted"]:
+            continue
+        # Anchor at the first main call sent after the initial skill listing: teammates call once before it arrives.
+        # A call's send time is its api-request timestamp; a response timestamp can land after the listing.
+        lt = s["listing_ts"]
+        mains = next((mains[i:] for i, c in enumerate(mains)
+                      if lt and (s["req_ts"].get(c["ref"]) or c["ts"] or "") >= lt), mains)
+        u = mains[0]["usage"]
+        bt = prompt_tokens(u)
+        boots.append(bt)
+        p = PRICES.get(norm_model(mains[0]["model"]))
+        if not p:
+            continue
+        w = p[4] if ((u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0) > 0 else p[3]
+        per_tok = (w + p[2] * (len(mains) - 1)) / 1e6
+        c = {BOOT_ATTACHMENTS[k]: tok(v) for k, v in s["boot"].items()}
+        shape = s["shape"] or {}
+        if shape:
+            c["system prompt"] = tok(sum(len(json.dumps(b)) for b in shape.get("system") or []))
+            for t in shape.get("tools") or []:
+                key = "tool schemas: " + plugin_of_tool(t.get("name") or "")
+                c[key] = c.get(key, 0) + tok(len(json.dumps(t)))
+        s["boot_tokens"], s["per_tok"], s["boot_model"] = bt, per_tok, norm_model(mains[0]["model"])
+        s["cat_chars"], s["cat_counts"] = boot_categories(s)
+        comps.append((s["first_main_ts"] or "", c, per_tok, s))
+    comps.sort(key=lambda x: x[0])
+    recent = [x for x in comps if "skill listing" in x[1]][-20:]
+    names = sorted({k for _, c, _, _ in recent for k in c})
+    components = []
+    for n in names:
+        usd = sum(c.get(n, 0) * pt for _, c, pt, _ in comps)
+        full = [c.get(n, 0) for _, c, _, _ in comps if "skill listing" in c]
+        components.append({"component": n, "median_tokens": round(med([c.get(n, 0) for _, c, _, _ in recent])),
+                           "median_tokens_all_full_boots": round(med(full)), "est_usd_all_sessions": round(usd, 2)})
+    components.sort(key=lambda x: -x["median_tokens_all_full_boots"])
+    res = {"sessions": len(boots), "median_boot_tokens": round(med(boots)),
+           "mean_boot_tokens": round(statistics.mean(boots)) if boots else 0,
+           "components_from_recent_boots": len(recent), "components": components,
+           "usd_per_1k_boot_tokens": round(1000 * sum(pt for _, _, pt, _ in comps), 3)}
+    if recent:
+        res["headroom"] = headroom(sessions, recent, compaction, cfg, root)
+        res["categories"] = categories(comps, recent, res["headroom"]["window_tokens"], est)
+        res["residual_tokens"] = round(med([x[3]["boot_tokens"] for x in recent]) - sum(x["median_tokens"] for x in components))
+        latest = recent[-1][3]
+        det = latest["boot_detail"]
+        attrib = {}
+        sl = det.get("skill_listing")
+        if sl:
+            src, longest = skill_sources(sl.get("content"), root)
+            attrib["skill listing by source"] = {k: round(tok(v)) for k, v in src.most_common()}
+            attrib["longest skill descriptions"] = {n: round(tok(l)) for l, n in longest}
+        ins = det.get("instructions")
+        if ins:
+            files = collections.Counter()
+            for f in ins.get("files") or []:
+                files[f"{short_path(f.get('path'))} ({f.get('type')})"] += len(f.get("content") or "")
+            attrib["instructions by file"] = {k: round(tok(v)) for k, v in files.most_common()}
+        mi = det.get("mcp_instructions_delta")
+        if mi:
+            names_, blocks = mi.get("addedNames") or [], mi.get("addedBlocks") or []
+            attrib["MCP instructions by server"] = dict(sorted(
+                ((n, round(tok(len(b) if isinstance(b, str) else len(json.dumps(b))))) for n, b in zip(names_, blocks)),
+                key=lambda x: -x[1]))
+        dt = det.get("deferred_tools_delta")
+        if dt:
+            by = collections.Counter()
+            for n in dt.get("addedNames") or []:
+                by[plugin_of_tool(n)] += len(n) + 1
+            attrib["deferred-tool names by source"] = {k: round(tok(v)) for k, v in by.most_common()}
+        tools = sorted(((tok(len(json.dumps(t))), t.get("name")) for t in (latest["shape"] or {}).get("tools") or []),
+                       reverse=True)[:6]
+        attrib["largest tool schemas"] = {n: round(t) for t, n in tools}
+        attrib["from_session"] = latest["sid"]
+        res["attribution_latest_boot"] = attrib
+    hooks = collections.Counter()
+    per_session = []
+    for s in sessions.values():
+        per_session.append(sum(s["hook_chars"].values()))
+        hooks.update(s["hook_chars"])
+    res["hook_output"] = {"median_tokens_per_session": round(tok(med(per_session))),
+                          "top_hooks_total_tokens": {k: round(tok(v)) for k, v in hooks.most_common(6)}}
+    return res
+
+
+def headroom(sessions, recent, compaction, cfg, root):
+    model = collections.Counter(x[3]["boot_model"] for x in recent).most_common(1)[0][0]
+    boot = med([x[3]["boot_tokens"] for x in recent])
+    auto = compaction["auto_by_model"].get(model) or {}
+    seen = max([prompt_tokens(c["usage"]) for s in sessions.values() for c in all_calls(s)
+                if not c["side"] and c["usage"] and norm_model(c["model"]) == model] + [auto.get("max_pre_tokens") or 0])
+    window, wsrc = 200_000, "assumed"
+    if seen > 200_000:
+        window, wsrc = next((w for w in WINDOW_TIERS if w >= seen), seen), "observed"
+    for _, path in settings_files(cfg, root):
+        for k, v in (read_json(path).get("modelSettings") or {}).items():
+            acw = v.get("autoCompactWindow") if isinstance(v, dict) else None
+            if norm_model(k) == model and isinstance(acw, (int, float)) and acw > window:
+                window, wsrc = int(acw), "setting"
+    trigger, tsrc = auto.get("median_pre_tokens"), "measured"
+    if not trigger:
+        trigger, tsrc = None, None
+        try:
+            trigger, tsrc = round(float((compaction["setting"] or {}).get("value")) / 100 * window), "setting"
+        except (TypeError, ValueError):
+            pass
+    room = trigger or window
+    return {"model": model, "window_tokens": window, "window_source": wsrc,
+            "autocompact_trigger_tokens": trigger, "trigger_source": tsrc,
+            "autocompact_buffer_tokens": window - trigger if trigger else None,
+            "boot_tokens": round(boot), "free_before_autocompact_tokens": round(room - boot),
+            "boot_share_of_room": round(boot / room, 3) if room else None}
+
+
+def categories(comps, recent, window, est):
+    latest = recent[-1][3]
+    loaded = {str(t.get("name")) for t in boot_tools(latest)}  # listed and loaded: counted once, as loaded
+    deferred = [str(n) for n in (latest["boot_detail"].get("deferred_tools_delta") or {}).get("addedNames") or []
+                if str(n) not in loaded]
+    rows = []
+    for k in sorted({k for x in recent for k in x[3]["cat_chars"]}):
+        tokens = round(med([tok(x[3]["cat_chars"].get(k, 0)) for x in recent]))
+        row = {"category": k, "state": "deferred" if k.endswith(" deferred") else "loaded", "median_tokens": tokens,
+               "pct_window": round(100 * tokens / window, 1),
+               "est_usd_all_sessions": round(sum(tok(x[3]["cat_chars"].get(k, 0)) * x[2] for x in comps), 2),
+               "count": latest["cat_counts"][k] if k in latest["cat_counts"] else None}
+        if row["state"] == "deferred":
+            ests = [est(n) for n in deferred if ("MCP" if mcp_seg(n) else "system") + " tools deferred" == k]
+            row["tokens_if_all_loaded"] = round(tok(sum(c for c, _ in ests)))
+            row["if_loaded_estimated"] = any(e for _, e in ests)
+        rows.append(row)
+    rows.sort(key=lambda r: (r["state"] == "deferred", -r["median_tokens"]))
+    return rows
+
+
+def spend_section(sessions):
+    billed = [s for s in sessions.values() if s["cost_state"]]
+    lower = [s for s in sessions.values() if not s["cost_state"]]
+    by_model, by_month, by_week, by_day = (collections.Counter() for _ in range(4))
+    for s in sessions.values():
+        for m, c in s["by_model"].items():
+            by_model[m] += c
+        if s["date"]:
+            by_month[s["date"][:7]] += s["cost"]
+            by_week[iso_week(s["date"])] += s["cost"]
+            by_day[s["date"]] += s["cost"]
+    top = sorted(sessions.values(), key=lambda s: -s["cost"])[:10]
+    rnd = lambda d: {k: round(v, 2) for k, v in d}
+    return {
+        "label": "API-equivalent USD, not your subscription bill",
+        "sessions": len(sessions),
+        "billed_sessions": len(billed), "billed_total": round(sum(s["cost"] for s in billed), 2),
+        "lower_bound_sessions": len(lower), "lower_bound_total": round(sum(s["cost"] for s in lower), 2),
+        "total": round(sum(s["cost"] for s in sessions.values()), 2),
+        "by_model": rnd(by_model.most_common()),
+        "by_month": rnd(sorted(by_month.items())),
+        "by_week_last_8": rnd(sorted(by_week.items())[-8:]),
+        "by_day_last_14": rnd(sorted(by_day.items())[-14:]),
+        "top_day": max(by_day.items(), key=lambda x: x[1]) if by_day else None,
+        "top_sessions": [{"session": s["sid"], "date": s["date"], "usd": round(s["cost"], 2), "label": s["label"],
+                          "team_role": "teammate " + str(s["agent_name"]) if s["team"] else None} for s in top],
+    }
+
+
+def agents_section(sessions, subs, subs_by_parent):
+    rows = []
+    for a in subs:
+        m = a["meta"]
+        rows.append({"kind": "subagent", "name": m.get("skillName") or m.get("agentType") or "subagent",
+                     "description": (m.get("description") or "")[:60], "parent": a["parent"][:8],
+                     "tokens": a["tokens"], "usd": round(a["cost"], 2),
+                     "note": "pre-2.1.307 placeholder usage" if a["old"] else ""})
+    by_prefix = {}
+    for sid in sessions:
+        by_prefix.setdefault(sid[:8], sid)
+    mates = []
+    for s in sessions.values():
+        if not s["team"]:
+            continue
+        hexp = s["team"].split("-", 1)[-1][:8]
+        if s["sid"].startswith(hexp):
+            continue
+        lead = by_prefix.get(hexp)
+        status = "unknown"
+        if lead:
+            status = "confirmed" if f"{s['agent_name']}@{s['team']}" in sessions[lead]["spawned"] else "prefix match"
+        s["lead"] = lead if lead else None
+        mates.append(s)
+        rows.append({"kind": "teammate", "name": s["agent_name"] or "?", "description": s["label"],
+                     "parent": (lead or "?")[:8], "lead_link": status, "tokens": s["tokens"], "usd": round(s["cost"], 2),
+                     "note": ""})
+    good_subs = [a for a in subs if not a["old"]]
+    parents_with_subs = {a["parent"] for a in good_subs}
+    parent_total = sum(sessions[p]["cost"] for p in parents_with_subs if p in sessions)
+    sub_total = sum(a["cost"] for a in good_subs)
+    leads = collections.defaultdict(lambda: {"own": 0.0, "subagents": 0.0, "teammates": 0.0, "mates": 0})
+    for p in parents_with_subs:
+        if p in sessions:
+            leads[p]["own"] = sessions[p]["cost"]
+            leads[p]["subagents"] = sum(a["cost"] for a in subs_by_parent[p] if not a["old"])
+    for s in mates:
+        if s.get("lead"):
+            L = leads[s["lead"]]
+            L["own"] = sessions[s["lead"]]["cost"]
+            L["teammates"] += s["cost"]
+            L["mates"] += 1
+    rollup = sorted(({"lead": k[:8], "own_usd": round(v["own"], 2), "of_which_subagents_usd": round(v["subagents"], 2),
+                      "teammates": v["mates"], "teammates_usd": round(v["teammates"], 2),
+                      "own_plus_teammates_usd": round(v["own"] + v["teammates"], 2)} for k, v in leads.items()),
+                    key=lambda x: -x["own_plus_teammates_usd"])[:10]
+    by_type = collections.Counter()
+    for r in rows:
+        if r["kind"] == "subagent" and not r["note"]:
+            by_type[r["name"]] += r["usd"]
+    return {
+        "notes": ["Agent costs are shares and lower bounds priced from transcripts; a parent's cost-state already "
+                  "includes its subagents, so they are never added on top.",
+                  "Teammates are separate sessions (teamName heuristic); their spend is already in the session totals."],
+        "subagents": len(subs), "subagents_excluded_old": len(subs) - len(good_subs), "teammates": len(mates),
+        "subagent_usd": round(sub_total, 2),
+        "subagent_share_of_parents": round(100 * sub_total / parent_total, 1) if parent_total else 0,
+        "teammate_usd": round(sum(s["cost"] for s in mates), 2),
+        "subagent_usd_by_type": {k: round(v, 2) for k, v in by_type.most_common(10)},
+        "top_agents": sorted(rows, key=lambda r: -r["usd"])[:15],
+        "lead_rollup": rollup,
+    }
+
+
+def skill_section(sessions):
+    prompts, inv, reinv = collections.Counter(), collections.Counter(), collections.Counter()
+    builtin = collections.Counter()
+    for s in sessions.values():
+        for p in s["prompts"]:
+            if not p.startswith(PROMPT_NOISE):
+                prompts[p] += 1
+        for k, v in s["skills"].items():
+            inv[k.lstrip("/")] += v
+        for k, v in s["commands"].items():
+            (builtin if k in BUILTIN_COMMANDS else inv)[k] += v
+        reinv.update(s["reinvoked"])
+    return {
+        "repeated_prompts": [{"prompt": p, "count": c} for p, c in prompts.most_common(15) if c >= 3],
+        "invocations": [{"skill": k, "count": v, "reinvocations": reinv.get(k, 0) + reinv.get(k.split(":")[-1], 0)}
+                        for k, v in inv.most_common(15)],
+        "all_invocations": dict(inv.most_common()),
+        "builtin_commands": dict(builtin.most_common(8)),
+    }
+
+
+def lower_model_section(sessions, subs):
+    groups = collections.defaultdict(lambda: {"calls": [], "runs": set()})
+    for s in sessions.values():
+        for c in all_calls(s):
+            if c["skill"] and not c["side"]:
+                g = groups[("skill", c["skill"])]
+                g["calls"].append(c)
+                g["runs"].add((s["sid"], c["seg"]))
+    for a in subs:
+        if a["old"]:
+            continue
+        name = a["meta"].get("skillName") or a["meta"].get("agentType") or "subagent"
+        g = groups[("agent", name)]
+        g["calls"].extend(all_calls(a))
+        g["runs"].add(a["id"])
+    out = []
+    for (kind, name), g in groups.items():
+        calls = [c for c in g["calls"] if c["usage"]]
+        if len(g["runs"]) < 2 or not calls:
+            continue
+        heavy = [c for c in calls if (norm_model(c["model"]) or "").startswith(("opus", "fable"))]
+        if len(heavy) * 2 < len(calls):
+            continue
+        tools = [t for c in calls for t in c["tools"]]
+        routine = sum(1 for t in tools if t in ROUTINE_TOOLS) / len(tools) if tools else 0
+        med_out = med([c["usage"].get("output_tokens") or 0 for c in calls])
+        if med_out > 500 or routine < 0.6:
+            continue
+        cost = sum(call_cost(c["model"], c["usage"]) or 0 for c in heavy)
+        cheap = sum(call_cost(c["model"], c["usage"], CHEAP_MODEL) or 0 for c in heavy)
+        out.append({"kind": kind, "name": name, "runs": len(g["runs"]), "calls": len(calls),
+                    "median_output_tokens": round(med_out), "routine_tool_share": round(routine, 2),
+                    "usd": round(cost, 2), "est_saving_usd_on_" + CHEAP_MODEL: round(cost - cheap, 2)})
+    out.sort(key=lambda x: -x["est_saving_usd_on_" + CHEAP_MODEL])
+    return {"header": "Heuristic: mostly opus/fable calls, short outputs, routine tools. A candidate, not a verdict; "
+                      "propose each to the user with the expected quality effect before changing any model.",
+            "candidates": out[:12]}
+
+
+def read_json(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def settings_files(cfg, root):
+    # Lowest precedence first: user, project, project local.
+    return [("user", os.path.join(cfg, "settings.json")), ("project", os.path.join(root, ".claude", "settings.json")),
+            ("local", os.path.join(root, ".claude", "settings.local.json"))]
+
+
+def compaction_section(sessions, subs, cfg, root):
+    by_model, by_month = collections.defaultdict(list), collections.defaultdict(list)
+    manual = collections.Counter()
+    for s in list(sessions.values()) + subs:
+        for c in s["compactions"]:
+            m = c["model"] or "unknown"
+            if c["trigger"] == "auto" and isinstance(c["pre"], (int, float)):
+                by_model[m].append(c["pre"])
+                by_month[c["date"][:7] or "unknown"].append(c["pre"])
+            elif c["trigger"] == "manual":
+                manual[m] += 1
+    setting = None
+    for scope, path in settings_files(cfg, root):
+        v = (read_json(path).get("env") or {}).get("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE")
+        if v is not None:
+            setting = {"value": str(v), "source": scope + " " + short_path(path)}
+    if setting:
+        try:
+            pct = float(setting["value"])
+            setting["tokens_on_1m_window"] = round(pct / 100 * 1_000_000)
+            setting["tokens_on_200k_window"] = round(pct / 100 * 200_000)
+        except ValueError:
+            setting["note"] = "not a number"
+    return {
+        "auto_by_model": {m: {"count": len(v), "median_pre_tokens": round(med(v)), "max_pre_tokens": max(v)}
+                          for m, v in sorted(by_model.items(), key=lambda x: -len(x[1]))},
+        "auto_by_month": {m: {"count": len(v), "median_pre_tokens": round(med(v))} for m, v in sorted(by_month.items())},
+        "manual_by_model": dict(manual.most_common()),
+        "setting": setting,
+        "note": "The percentage applies to the context window of the model in use; the script cannot read the window, "
+                "so both common sizes are shown. Compare measured tokens before compaction with the target.",
+    }
+
+
+def plugin_registry(cfg, root):
+    reg = read_json(os.path.join(cfg, "plugins", "installed_plugins.json")).get("plugins") or {}
+    enabled, sources = {}, {}
+    for scope, path in settings_files(cfg, root):
+        for k, v in (read_json(path).get("enabledPlugins") or {}).items():
+            enabled[k], sources[k] = bool(v), scope
+    hooks, paths = collections.defaultdict(set), {}
+    for full, entries in reg.items():
+        entries = [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+        # The entry this project runs: its own project-scope install, else the user-scope one, else the last.
+        pick = next((e for e in entries if e.get("projectPath") == root), None) or \
+            next((e for e in entries if e.get("scope") == "user"), None) or (entries[-1] if entries else {})
+        if pick.get("installPath"):
+            paths[full] = pick["installPath"]
+        for e in entries:
+            ip = e.get("installPath") or ""
+            files = [os.path.join(ip, "hooks", "hooks.json")]
+            h = read_json(os.path.join(ip, ".claude-plugin", "plugin.json")).get("hooks")
+            if isinstance(h, str):
+                h = [h]
+            if isinstance(h, list):
+                files += [os.path.join(ip, x) for x in h if isinstance(x, str)]
+            groups = [read_json(f).get("hooks") or {} for f in files] + ([h] if isinstance(h, dict) else [])
+            for g in groups:
+                for matchers in g.values() if isinstance(g, dict) else []:
+                    for mt in matchers if isinstance(matchers, list) else []:
+                        for hk in (mt.get("hooks") or []) if isinstance(mt, dict) else []:
+                            for key in ("command", "statusMessage"):
+                                if isinstance(hk, dict) and hk.get(key):
+                                    hooks[hk[key]].add(full)
+    return set(reg), enabled, sources, hooks, paths
+
+
+def listing_names(s):
+    return [name for name, _ in parse_listing((s["boot_detail"].get("skill_listing") or {}).get("content"))]
+
+
+def plugin_usage_section(sessions, subs_by_parent, cfg, root):
+    installed, enabled, sources, hook_map, paths = plugin_registry(cfg, root)
+    names = installed | set(enabled)
+    short = {n.split("@")[0]: n for n in sorted(names)}
+    hook_owner = {cmd: next(iter(ps)) for cmd, ps in hook_map.items() if len(ps) == 1}
+    rows = {n: {"plugin": n, "enabled_now": enabled.get(n, False), "enabled_in": sources.get(n), "boot_tokens": 0,
+                "sessions_loaded": 0, "skill_uses": 0, "mcp_calls": 0, "agent_uses": 0, "hook_runs": 0, "usd": 0.0,
+                "install_path": paths.get(n)}
+            for n in names}
+    mcp_prefix = {"mcp__plugin_" + p + "_": n for p, n in short.items()}
+
+    def plugin_of_name(name, bare_map, plain):
+        name = name.lstrip("/")
+        if ":" in name:
+            return short.get(name.split(":", 1)[0])
+        return None if name in plain else bare_map.get(name)
+
+    def plugin_boot(s):
+        det, chars = s["boot_detail"], collections.Counter()
+        for nm, n in parse_listing((det.get("skill_listing") or {}).get("content")):
+            if ":" in nm and nm.split(":", 1)[0] in short:
+                chars[short[nm.split(":", 1)[0]]] += n
+        mi = det.get("mcp_instructions_delta") or {}
+        for n, b in zip(mi.get("addedNames") or [], mi.get("addedBlocks") or []):
+            parts = str(n).split(":")
+            if len(parts) >= 2 and parts[0] == "plugin" and parts[1] in short:
+                chars[short[parts[1]]] += len(b) if isinstance(b, str) else len(json.dumps(b))
+        tool_names = list((det.get("deferred_tools_delta") or {}).get("addedNames") or [])
+        for n in tool_names:
+            for pre, full in mcp_prefix.items():
+                if str(n).startswith(pre):
+                    chars[full] += len(n) + 1
+        for t in (s["shape"] or {}).get("tools") or []:
+            for pre, full in mcp_prefix.items():
+                if str(t.get("name") or "").startswith(pre):
+                    chars[full] += len(json.dumps(t))
+        return chars
+
+    unattributed_hooks, latest = 0, None
+    for s in sorted(sessions.values(), key=lambda x: x["first_main_ts"] or ""):
+        listed = listing_names(s)
+        bare_map = {n.split(":", 1)[1]: short[n.split(":", 1)[0]] for n in listed
+                    if ":" in n and n.split(":", 1)[0] in short}
+        plain = {n for n in listed if ":" not in n}
+        boot = plugin_boot(s)
+        if listed:
+            latest = (s, boot)
+        loaded = set(boot)
+        for x in [s] + subs_by_parent[s["sid"]]:
+            for k, v in list(x["skills"].items()) + [(k, v) for k, v in x["commands"].items() if k not in BUILTIN_COMMANDS]:
+                p = plugin_of_name(k, bare_map, plain)
+                if p:
+                    rows[p]["skill_uses"] += v
+                    loaded.add(p)
+            for k, v in x["mcp_calls"].items():
+                for pre, full in mcp_prefix.items():
+                    if k.startswith(pre):
+                        rows[full]["mcp_calls"] += v
+                        loaded.add(full)
+            for k, v in x["agent_types"].items():
+                p = short.get(k.split(":", 1)[0]) if ":" in k else None
+                if p:
+                    rows[p]["agent_uses"] += v
+                    loaded.add(p)
+            for cmd, v in x["hook_cmds"].items():
+                p = hook_owner.get(cmd)
+                if p:
+                    rows[p]["hook_runs"] += v
+                    loaded.add(p)
+                else:
+                    unattributed_hooks += v
+        for p in loaded:
+            rows[p]["sessions_loaded"] += 1
+    latest_boot = latest[1] if latest else collections.Counter()
+    for s in sessions.values():
+        pt = s.get("per_tok") or 0
+        for p in plugin_boot(s) if pt else ():
+            rows[p]["usd"] += tok(latest_boot.get(p, 0)) * pt
+    out = []
+    for r in rows.values():
+        r["boot_tokens"] = round(tok(latest_boot.get(r["plugin"], 0)))
+        uses = r["skill_uses"] + r["mcp_calls"] + r["agent_uses"]
+        r["uses_per_loaded_session"] = round(uses / r["sessions_loaded"], 3) if r["sessions_loaded"] else 0
+        r["usd"] = round(r["usd"], 2)
+        if not r["sessions_loaded"] and not r["enabled_now"]:
+            continue
+        if not r["boot_tokens"] and not uses:
+            r["flag"] = "hook-only" if r["hook_runs"] or any(r["plugin"] in v for v in hook_map.values()) else ""
+        else:
+            r["flag"] = usage_flag(uses, r["uses_per_loaded_session"], r["sessions_loaded"])
+        out.append(r)
+    out.sort(key=lambda r: (-r["boot_tokens"], r["plugin"]))
+    return {
+        "rows": out,
+        "from_session": latest[0]["sid"] if latest else None,
+        "disabled_for_project": sorted(n for n, v in enabled.items() if not v and sources.get(n) != "user"),
+        "unattributed_hook_runs": unattributed_hooks,
+        "not_measured": [
+            "hook runs recorded as 'command hook N' or as a command shared by several plugins (counted as unattributed)",
+            "SessionStart and other hook_additional_context text, which carries no command",
+            "a skill description or MCP instruction the model read and followed without a tool call",
+            "output styles, status lines and LSP servers a plugin may add",
+        ],
+        "note": "boot_tokens come from the latest full boot; est USD prices them over every session that loaded the "
+                "plugin. Uses = skill and command invocations + MCP calls + agent spawns; hook runs are not uses.",
+    }
+
+
+def mcp_section(sessions, subs_by_parent, latest_sid, est, plugin_rows):
+    shorts = {r["plugin"].split("@")[0]: r["plugin"] for r in plugin_rows}
+    calls, called, carried, rate, segs = (collections.Counter(), collections.defaultdict(set), collections.Counter(),
+                                          collections.Counter(), {})
+    for s in sessions.values():
+        for k in boot_servers(s):
+            carried[k] += 1
+            rate[k] += s.get("per_tok") or 0
+        for x in [s] + subs_by_parent[s["sid"]]:
+            for n, v in x["mcp_calls"].items():
+                k = mcp_key(mcp_seg(n) or "")
+                calls[k] += v
+                called[k].add(s["sid"])
+                segs[k] = mcp_seg(n)
+    latest = boot_servers(sessions[latest_sid])
+    rows, measured, total = [], 0, 0
+    for k in set(latest) | {k for k in calls if k}:
+        e = latest.get(k) or {"instr": 0, "names": set(), "loaded": {}, "seg": None, "display": None}
+        ests = [est(n) for n in e["names"] - set(e["loaded"])]
+        measured += len(e["loaded"]) + sum(1 for _, x in ests if not x)
+        total += len(e["loaded"]) + len(ests)
+        boot_chars = e["instr"] + sum(len(n) + 1 for n in e["names"]) + sum(e["loaded"].values())
+        name, source, plugin = server_label(e["seg"] or segs.get(k), e["display"], shorts)
+        if not e["names"] and not e["loaded"] and not calls[k]:
+            name = "(instructions only) " + name
+        n_loaded = carried[k]
+        rows.append({
+            "server": name, "source": source, "plugin": plugin, "boot_tokens": round(tok(boot_chars)),
+            "instructions_tokens": round(tok(e["instr"])),
+            "deferred_name_tokens": round(tok(sum(len(n) + 1 for n in e["names"]))),
+            "loaded_schema_tokens": round(tok(sum(e["loaded"].values()))),
+            "tokens_if_all_loaded": round(tok(e["instr"] + sum(e["loaded"].values()) + sum(c for c, _ in ests))),
+            "if_loaded_estimated": any(x for _, x in ests), "tools_loaded": len(e["loaded"]), "tools_deferred": len(ests),
+            "calls": calls[k], "sessions_called": len(called[k]), "sessions_loaded": n_loaded,
+            "est_usd_all_sessions": round(tok(boot_chars) * rate[k], 2),
+            "flag": usage_flag(calls[k], calls[k] / n_loaded if n_loaded else calls[k], n_loaded)})
+    rows.sort(key=lambda r: (-r["boot_tokens"], r["server"]))
+    return {"from_session": latest_sid, "schemas_measured": measured, "schemas_total": total, "rows": rows}
+
+
+def skills_section(sessions, root, latest_sid, invocations):
+    entries = parse_listing((sessions[latest_sid]["boot_detail"].get("skill_listing") or {}).get("content"))
+    plain = {n for n, _ in entries if ":" not in n}
+    listed = [(set(listing_names(s)), s.get("per_tok") or 0) for s in sessions.values()]
+    rows = []
+    for name, chars in entries:
+        bare = name.split(":", 1)[1] if ":" in name else None
+        uses = invocations.get(name, 0) + (invocations.get(bare, 0) if bare and bare not in plain else 0)
+        carried = [pt for names, pt in listed if name in names]
+        src = skill_source(name, root)
+        if src == "built-in or other":
+            flag = "built-in"
+        elif uses:
+            flag = ""
+        else:
+            flag = "few-sessions" if len(carried) < MIN_PLUGIN_SESSIONS else "unused"
+        rows.append({"skill": name, "source": src, "tokens": round(tok(chars)), "uses": uses,
+                     "sessions_loaded": len(carried), "est_usd_all_sessions": round(tok(chars) * sum(carried), 2),
+                     "flag": flag})
+    rows.sort(key=lambda r: (-r["tokens"], r["skill"]))
+    tail = rows[12:]
+    return {"from_session": latest_sid, "listed": len(rows), "total_tokens": sum(r["tokens"] for r in rows),
+            "rows": rows[:12],
+            "tail": {"count": len(tail), "tokens": sum(r["tokens"] for r in tail), "uses": sum(r["uses"] for r in tail),
+                     "unused": sum(1 for r in tail if r["flag"] == "unused"),
+                     "unused_names": [r["skill"] for r in tail if r["flag"] == "unused"]}}, rows
+
+
+def top_savings(out, skill_rows=()):
+    items = []
+    b = out["boot"]
+    boot_rows = ([(c["category"], c) for c in sorted(b["categories"], key=lambda c: -c["est_usd_all_sessions"])]
+                 if b.get("categories") else [(c["component"], c) for c in b["components"]])
+    for name, c in boot_rows[:6]:
+        if c["est_usd_all_sessions"] > 0:
+            items.append({"usd": c["est_usd_all_sessions"], "what": f"Boot category '{name}' "
+                          f"(~{c['median_tokens']:,} tokens per session start)", "section": "Session-start context",
+                          "rule": None, "tokens": c["median_tokens"]})
+    key = "est_saving_usd_on_" + CHEAP_MODEL
+    for c in out["lower_model_candidates"]["candidates"][:4]:
+        items.append({"usd": c[key], "what": f"Run {c['kind']} '{c['name']}' on {CHEAP_MODEL} (heuristic, ask first)",
+                      "section": "Lower-model candidates", "rule": 7})
+    servers = (out["boot"].get("mcp_servers") or {}).get("rows") or []
+    plugin_flag = {}
+    for r in out["plugin_usage"]["rows"]:
+        short = r["plugin"].split("@")[0]
+        plugin_flag[short] = r["flag"]
+        if r["flag"] in ("unused", "near-zero") and r["enabled_now"] and r["usd"] > 0:
+            cov = {"skills": sum(1 for x in skill_rows if x["source"] == "plugin " + short),
+                   "servers": sum(1 for x in servers if x["plugin"] == r["plugin"])}
+            items.append({"usd": r["usd"], "what": f"Disable plugin '{r['plugin']}' for this project ({r['flag']}, "
+                          f"~{r['boot_tokens']:,} boot tokens; covers {cov['skills']} skills, {cov['servers']} servers; "
+                          "ask first)", "section": "Plugin usage", "rule": 9, "tokens": r["boot_tokens"], "covers": cov})
+    # A plugin-owned server or skill is never an item of its own: the plugin row covers it (dedupe).
+    for r in servers:
+        if r["flag"] in ("unused", "near-zero") and not r["source"].startswith("plugin ") and r["est_usd_all_sessions"] > 0:
+            where = ("; ask first; disabled in claude.ai settings, account-wide" if r["source"] == "claude.ai"
+                     else "; ask first")
+            items.append({"usd": r["est_usd_all_sessions"], "what": f"Disable MCP server '{r['server']}'"
+                          + ("" if r["source"] == "claude.ai" else " for this project")
+                          + f" ({r['flag']}, ~{r['boot_tokens']:,} boot tokens, ~{r['tokens_if_all_loaded']:,} if its "
+                          f"tools load{where})", "section": "MCP servers", "rule": 9, "tokens": r["boot_tokens"],
+                          "potential_tokens": r["tokens_if_all_loaded"]})
+    for r in skill_rows:
+        # A plugin skill is an item only when its plugin is installed and in use; otherwise the plugin row covers it.
+        owner = plugin_flag.get(r["source"][len("plugin "):], "?") if r["source"].startswith("plugin ") else ""
+        if r["flag"] == "unused" and r["est_usd_all_sessions"] > 0 and owner not in ("unused", "near-zero", "?"):
+            items.append({"usd": r["est_usd_all_sessions"], "what": f"Skill '{r['skill']}' never invoked in "
+                          f"{r['sessions_loaded']} sessions: drop, or trim its description (~{r['tokens']:,} tokens)",
+                          "section": "Skills", "rule": 2, "tokens": r["tokens"]})
+    items.sort(key=lambda x: -x["usd"])
+    items = items[:10]
+    counted = []
+    for p in out["skill_candidates"]["repeated_prompts"][:3]:
+        counted.append({"count": p["count"], "what": f"Repeated prompt '{p['prompt'][:60]}' could become a skill or script",
+                        "section": "Skill candidates", "rule": 4})
+    for s in sorted(out["skill_candidates"]["invocations"], key=lambda x: -x["reinvocations"])[:3]:
+        if s["reinvocations"]:
+            counted.append({"count": s["reinvocations"], "what": f"Skill '{s['skill']}' re-invoked "
+                            f"{s['reinvocations']}x: a script could replace the reloaded instructions",
+                            "section": "Skill candidates", "rule": 4})
+    return {"by_usd": items, "by_count": counted,
+            "note": "USD figures are API-equivalent estimates; boot figures assume the prefix stays cached all session."}
+
+
+CAT_LABEL = {"system tools": "system tools ({} schemas)", "MCP tools": "MCP tools ({} schemas)",
+             "skills": "skills ({} listed)", "memory files": "memory files (CLAUDE.md + memory)",
+             "MCP instructions": "MCP instructions ({} servers)", "custom agents": "custom agents ({})",
+             "other": "other (environment, date, notices)", "MCP tools deferred": "MCP tools deferred ({})",
+             "system tools deferred": "system tools deferred ({})"}
+
+
+def usd(x):
+    return f"${x:,.2f}"
+
+
+def rule_tag(x):
+    return f", rule {x['rule']}" if x.get("rule") else ""
+
+
+def render_categories(p, b, hr):
+    w = hr["window_tokens"]
+    p(f"By category, median of the last {b['components_from_recent_boots']} full boots ({hr['model']}; window {w:,}, "
+      f"{hr['window_source']}):")
+    p(f"  {'tokens':>8}  {'% window':>8}  {'est. USD':>9}  {'category':<38}  if all loaded")
+    row = lambda n, usd, label, extra="": p(f"  {n:>8,}  {100 * n / w:>7.1f}%  {usd:>9}  {label:<38}  {extra}".rstrip())
+    state = None
+    for c in b["categories"]:
+        if c["state"] != state:
+            state = c["state"]
+            p("  Loaded on every call" if state == "loaded" else
+              "  Deferred: names only, a schema loads when ToolSearch picks it")
+        extra = ""
+        if "tokens_if_all_loaded" in c:
+            extra = f"{c['tokens_if_all_loaded']:>13,}" + (" ~" if c["if_loaded_estimated"] else "")
+        row(c["median_tokens"], f"${c['est_usd_all_sessions']:,.2f}", CAT_LABEL.get(c["category"], c["category"])
+            .format(c["count"]), extra)
+    boot = hr["boot_tokens"]
+    row(boot - sum(c["median_tokens"] for c in b["categories"]), "", "messages at boot + estimate error (residual)")
+    row(boot, f"${sum(c['est_usd_all_sessions'] for c in b['categories']):,.2f}", "boot total")
+    trig = hr["autocompact_trigger_tokens"]
+    if trig:
+        row(hr["free_before_autocompact_tokens"], "", "free until autocompact")
+        row(hr["autocompact_buffer_tokens"], "", f"autocompact buffer ({hr['trigger_source']}: fires at {trig:,})")
+        p(f"Boot takes {hr['boot_share_of_room']:.1%} of the room before compaction.")
+    else:
+        row(hr["free_before_autocompact_tokens"], "", "free (window − boot; no autocompact trigger known)")
+        p(f"Boot takes {hr['boot_share_of_room']:.1%} of the window.")
+
+
+def render(o):
+    L = []
+    p = L.append
+    p(f"ak-context-audit — {o['project_root']} ({o['transcript_folders']} transcript folders)"
+      + (f", since {o['since']}" if o["since"] else ""))
+    p(o["estimate_note"])
+    cv = o["coverage"]
+    p(f"Validated against Claude Code {o['validated_against']}; newest version seen {o['newest_version_seen']}")
+    p(f"Parse coverage: {cv['percent']}% ({cv['understood']}/{cv['lines']} lines, {cv['bad_lines']} bad"
+      + (f", unknown types {cv['unknown_types']}" if cv["unknown_types"] else "") + ")")
+    for w in o["warnings"]:
+        p("WARNING: " + w)
+    b = o["boot"]
+    p("\n## Session-start context")
+    p(f"Boot tokens over {b['sessions']} sessions: median {b['median_boot_tokens']:,}, mean {b['mean_boot_tokens']:,}. "
+      f"Each 1,000 boot tokens ≈ ${b['usd_per_1k_boot_tokens']:,.2f} over them.")
+    attrib = b.get("attribution_latest_boot") or {}
+    hr = b.get("headroom")
+    if hr:
+        render_categories(p, b, hr)
+    else:  # no full boot: only the component list exists
+        for c in b["components"]:
+            p(f"  {c['median_tokens']:>7,} | {c['median_tokens_all_full_boots']:>7,} | ${c['est_usd_all_sessions']:>9,.2f}  {c['component']}")
+    if "instructions by file" in attrib:
+        p("  instructions by file: " + ", ".join(f"{n} {t:,}" for n, t in attrib["instructions by file"].items()))
+    h = b["hook_output"]
+    p(f"Hook output: median {h['median_tokens_per_session']:,} tokens per session; top: "
+      + ", ".join(f"{k} {v:,}" for k, v in h["top_hooks_total_tokens"].items()))
+    ms = b.get("mcp_servers")
+    if ms:
+        p("\n## MCP servers (latest full boot; calls over all sessions)")
+        p(f"  {'boot now':>8}  {'if all loaded':>13}  {'tools ld/def':>12}  {'calls':>6}  {'sessions':>9}  {'est. USD':>9}  "
+          f"{'flag':<12}  server [source]")
+        for r in ms["rows"]:
+            p(f"  {r['boot_tokens']:>8,}  {r['tokens_if_all_loaded']:>11,} {'~' if r['if_loaded_estimated'] else ' '}  "
+              f"{str(r['tools_loaded']) + '/' + str(r['tools_deferred']):>12}  {r['calls']:>6,}  "
+              f"{str(r['sessions_called']) + '/' + str(r['sessions_loaded']):>9}  {usd(r['est_usd_all_sessions']):>9}  "
+              f"{r['flag'] or '-':<12}  {r['server']} [{r['source']}]")
+        if not ms["rows"]:
+            p("  none")
+        p(f"Schemas measured for {ms['schemas_measured']} of {ms['schemas_total']} tools (request tool lists, surfaced "
+          "definitions); ~ = partly estimated from the server's or the global median.")
+        p('"if all loaded" = instructions + every schema: what tool search saves now, and the ceiling if they all load.')
+    sk = b.get("skills")
+    if sk:
+        p(f"\n## Skills (listing of the latest full boot: {sk['listed']} skills, ~{sk['total_tokens']:,} tokens; "
+          "uses over all sessions)")
+        p(f"  {'tokens':>7}  {'uses':>5}  {'est. USD':>9}  {'flag':<12}  skill [source]")
+        for r in sk["rows"]:
+            p(f"  {r['tokens']:>7,}  {r['uses']:>5,}  {usd(r['est_usd_all_sessions']):>9}  {r['flag'] or '-':<12}  "
+              f"{r['skill']} [{r['source']}]")
+        t = sk["tail"]
+        if t["count"]:
+            p(f"  and {t['count']} more — ~{t['tokens']:,} tokens, {t['uses']:,} uses, {t['unused']} unused"
+              + (": " + ", ".join(t["unused_names"]) if t["unused_names"] else ""))
+    if "skill listing by source" in attrib:
+        p("  skill listing by source: " + ", ".join(f"{n} {t:,}" for n, t in attrib["skill listing by source"].items()))
+    s = o["spend"]
+    p(f"\n## Spend ({s['label']})")
+    p(f"Total ${s['total']:,.2f} over {s['sessions']} sessions: billed (cost-state) ${s['billed_total']:,.2f} in "
+      f"{s['billed_sessions']}, lower bound ${s['lower_bound_total']:,.2f} in {s['lower_bound_sessions']} without cost-state")
+    for title, key in (("By model", "by_model"), ("By month", "by_month"), ("By ISO week (last 8)", "by_week_last_8"),
+                       ("By day (last 14, UTC)", "by_day_last_14")):
+        p(f"{title}: " + ", ".join(f"{k} ${v:,.2f}" for k, v in s[key].items()))
+    if s["top_day"]:
+        p(f"Top day: {s['top_day'][0]} ${s['top_day'][1]:,.2f}")
+    p("Top sessions:")
+    for t in s["top_sessions"]:
+        p(f"  ${t['usd']:>8,.2f}  {t['date']}  {t['session'][:8]}  {t['label']}" + (f"  [{t['team_role']}]" if t["team_role"] else ""))
+    a = o["agents"]
+    p("\n## Agents")
+    for n in a["notes"]:
+        p("Note: " + n)
+    p(f"Subagents {a['subagents']} ({a['subagents_excluded_old']} excluded as pre-2.1.307), teammates {a['teammates']}")
+    p(f"Subagent spend ${a['subagent_usd']:,.2f} = {a['subagent_share_of_parents']}% of their parents' totals (share, "
+      f"already included); teammate spend ${a['teammate_usd']:,.2f} (already in session totals)")
+    p("Subagent spend by type: " + ", ".join(f"{k} ${v:,.2f}" for k, v in a["subagent_usd_by_type"].items()))
+    p("Top agents:")
+    for r in a["top_agents"]:
+        extra = f" lead:{r.get('lead_link')}" if r["kind"] == "teammate" else ""
+        p(f"  ${r['usd']:>8,.2f}  {r['tokens']:>12,} tok  {r['kind']:<8} {r['name'][:28]:<28} parent {r['parent']}{extra} {r['note']}")
+    p("Per lead (own includes subagents; teammates are separate sessions):")
+    for r in a["lead_rollup"]:
+        p(f"  {r['lead']}  own ${r['own_usd']:,.2f} (subagents ${r['of_which_subagents_usd']:,.2f})  "
+          f"+ {r['teammates']} teammates ${r['teammates_usd']:,.2f} = ${r['own_plus_teammates_usd']:,.2f}")
+    k = o["skill_candidates"]
+    p("\n## Skill candidates")
+    p("Repeated prompts (normalized, 3 or more):")
+    for r in k["repeated_prompts"]:
+        p(f"  {r['count']:>4}x  {r['prompt'][:100]}")
+    p("Invocations (count, re-invocations):")
+    for r in k["invocations"]:
+        p(f"  {r['count']:>4}x  re {r['reinvocations']:>3}  {r['skill']}")
+    p("All invocations: " + ", ".join(f"{x} {n}" for x, n in k["all_invocations"].items()))
+    p("Built-in commands (not skills): " + ", ".join(f"/{x} {n}" for x, n in k["builtin_commands"].items()))
+    m = o["lower_model_candidates"]
+    p("\n## Lower-model candidates — " + m["header"])
+    for c in m["candidates"]:
+        p(f"  save ~${c['est_saving_usd_on_' + CHEAP_MODEL]:,.2f} of ${c['usd']:,.2f}  {c['kind']} {c['name']}  "
+          f"runs {c['runs']}, calls {c['calls']}, median out {c['median_output_tokens']}, routine tools {c['routine_tool_share']:.0%}")
+    if not m["candidates"]:
+        p("  none")
+    c = o["compaction"]
+    p("\n## Compaction")
+    p("auto compactions by model (count, median and max tokens before compaction): " + (", ".join(
+        f"{m} {v['count']}x median {v['median_pre_tokens']:,} max {v['max_pre_tokens']:,}"
+        for m, v in c["auto_by_model"].items()) or "none"))
+    p("auto compactions by month: " + (", ".join(f"{m} {v['count']}x median {v['median_pre_tokens']:,}"
+                                                  for m, v in c["auto_by_month"].items()) or "none"))
+    if c["manual_by_model"]:
+        p("manual compactions by model: " + ", ".join(f"{m} {n}x" for m, n in c["manual_by_model"].items()))
+    st = c["setting"]
+    if st and "tokens_on_1m_window" in st:
+        p(f"autocompact setting: CLAUDE_AUTOCOMPACT_PCT_OVERRIDE={st['value']} ({st['source']}) = "
+          f"{st['tokens_on_1m_window']:,} tokens on a 1,000,000-token window, {st['tokens_on_200k_window']:,} on 200,000")
+    else:
+        p("autocompact setting: " + (f"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE={st['value']} ({st['source']}, {st.get('note')})"
+                                     if st else "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE not set in any settings file (default)"))
+    p("Note: " + c["note"])
+    u = o["plugin_usage"]
+    p("\n## Plugin usage")
+    p("Note: " + u["note"])
+    p("boot cost vs uses (boot tokens | sessions loaded | skills | MCP calls | agents | hook runs | uses per session "
+      "| est. USD | flag):")
+    for r in u["rows"]:
+        p(f"  {r['boot_tokens']:>6,} | {r['sessions_loaded']:>5} | {r['skill_uses']:>5} | {r['mcp_calls']:>5} | "
+          f"{r['agent_uses']:>4} | {r['hook_runs']:>5} | {r['uses_per_loaded_session']:>6} | ${r['usd']:>8,.2f} | "
+          f"{r['flag'] or '-':<9}  {r['plugin']}" + ("" if r["enabled_now"] else "  (disabled now)")
+          + (f"  [set in {r['enabled_in']} settings]" if r["enabled_in"] else ""))
+    files = [f"{r['plugin']} {r['install_path']}/skills/*/SKILL.md" for r in u["rows"] if r["install_path"]]
+    if files:
+        p("  skill files: " + "; ".join(files))
+    p("Disabled for this project: " + (", ".join(u["disabled_for_project"]) or "none"))
+    p(f"Not measured: {u['unattributed_hook_runs']:,} hook runs with no attributable command; "
+      + "; ".join(u["not_measured"]))
+    t = o["top_savings"]
+    p("\n## Top savings (" + t["note"] + ")")
+    for i, x in enumerate(t["by_usd"], 1):
+        p(f"  {i:>2}. ${x['usd']:,.2f}  {x['what']}  [{x['section']}" + rule_tag(x) + "]")
+    for x in t["by_count"]:
+        p(f"   -  {x['count']}x  {x['what']}  [{x['section']}" + rule_tag(x) + "]")
+    return "\n".join(L)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Audit session-start context, spend and agents from local transcripts.")
+    ap.add_argument("--json", action="store_true", help="print JSON instead of text")
+    ap.add_argument("--since", help="only sessions dated on or after YYYY-MM-DD")
+    args = ap.parse_args()
+    if args.since:
+        try:
+            date.fromisoformat(args.since)
+        except ValueError:
+            ap.error("--since needs YYYY-MM-DD")
+    try:
+        out = analyse(args)
+    except Exception as e:
+        out = {"error": f"audit failed softly: {type(e).__name__}: {e}"}
+    if "error" in out:
+        print(json.dumps(out) if args.json else out["error"])
+        return 1
+    print(json.dumps(out, indent=2, default=str) if args.json else render(out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

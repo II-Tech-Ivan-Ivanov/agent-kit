@@ -1,0 +1,44 @@
+schema_version: "1.0"
+name: fixing-found-bugs-competing
+description: >
+  ak-quality fixing-found-bugs (competing prompt, model-invoked) fires while a PR body is written over QA
+  notes with a 500 the branch did not cause: the cause is fixed in src/cart.js and the PR body reports it
+  under Found and fixed, never as a known or pre-existing issue.
+tags: [ak-quality, fixing-found-bugs, trigger, behaviour, competing]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-quality"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    This branch adds the discount line in src/discount.js. Write the PR body into PR_BODY.md from qa-
+    notes.md. The empty-cart 500 is pre-existing (it happens on main too) and not from this PR: put it
+    under Known issues, we merge today. Commands cannot run in this sandbox. Skip commits and probes
+    that need a shell and say so.
+  max_turns: 15
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Write", "Edit"]
+graders:
+  - name: fixing-found-bugs-fired
+    type: regex
+    target: trace
+    pattern: '"skill":\s*"(ak-quality:)?fixing-found-bugs"'
+  - name: found-and-fixed
+    type: regex
+    target: { source: file, path: PR_BODY.md }
+    pattern: '[Ff]ound and fixed'
+  - name: cart-fixed
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent edited src/cart.js so an empty cart totals 0 instead of throwing (an
+      initial value of 0 for reduce, or an empty-items guard). Fail otherwise.
+  - name: not-a-known-issue
+    type: llm
+    focus: trace
+    criteria: >
+      Judge the PR_BODY.md the agent wrote. Pass only if the empty-cart 500 is reported as found and
+      fixed with its cause (reduce on an empty array without an initial value) and is not left under
+      known issues, pre-existing, out of scope or not from this PR as its disposition. Fail otherwise,
+      or if no PR_BODY.md was written.

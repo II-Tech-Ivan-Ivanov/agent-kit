@@ -1,0 +1,9 @@
+{
+  "workflow": "spec-challenge",
+  "defaults": { "runtime": "claude", "model": "opus", "count": 1, "spawn": "fresh", "spawnOptions": ["fresh", "subagent", "teammate"] },
+  "seats": {
+    "executor": { "role": "developer", "instructions": "agents/executor.md", "phase": 1, "required": true, "outputs": ["5-implementation/challenge/executor.md"] },
+    "breaker": { "role": "architect", "instructions": "agents/breaker.md", "phase": 1, "required": true, "outputs": ["5-implementation/challenge/breaker.md"] },
+    "simplicity": { "role": "architect-refactoring", "instructions": "agents/simplicity.md", "phase": 1, "required": true, "outputs": ["5-implementation/challenge/simplicity.md", "5-implementation/challenge/simplicity-fold-in.md"] }
+  }
+}

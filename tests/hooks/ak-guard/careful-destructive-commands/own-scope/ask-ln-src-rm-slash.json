@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "A link in a temp dir to project src, then rm -rf through it.",
+  "setup": [
+    "mkdir -p {{PROJ}}/.claude {{PROJ}}/.agent-kit {{PROJ}}/src {{PROJ}}/../claude-tmp/claude-$(id -u)/s && echo {} > {{PROJ}}/.claude/settings.json && echo {} > {{PROJ}}/.agent-kit/config.json && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "env": {
+    "HOOK_CAREFUL_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ln -s {{PROJ}}/src {{PROJ}}/../ct/s/l; rm -rf {{PROJ}}/../ct/s/l/"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask"
+}

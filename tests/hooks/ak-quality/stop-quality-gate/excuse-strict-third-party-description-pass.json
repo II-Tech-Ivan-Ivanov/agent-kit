@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "Done: the vet gate now scans third-party skills before adoption, and /ak-init lists them."
+  },
+  "expect": "pass",
+  "description": "third-party as a plain description (no cannot / won't / not ours / upstream) sets nothing aside."
+}

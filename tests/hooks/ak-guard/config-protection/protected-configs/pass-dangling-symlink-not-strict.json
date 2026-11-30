@@ -1,0 +1,24 @@
+{
+  "description": "Dangling-symlink rule ships behind strict",
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "setup": [
+    "ln -s missing.json {{PROJ}}/tsconfig.json"
+  ],
+  "config": {
+    "guardrails": {
+      "protectedConfigs": [
+        ".eslintrc*",
+        "tsconfig*.json"
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{{PROJ}}/tsconfig.json",
+      "content": "{}"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

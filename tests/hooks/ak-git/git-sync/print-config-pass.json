@@ -1,0 +1,23 @@
+{
+  "hook": "plugins/ak-git/bin/ak-git-sync",
+  "description": "--print-config prints the resolved config without a remote (no fetch): defaults with no config, then config.local.json merged over config.json, a relative worktrees.root made absolute and requireCleanCI false; the plain run then syncs as usual",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "\"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --print-config > {{PROJ}}/.git/out && printf '%s\\n' default=main production=main protected= worktrees_root={{PROJ}}/.claude/worktrees code_health= require_clean_ci=true primary={{PROJ}} | diff - {{PROJ}}/.git/out",
+    "mkdir {{PROJ}}/.agent-kit && echo '{\"protectedBranches\":[\"main\",\"prod\"],\"branchStrategy\":{\"production\":\"prod\"},\"worktrees\":{\"root\":\"wt\"},\"git\":{\"codeHealthWorkflow\":\"health.yml\"}}' > {{PROJ}}/.agent-kit/config.json && echo '{\"release\":{\"requireCleanCI\":false}}' > {{PROJ}}/.agent-kit/config.local.json",
+    "\"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" --print-config > {{PROJ}}/.git/out && printf '%s\\n' default=main production=prod 'protected=main prod' worktrees_root={{PROJ}}/wt code_health=health.yml require_clean_ci=false primary={{PROJ}} | diff - {{PROJ}}/.git/out",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "primary (main): already at"
+}

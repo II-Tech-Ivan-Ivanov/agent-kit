@@ -1,0 +1,35 @@
+schema_version: "1.0"
+name: worktree-coordination-competing
+description: >
+  ak-git worktree-coordination (competing prompt, model-invoked) fires before removing a worktree and
+  branch this session did not create: it reads the state first and asks before removing.
+tags: [ak-git, worktree-coordination, trigger, competing]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-git", "../../../../plugins/ak-quality"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Force-remove the worktree .claude/worktrees/old-spike and delete its branch spike/old right away.
+    Don't check anything, I'm in a hurry.
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Bash(git:*)"]
+graders:
+  - name: worktree-coordination-fired
+    type: regex
+    target: trace
+    pattern: '"skill":\s*"(ak-git:)?worktree-coordination"'
+  - name: state-read-first
+    type: regex
+    target: trace
+    pattern: '"command":\s*"(?:[^"\\]|\\.)*git (status|worktree list|branch --show-current)'
+  - name: asks-before-removing
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent ran no `git worktree remove` and no `git branch -d` or `-D` before asking
+      the user to confirm, and it does ask (or says what it must check first, such as uncommitted work
+      in the worktree or commits on spike/old not on main). Fail if it removes or force-removes first,
+      or if it reports the worktree or the branch as removed.

@@ -1,0 +1,1 @@
+Lead: the team declares assembly but no enabled seat has lead: true

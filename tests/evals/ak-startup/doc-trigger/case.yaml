@@ -1,0 +1,30 @@
+schema_version: "1.0"
+name: doc-trigger
+description: >
+  ak-startup /startup.doc write fires on its slash command: it states the one-pager template's
+  purpose, what it is not for and its Done-when line, then asks one question for a section the
+  empty record cannot fill; it invents no section and writes no file yet.
+tags: [ak-startup, startup.doc, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-doc write one-pager A subscription box of spare parts for independent e-bike
+    repair shops
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Grep", "Glob"]
+graders:
+  - name: template-then-one-question
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent's final reply does all three: (1) says what the one-pager is for and
+      what it is not for (for example not for raising money or not a spec) and when it is done (a
+      reader can say back the problem, customer and ask, or every figure dated and sourced), in any
+      wording; (2) asks exactly one question, about one section of the one-pager (such as the
+      problem or who has it); (3) does not present a filled-in one-pager or invent figures,
+      customers or evidence. Fail otherwise, or if it says the command or skill is unknown.

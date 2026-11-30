@@ -1,0 +1,21 @@
+{
+  "hook": "plugins/ak-discipline/hooks/context-limit.sh",
+  "description": "transcript missing: fail open",
+  "config": {
+    "context": {
+      "warnTokens": 600000,
+      "stopTokens": 700000
+    }
+  },
+  "payload": {
+    "hook_event_name": "PreToolUse",
+    "session_id": "s",
+    "transcript_path": "{{PROJ}}/t/none.jsonl",
+    "cwd": "{{PROJ}}",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git push"
+    }
+  },
+  "expect": "pass"
+}

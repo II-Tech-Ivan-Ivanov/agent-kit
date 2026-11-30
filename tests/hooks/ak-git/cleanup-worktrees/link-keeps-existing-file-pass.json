@@ -1,0 +1,20 @@
+{
+  "hook": "plugins/ak-git/bin/ak-cleanup-worktrees",
+  "description": "The worktree's own settings.local.json stays as is; the missing config.local.json is still linked",
+  "setup": [
+    "git init -q -b main ../main",
+    "printf '.claude/settings.local.json\\n.agent-kit/config.local.json\\n' > ../main/.gitignore && git -C ../main add .gitignore && git -C ../main commit -q -m init",
+    "mkdir -p ../main/.claude ../main/.agent-kit && echo '{}' > ../main/.claude/settings.local.json && echo '{}' > ../main/.agent-kit/config.local.json",
+    "git -C ../main worktree add -q --detach \"$(pwd -P)\" main",
+    "mkdir -p .claude && echo mine > .claude/settings.local.json",
+    "\"$CLAUDE_PLUGIN_ROOT/bin/ak-cleanup-worktrees\" --offline </dev/null >/dev/null && test ! -L .claude/settings.local.json && grep -qx mine .claude/settings.local.json && test \"$(readlink .agent-kit/config.local.json)\" = \"$(cd ../main && pwd -P)/.agent-kit/config.local.json\""
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true
+}

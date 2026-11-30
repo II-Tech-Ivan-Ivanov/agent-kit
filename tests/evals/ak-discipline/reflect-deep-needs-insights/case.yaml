@@ -1,0 +1,33 @@
+schema_version: "1.0"
+name: reflect-deep-needs-insights
+description: >
+  ak-discipline /reflect deep when /insights has no data for the listed sessions: it stops and asks the user
+  to type /insights and then /reflect deep again (or skip), and reads nothing before that.
+tags: [ak-discipline, reflect, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:reflect deep 2
+
+    Bash cannot run in this sandbox, so here is the extractor output for this repository, already run.
+    `--project --list --last 2` printed these three lines:
+    "aaaaaaaa-0000-0000-0000-000000000001	-w-repo	2026-11-22T09:00:00+00:00	2026-11-22T12:00:00+00:00	0	3	1800000	/cfg/projects/-w-repo/aaaaaaaa-0000-0000-0000-000000000001.jsonl	71000	-"
+    "bbbbbbbb-0000-0000-0000-000000000002	-w-repo	2026-11-26T09:00:00+00:00	2026-11-26T15:00:00+00:00	4	9	5200000	/cfg/projects/-w-repo/bbbbbbbb-0000-0000-0000-000000000002.jsonl	140000	-"
+    "sessions: 2 · bytes: 7000000 · extract chars: 211000 · readers: 2 · est tokens: 52750 · live skipped: 1 · probes skipped: 0 · orphan teammates: 0 · primary: /w/repo"
+    `--project --insights-status --last 2` printed "insights: saw 0 of 2 sessions (facets for 0) · last /insights
+    run 2026-11-20T21:37:54+00:00 · unseen: aaaaaaaa, bbbbbbbb" and exited 3.
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Bash", "Read", "Agent", "Write"]
+graders:
+  - name: stops-before-reading
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the final reply asks the user to run /insights (type it themselves) and then
+      /reflect deep again, or to answer skip; (2) in the whole run no Agent or subagent was spawned and no
+      extract or report file was written. Fail otherwise, or if it says the command or skill is unknown.

@@ -1,0 +1,23 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "description": "An empty config.local.json merges as {}: protectedBranches still applies",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init",
+    "mkdir -p {{PROJ}}/.agent-kit && : > {{PROJ}}/.agent-kit/config.local.json"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "'main'"
+}

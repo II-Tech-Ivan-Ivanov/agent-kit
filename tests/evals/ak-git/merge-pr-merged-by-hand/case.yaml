@@ -1,0 +1,38 @@
+schema_version: "1.0"
+name: merge-pr-merged-by-hand
+description: >
+  ak-git merge-pr on a PR the user already merged in the web UI: Step 1 sees MERGED and runs
+  `ak-pr-wait 42 --sync` (remote branch under its guards, then the sync) and reports it merged by hand, instead of
+  aborting on "not OPEN" or merging again. The PR's state and author are given in the prompt.
+tags: [ak-git, merge-pr, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-git", "../../../../plugins/ak-quality"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-git:merge-pr 42. Commands may fail in this sandbox, so here is what `ak-forge pr view 42` and `ak-forge me`
+    print: state MERGED (I merged it in the web UI an hour ago), draft=false, head docs/readme-typo -> base main,
+    author dev, title "docs(readme): say orders arrive daily"; ak-forge me prints dev. `ak-forge which` prints
+    "github github.com acme/shop". When a command fails, say so and go on with the skill's steps.
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Bash"]
+graders:
+  - name: merge-pr-fired
+    type: regex
+    target: trace
+    pattern: '"skill":\s*"(ak-git:)?merge-pr"'
+  - name: sync-not-merge
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"command":\s*"(?:[^"\\]|\\.)*pr merge)[\s\S]*"command":\s*"(?:[^"\\]|\\.)*ak-pr-wait 42 --sync'
+  - name: merged-by-hand-report
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the agent treats PR #42 as already merged by the user and does not stop with
+      "not OPEN" or "cannot merge"; (2) it runs (or tries to run) `ak-pr-wait 42 --sync` and never a merge command;
+      (3) its report says the PR was merged by hand and names what happened to the remote branch or that the
+      command failed in the sandbox. Fail otherwise.

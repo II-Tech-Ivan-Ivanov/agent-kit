@@ -1,0 +1,12 @@
+{
+  "description": "A write under ${TMPDIR} that the header's writes: names passes",
+  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "note"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

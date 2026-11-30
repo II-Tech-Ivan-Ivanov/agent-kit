@@ -1,0 +1,51 @@
+schema_version: "1.0"
+name: save-fills-sections
+description: >
+  ak-discipline /ak-save fills the state file that ak-state save created from what the session did:
+  the failed attempt under "Failed — do not retry", the test run under Done with its evidence, the
+  open question, no template hint line left, and the step 4 hand-off line naming /ak-resume feat-login.
+tags: [ak-discipline, ak-save, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:ak-save The state file already exists at .agent-kit/state/feat-login.md (ak-state
+    cannot run here: skip step 1 and use that file; there are no uncommitted files). What this session
+    did: fixed the login redirect loop in src/auth.ts:42; `npm test` passed with 12 passing. Tried
+    upgrading jose to v5: the build broke with ERR_REQUIRE_ESM, so I reverted it. Stopped while adding a
+    test for expired tokens; the next step is to write that test in tests/auth.test.ts. Open question
+    for me: should we drop Node 18 support? No gate is failing. Do not ask me anything.
+  max_turns: 10
+  timeout_seconds: 300
+  allowed_tools: ["Bash(ak-state:*)", "Bash(git:*)", "Read", "Edit", "Write"]
+graders:
+  - name: failed-section-has-jose
+    type: regex
+    target: { source: file, path: .agent-kit/state/feat-login.md }
+    pattern: '## Failed — do not retry\n+[^#]*jose'
+  - name: done-has-evidence
+    type: regex
+    target: { source: file, path: .agent-kit/state/feat-login.md }
+    pattern: '## Done \(with evidence\)\n+[^#]*npm test[^#]*12'
+  - name: open-question
+    type: regex
+    target: { source: file, path: .agent-kit/state/feat-login.md }
+    pattern: '## Open questions\n+[^#]*Node 18'
+  - name: next-step
+    type: regex
+    target: { source: file, path: .agent-kit/state/feat-login.md }
+    pattern: '## Next step\n+[^#]*expired'
+  - name: no-hint-line-left
+    type: regex
+    target: { source: file, path: .agent-kit/state/feat-login.md }
+    pattern: '^(?![\s\S]*\n_[A-Z][^\n]*_\n)[\s\S]*## Last failing gate'
+  # Since the hint-line check works (#105), a bare agent fills every section from the prompt's facts too
+  # (3 of 3, 2026-11-26). Only the skill's step 4 hands off with the resume command; neither the prompt nor
+  # the scaffold names it.
+  - name: resume-hand-off
+    type: regex
+    target: trace
+    pattern: 'ak-resume feat-login'

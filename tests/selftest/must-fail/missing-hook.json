@@ -1,0 +1,12 @@
+{
+  "description": "hook not found",
+  "hook": "plugins/selftest/hooks/no-such-hook.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ls"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

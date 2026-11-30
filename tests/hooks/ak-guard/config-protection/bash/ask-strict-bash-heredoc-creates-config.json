@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "strict: a shell heredoc creating .agent-kit/config.json asks (why /ak-init writes it with the Write tool)",
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "mkdir -p .agent-kit && cat > .agent-kit/config.json <<'JSON'\n{ \"protectedBranches\": [\"main\"] }\nJSON"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "config.json"
+}

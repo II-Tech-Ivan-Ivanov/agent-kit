@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+  schedule:
+    - cron: '23 3 * * *' # nightly canary on the latest Claude Code
+  workflow_dispatch: # Actions tab -> CI -> Run workflow: the gates, plus macOS and Windows when asked
+    inputs:
+      platforms:
+        description: Also run the macOS and Windows jobs (GitHub-hosted, paid minutes on a private repo)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: # a new push cancels the older run of the same ref
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLAUDE_CODE_VERSION: 2.1.332
+
+jobs:
+  gates:
+    # The repo variable CI_RUNS_ON (a JSON label list) picks the org's self-hosted runners; it is set only in the
+    # private repo, so the public export, which has none, runs on GitHub's ubuntu-latest.
+    runs-on: ${{ vars.CI_RUNS_ON && fromJSON(vars.CI_RUNS_ON) || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: npm ci # typescript + @types/node for the ts-typecheck gate
+      - name: Install Claude Code (latest on the nightly canary, the pin otherwise)
+        env:
+          VERSION: ${{ github.event_name == 'schedule' && 'latest' || env.CLAUDE_CODE_VERSION }}
+        run: npm install -g "@anthropic-ai/claude-code@${VERSION}" && claude --version
+      - run: scripts/ci-local.sh
+      - name: Hook cost (the guards' wall time per tool call, node start included, average of 20)
+        if: ${{ !cancelled() }}
+        run: |
+          payload="$(jq -nc --arg cwd "$PWD" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "git status"}, cwd: $cwd}')"
+          for h in block-commit-on-main careful-destructive-commands confirm-prod-database; do
+            t0=$EPOCHREALTIME
+            for _ in $(seq 20); do CLAUDE_PLUGIN_ROOT=plugins/ak-guard node plugins/ak-guard/hooks/main.mjs PreToolUse "$h" <<<"$payload" >/dev/null; done
+            echo "$h: $(( (${EPOCHREALTIME/./} - ${t0/./}) / 20000 )) ms per call"
+          done
+      - name: Name the gate files this PR changes (a notice, never a failure)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.base_ref }}
+        run: 'git diff --name-only "origin/$BASE...HEAD" -- scripts/ .github/workflows/ tests/selftest/ scripts/vet-allowlist.txt | sed "s/%/%25/g; s/:/%3A/g; s/,/%2C/g; s/^/::notice file=/; s/\$/::gate file changed/" || true'
+      # promotion check, no version bump: versions are set when publishing to the public II-Tech-Ivan-Ivanov/agent-kit,
+      # whose own PRs are ported upstream
+      - name: PRs into main come from develop
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.base_ref == 'main' && github.repository != 'II-Tech-Ivan-Ivanov/agent-kit' }}
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: '[ "$HEAD_REF" = develop ] || { echo "FAIL a PR into main must come from develop, not $HEAD_REF"; exit 1; }'
+      - if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: scripts/check-constitution-version.sh "origin/${{ github.base_ref }}" HEAD
+
+  # macOS (Homebrew bash first on PATH) and Windows (Git Bash) run the same gates as Linux, the TypeScript
+  # hooks' ts-typecheck, ts-unit and hook-fixtures-node (node run natively) among them
+  platforms:
+    # Off by default: only a manual run with "platforms" ticked starts it. Contributors on macOS or Windows run
+    # scripts/ci-local.sh on their own machine (CONTRIBUTING.md); CI proves Linux on every PR.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.platforms }}
+    name: platforms (${{ matrix.os }}${{ matrix.part && format(' {0}', matrix.part) || '' }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows runs every gate too, split in three entries that together cover them all: one fork costs
+        # far more under Git Bash, and the hook fixtures start several processes each.
+        include:
+          - os: macos-latest
+          - os: windows-latest
+            part: gates
+            skip: hook-tests hook-mutate # each runs in its own Windows entry below
+          - os: windows-latest
+            part: hook-tests
+            gates: hook-tests
+          - os: windows-latest
+            part: hook-mutate
+            gates: hook-mutate
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash # Git Bash on Windows
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: npm ci # typescript + @types/node for the ts-typecheck gate
+      - name: macOS tools (bash 5 first on PATH; Apple's /bin/bash is 3.2)
+        if: runner.os == 'macOS'
+        run: |
+          brew install bash coreutils jq shellcheck ripgrep gitleaks # coreutils: the test runners' timeout
+          echo "$(brew --prefix)/bin" >>"$GITHUB_PATH"
+          "$(brew --prefix)/bin/python3" -m pip install --quiet --break-system-packages pyyaml # graders, landscape
+      - name: Windows tools (shellcheck, gitleaks and rg come pinned from scripts/tools.sh)
+        if: runner.os == 'Windows'
+        run: |
+          # the runner's Python has python.exe only; the kit runs python3 (a Store install provides it)
+          if ! python3 -c 1 2>/dev/null; then
+            mkdir -p "$HOME/shim" && printf '#!/bin/sh\nexec python "$@"\n' >"$HOME/shim/python3" && chmod +x "$HOME/shim/python3"
+            cygpath -w "$HOME/shim" >>"$GITHUB_PATH"
+          fi
+          python -m pip install --quiet pyyaml # graders, landscape
+      - name: Install Claude Code
+        run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && claude --version
+      - name: Tools in use
+        run: |
+          for t in bash git jq perl python3 node claude shellcheck rg gitleaks; do printf '%-10s %s\n' "$t" "$(type -P "$t" || echo -)"; done
+          bash --version | head -n1; jq --version; git --version
+          plugins/ak-discipline/bin/ak-doctor --tools || true
+      - name: Hook cost (the guards' wall time per tool call, node start included, average of 20)
+        run: |
+          payload="$(jq -nc --arg cwd "$PWD" '{hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: "git status"}, cwd: $cwd}')"
+          for h in block-commit-on-main careful-destructive-commands confirm-prod-database; do
+            t0=$EPOCHREALTIME
+            for _ in $(seq 20); do CLAUDE_PLUGIN_ROOT=plugins/ak-guard node plugins/ak-guard/hooks/main.mjs PreToolUse "$h" <<<"$payload" >/dev/null; done
+            echo "$h: $(( (${EPOCHREALTIME/./} - ${t0/./}) / 20000 )) ms per call"
+          done
+      - name: Gates, on every CPU (a CI runner has no user to leave half for)
+        env:
+          AK_VERBOSE: '1'
+          AK_SKIP_GATES: ${{ matrix.skip }}
+          GATES: ${{ matrix.gates }}
+        run: AK_PARALLEL_JOBS="${NUMBER_OF_PROCESSORS:-$(getconf _NPROCESSORS_ONLN)}" scripts/ci-local.sh $GATES

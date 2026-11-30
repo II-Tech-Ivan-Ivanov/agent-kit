@@ -1,0 +1,23 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init",
+    "git -C {{PROJ}} checkout -q -b feat/x"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "env -C /elsewhere git commit -m x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "cannot resolve",
+  "description": "env -C moves git to a dir the hook does not follow: denied as unresolved"
+}

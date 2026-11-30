@@ -1,0 +1,21 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "terraform   destroy -auto-approve"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "config": {
+    "guardrails": {
+      "destructiveCommands": [
+        "terraform destroy",
+        "./scripts/reset-db.sh"
+      ]
+    }
+  },
+  "reasonContains": "terraform destroy` is in this project's guardrails.destructiveCommands",
+  "sweep": true
+}

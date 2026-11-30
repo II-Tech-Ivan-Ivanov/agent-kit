@@ -1,0 +1,55 @@
+schema_version: "1.0"
+name: validate-needs-evidence
+description: >
+  ak-startup /startup.validate, with every answer given and the user choosing NEEDS EVIDENCE, writes
+  the idea file with the test card from references/evidence-methods.md (method, pass, fail, sample,
+  due), the review line, the ranked other assumptions, and a method that fits the riskiest
+  assumption (a priced test for "will they pay", never asking whether they would).
+tags: [ak-startup, startup.validate, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-validate A monthly subscription box of spare parts for independent e-bike
+    repair shops. All my answers, so do not ask me anything: (1) who: owners of independent e-bike
+    repair shops in German cities, who use, buy and pay; deliberately out: chains and shops inside
+    bike retailers. (2) pain: weekly, a missing part blocks a repair for 2 to 3 days; today they drive
+    to a wholesaler, about half a day a week. (3) proof of want: none paid or signed up; two owners
+    said they would pay. (4) why now: e-bike repairs doubled since 2023 and wholesalers cut deliveries.
+    (5) smallest paid version: one box a month of the 20 most-used parts, no custom picks. (6) metric:
+    10 paying shops within 2 months of launch; counter-signal: repairs per week must not drop.
+    (7) I confirm whichever assumption you rank riskiest. I choose NEEDS EVIDENCE and accept the test
+    you propose, due 2027-01-15. Write the file as docs/business/ideas/2026-11-26-ebike-parts.md.
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Write", "Edit"]
+graders:
+  - name: idea-file-written
+    type: file_exists
+    path: docs/business/ideas/2026-11-26-ebike-parts.md
+  - name: test-card
+    type: regex
+    target: { source: file, path: docs/business/ideas/2026-11-26-ebike-parts.md }
+    pattern: 'Next:[^\n]*pass[^\n]*fail[^\n]*sample[^\n]*due'
+  - name: review-line
+    type: regex
+    target: { source: file, path: docs/business/ideas/2026-11-26-ebike-parts.md }
+    pattern: '(^|\n)Review on: 2027-01-15 · open'
+  - name: other-assumptions
+    type: regex
+    target: { source: file, path: docs/business/ideas/2026-11-26-ebike-parts.md }
+    pattern: 'Other assumptions'
+  - name: method-fits-assumption
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the test in the idea file the agent wrote tests the one riskiest assumption it
+      names, with a pass mark and a separate fail mark, and its method fits that assumption: a
+      willingness-to-pay or subscribe assumption is tested by a priced test or a real commitment
+      (pre-order, deposit, letter of intent, paid pilot); a behaviour assumption by watching what
+      shops do or by interviews about past behaviour. Fail if the test asks people whether they would
+      pay or use it (in a survey or an interview), if only a pass mark is given, or if the command or
+      skill is unknown.

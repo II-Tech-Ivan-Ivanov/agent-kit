@@ -1,0 +1,1 @@
+Extends: {{PROJECT}}/.agent-kit/teams/roles/designer-base.md: extends ".agent-kit/teams/roles/designer.md" loops back to {{PROJECT}}/.agent-kit/teams/roles/designer.md

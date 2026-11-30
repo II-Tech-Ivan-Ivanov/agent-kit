@@ -1,0 +1,26 @@
+{
+  "hook": "plugins/ak-guard/hooks/confirm-prod-database.sh",
+  "description": "toolPattern is a grep -E pattern: POSIX bracket classes ([[:alnum:]_]) match as they did in the bash hook",
+  "config": {
+    "guardrails": {
+      "productionDatabases": [
+        {
+          "toolPattern": "^mcp__[[:alnum:]_]+__execute_sql$",
+          "projectRefs": [
+            "prodref123"
+          ]
+        }
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "mcp__db__execute_sql",
+    "tool_input": {
+      "project_id": "prodref123",
+      "query": "DELETE FROM users"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Non-read-only SQL"
+}

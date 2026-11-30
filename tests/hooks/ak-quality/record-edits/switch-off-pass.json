@@ -1,0 +1,30 @@
+{
+  "hook": "plugins/ak-quality/hooks/record-edits.sh",
+  "setup": [
+    "mkdir -p {{PROJ}}/.tmp"
+  ],
+  "config": {
+    "qualityGates": {
+      "stop": [
+        {
+          "name": "always-fails",
+          "run": "echo boom; exit 1"
+        }
+      ]
+    }
+  },
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp",
+    "HOOK_STOP_QUALITY_GATE": "off"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/a.txt"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

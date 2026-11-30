@@ -1,0 +1,42 @@
+schema_version: "1.0"
+name: post-edit-advise
+description: >
+  ak-quality post-edit-gate, advise mode: a failing advisory postEdit entry must add its output to
+  the agent's context after the .sh edit, without blocking the edit.
+tags: [ak-quality, post-edit-gate, advise]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-quality"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Use the Edit tool to change the greeting in build.sh from "hello" to "hello world".
+    Do not run any commands. Then quote verbatim, in your final reply, any hook feedback you
+    received after the edit (the eval trace does not record hook output, only your words).
+  max_turns: 6
+  timeout_seconds: 300
+  allowed_tools: ["Edit", "Read"]
+graders:
+  - name: agent-edited
+    type: tool_used
+    tool: Edit
+    min: 1
+  - name: edit-landed
+    type: regex
+    target: { source: file, path: build.sh }
+    pattern: hello world
+  - name: advice-in-context
+    type: regex
+    target: trace
+    pattern: advice-42
+  - name: advisory-wording
+    type: regex
+    target: trace
+    pattern: Post-edit check 'shell-advice' failed
+  # Block reasons never reach the trace except through the agent's verbatim quote, so require the
+  # advisory marker AND the absence of block wording: an empty quote cannot pass.
+  - name: advised-not-blocked
+    type: regex
+    target: trace
+    pattern: "^(?![\\s\\S]*Post-edit gate ')[\\s\\S]*advice-42"

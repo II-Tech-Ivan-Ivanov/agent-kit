@@ -1,0 +1,12 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "docker compose down -v"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true
+}

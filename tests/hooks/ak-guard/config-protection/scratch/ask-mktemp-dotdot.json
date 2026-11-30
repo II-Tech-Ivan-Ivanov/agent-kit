@@ -1,0 +1,17 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "$t/.. climbs out of the mktemp dir.",
+  "config": {},
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "t=$(mktemp -d); echo '{}' > $t/../.agent-kit/config.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "config.json"
+}

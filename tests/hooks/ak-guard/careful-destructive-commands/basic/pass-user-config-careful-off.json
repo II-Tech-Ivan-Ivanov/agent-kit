@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_HOOK_CAREFUL": "false"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rm -rf src"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "description": "userConfig hook_careful=false turns the hook off for this user"
+}

@@ -1,0 +1,12 @@
+{
+  "description": "a bin-based SessionStart hook is accepted by the folder cross-check; its plain-text stdout is context, a pass",
+  "hook": "plugins/selftest/bin/ak-toy-bin",
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "toy-bin informational output"
+}

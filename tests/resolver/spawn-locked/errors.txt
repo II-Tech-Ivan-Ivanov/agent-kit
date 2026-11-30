@@ -1,0 +1,1 @@
+Spawn: seat ux-review: spawn "subagent" is refused; the kit team file locks this seat to teammate: its agents message each other, which only teammates can

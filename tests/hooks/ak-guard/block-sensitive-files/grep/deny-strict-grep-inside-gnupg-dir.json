@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "setup": [
+    "mkdir -p {{PROJ}}/home/.gnupg/private-keys-v1.d"
+  ],
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "x",
+      "path": "{{PROJ}}/home/.gnupg/private-keys-v1.d"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "secret directory"
+}

@@ -1,0 +1,21 @@
+{
+  "name": "ak-team",
+  "version": "0.1.0",
+  "description": "Configurable agent teams and the team resolver",
+  "dependencies": [
+    "ak-discipline@agent-kit"
+  ],
+  "defaultEnabled": false,
+  "author": {
+    "name": "II-Tech Digital"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/II-Tech-Ivan-Ivanov/agent-kit",
+  "repository": "https://github.com/II-Tech-Ivan-Ivanov/agent-kit",
+  "keywords": [
+    "teams",
+    "resolver",
+    "spec-tech",
+    "tech-audit"
+  ]
+}

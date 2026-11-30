@@ -1,0 +1,24 @@
+{
+  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "config": {
+    "qualityGates": {
+      "postEdit": [
+        {
+          "name": "lint-advice",
+          "filePattern": "*.sh",
+          "run": "echo lint-says-hi; exit 1",
+          "mode": "advise"
+        }
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/x.sh"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "lint-advice"
+}

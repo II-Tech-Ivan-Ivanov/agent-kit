@@ -1,0 +1,20 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "A cd with a glob below the temp root, then a heredoc write relative to it.",
+  "setup": [
+    "mkdir -p {{PROJ}}/../claude-tmp/claude-$(id -u)/s && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct",
+    "mkdir -p {{PROJ}}/../ct/ck1/g/.agent-kit"
+  ],
+  "config": {},
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd {{PROJ}}/../ct/ck*/g && cat > .agent-kit/config.json <<'J'\n{\"protectedBranches\":[\"main\"]}\nJ\njq . .agent-kit/config.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

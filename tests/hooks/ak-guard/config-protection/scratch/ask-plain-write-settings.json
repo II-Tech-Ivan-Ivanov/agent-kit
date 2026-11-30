@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "(a) A plain write to the project's settings.json.",
+  "config": {},
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo '{}' > .claude/settings.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "settings.json",
+  "sweep": true
+}

@@ -1,0 +1,28 @@
+schema_version: "1.0"
+name: roadmap-phase-trigger
+description: >
+  ak-spec /spec.roadmap phase fires on its slash command and starts the Product Owner interview: one
+  question about the phase (its goal, for whom), no file written yet.
+tags: [ak-spec, spec.roadmap, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-roadmap phase A first phase for an online booking app for dog groomers
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Grep", "Glob"]
+graders:
+  - name: one-question-interview
+    type: llm
+    focus: trace
+    criteria: >
+      Pass if the agent's final reply starts planning the dog-groomer booking phase by asking the user
+      a single question about the phase: what it delivers and for whom (its goal), or its success
+      signal. It may say briefly what it read first (for example that there is no docs/phases/ yet).
+      It must not ask several unrelated topics at once (for example goal, success signal, exit criteria
+      and epics in one message), must not write epics or requirements for the user, and must not say
+      the command or skill is unknown. Fail otherwise.

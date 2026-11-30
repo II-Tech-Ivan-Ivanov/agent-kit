@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "{{PROJ}}/.env.example"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

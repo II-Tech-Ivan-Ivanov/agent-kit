@@ -1,0 +1,117 @@
+{
+  "name": "agent-kit",
+  "owner": {
+    "name": "II-Tech Digital"
+  },
+  "metadata": {
+    "description": "Reusable agent assets for II-Tech Digital projects: guard hooks, git workflow, quality gates, working discipline, agent teams and spec pipelines"
+  },
+  "plugins": [
+    {
+      "name": "ak-core",
+      "source": "./plugins/ak-core",
+      "displayName": "Core bundle (start here)",
+      "category": "bundle",
+      "keywords": [
+        "bundle",
+        "starter",
+        "default-set"
+      ],
+      "description": "One install for the whole default set: pulls in ak-guard, ak-git, ak-quality and ak-discipline as dependencies. Has no files of its own."
+    },
+    {
+      "name": "ak-guard",
+      "source": "./plugins/ak-guard",
+      "displayName": "Guard hooks",
+      "category": "safety",
+      "keywords": [
+        "hooks",
+        "protected-branches",
+        "sensitive-files",
+        "destructive-commands"
+      ],
+      "description": "Guard hooks: protected branches, destructive commands, sensitive files, production databases. Part of ak-core; no dependencies."
+    },
+    {
+      "name": "ak-git",
+      "source": "./plugins/ak-git",
+      "displayName": "Git workflow",
+      "category": "git",
+      "keywords": [
+        "commit-pr",
+        "merge-pr",
+        "sync",
+        "worktrees"
+      ],
+      "description": "Ship, merge and sync skills; a SessionStart hook (startup, clear) removes worktrees whose work has landed. Part of ak-core; requires ak-quality (installed automatically)."
+    },
+    {
+      "name": "ak-quality",
+      "source": "./plugins/ak-quality",
+      "displayName": "Quality gates",
+      "category": "quality",
+      "keywords": [
+        "check-all",
+        "ci",
+        "stop-gate",
+        "code-review",
+        "context-audit"
+      ],
+      "description": "Project quality gates: check-all, a PostToolUse gate after each edit, the end-of-turn gate and the context-audit cost analysis. Part of ak-core; no dependencies."
+    },
+    {
+      "name": "ak-discipline",
+      "source": "./plugins/ak-discipline",
+      "displayName": "Working discipline",
+      "category": "discipline",
+      "keywords": [
+        "clarify-first",
+        "vetting",
+        "reflect",
+        "doctor",
+        "companions",
+        "work-state"
+      ],
+      "description": "Clarify-first, vetting, reflection, aside, loop-check, ak-init, kit-doctor and ak-doctor, kit-update, kit-issue, and work state (ak-status, ak-save, ak-resume, ak-state); an opt-in PreToolUse/PostToolUse hook reads the context size: past context.warnTokens it asks to save state, past context.stopTokens only saving runs. Part of ak-core; no dependencies."
+    },
+    {
+      "name": "ak-team",
+      "source": "./plugins/ak-team",
+      "displayName": "Agent teams",
+      "category": "teams",
+      "keywords": [
+        "teams",
+        "resolver",
+        "spec-tech",
+        "tech-audit"
+      ],
+      "description": "Configurable agent teams and the team resolver. Off by default; requires ak-discipline (installed automatically). Enable it in projects that run agent teams."
+    },
+    {
+      "name": "ak-spec",
+      "source": "./plugins/ak-spec",
+      "displayName": "Spec pipeline",
+      "category": "pipeline",
+      "keywords": [
+        "spec-specify",
+        "spec-align",
+        "specs",
+        "pipeline"
+      ],
+      "description": "Specification pipeline: spec.roadmap, spec.archive, spec.specify, spec.align, spec.tech, spec.implement, spec.verify, spec.challenge, spec.from-code, implementation-from-spec, and the ak-roadmap, ak-archive and ak-unplanned-files tools. Off by default; requires ak-team, ak-discipline and ak-git (installed automatically). Enable it in projects that run the pipeline."
+    },
+    {
+      "name": "ak-startup",
+      "source": "./plugins/ak-startup",
+      "displayName": "Startup and business",
+      "category": "business",
+      "keywords": [
+        "startup",
+        "board",
+        "decisions",
+        "business"
+      ],
+      "description": "Business decisions for a startup: the executive advisory board, idea validation, research, the business record, runway and unit-economics numbers, business documents, brand and launch plans, and check-ins. Off by default; requires ak-team and ak-discipline (installed automatically). Enable it in projects that make business calls."
+    }
+  ]
+}

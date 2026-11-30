@@ -1,0 +1,27 @@
+{
+  "description": "userConfig hook_post_edit_gate=false turns the hook off for this user (no settings env entry)",
+  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "env": {
+    "CLAUDE_PLUGIN_OPTION_HOOK_POST_EDIT_GATE": "false"
+  },
+  "config": {
+    "qualityGates": {
+      "postEdit": [
+        {
+          "name": "syntax",
+          "filePattern": "*.sh",
+          "run": "exit 1",
+          "mode": "block"
+        }
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/x.sh"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

@@ -1,0 +1,3 @@
+- [x] T001 Untagged task
+- [ ] T002 [US-1] Orders list (passes TC-2)
+- [x] T003 [US-2] Profile (passes TC-7)

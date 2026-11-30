@@ -1,0 +1,2 @@
+warning: team config partial — using defaults for: ba-requirements, ux-design, ba-quality.{role,instructions,phase,outputs,shards}, ux-review.{role,instructions,phase,outputs,shards,authority}
+team spec-specify: ba-requirements (lead) claude/opus +ba-quality · ux-design claude/opus +ux-review

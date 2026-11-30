@@ -1,0 +1,25 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "description": "--git-dir points git elsewhere: the target is not resolved",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init",
+    "git -C {{PROJ}} checkout -q -b feat/x"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main",
+      "production"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git --git-dir={{PROJ}}/.git commit -m x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "cannot resolve",
+  "sweep": true
+}

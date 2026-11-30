@@ -1,0 +1,31 @@
+{
+  "workflow": "spec-tech",
+  "defaults": { "runtime": "claude", "model": "opus", "count": 1, "spawn": "subagent" },
+  "seats": {
+    "architect-infra": {
+      "role": "architect-infra",
+      "instructions": "../architect-team/architect-findings.md",
+      "phase": 0,
+      "outputs": ["3-technical/architecture-infrastructure.md"]
+    },
+    "architect-quality": {
+      "role": "architect-quality",
+      "instructions": "../architect-team/architect-findings.md",
+      "phase": 0,
+      "outputs": ["3-technical/code-quality-security.md", "3-technical/privacy.md"],
+      "authority": ["privacy"]
+    },
+    "architect-perf": {
+      "role": "architect-perf",
+      "instructions": "../architect-team/architect-findings.md",
+      "phase": 0,
+      "outputs": ["3-technical/performance-scalability.md"]
+    },
+    "architect-refactoring": {
+      "role": "architect-refactoring",
+      "instructions": "../architect-team/architect-findings.md",
+      "phase": 0,
+      "outputs": ["3-technical/refactoring-reuse.md"]
+    }
+  }
+}

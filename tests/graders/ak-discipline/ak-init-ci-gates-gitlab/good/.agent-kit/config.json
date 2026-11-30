@@ -1,0 +1,9 @@
+{
+  "protectedBranches": ["develop"],
+  "qualityGates": {
+    "ci": [
+      { "name": "lint", "run": "cd coreApi && yarn lint" },
+      { "name": "typecheck", "run": "cd coreApi && yarn tsc" }
+    ]
+  }
+}

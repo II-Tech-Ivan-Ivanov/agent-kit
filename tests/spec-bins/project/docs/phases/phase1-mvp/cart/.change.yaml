@@ -1,0 +1,4 @@
+schema: baux-pipeline
+description: "cart"
+branch: feat/cart
+status: planning

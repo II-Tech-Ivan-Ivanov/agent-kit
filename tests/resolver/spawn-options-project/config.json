@@ -1,0 +1,1 @@
+{ "teams": { "spec-specify": { "defaults": { "spawnOptions": ["subagent"] }, "seats": { "ux-review": { "spawnOptions": ["subagent"] } } } } }

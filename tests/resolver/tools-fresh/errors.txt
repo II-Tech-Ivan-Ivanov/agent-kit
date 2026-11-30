@@ -1,0 +1,1 @@
+Spawn: fresh seat ux-review: tools Bash not in the fresh-reviewer agent (Read, Grep, Glob, Write, Skill)

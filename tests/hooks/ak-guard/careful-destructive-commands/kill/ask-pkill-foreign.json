@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "setup": [
+    "setsid timeout 20 bash -c 'exec -a \"ak-foreign-{{PROJ}}\" sleep 20' >/dev/null 2>&1 </dev/null &",
+    "for i in $(seq 50); do pgrep -f 'ak-foreign-{{PROJ}}' >/dev/null && exit 0; sleep 0.1; done; exit 1"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "pkill -f ak-foreign-{{PROJ}}"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "matches PID",
+  "description": "pkill whose pattern matches a process this session did not start asks."
+}

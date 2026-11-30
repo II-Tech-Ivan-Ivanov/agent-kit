@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "strict: the Write tool creating .agent-kit/config.json where none exists passes (/ak-init's path; a shell heredoc to the same file asks, which blocks a headless run)",
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{{PROJ}}/.agent-kit/config.json",
+      "content": "{\n  \"protectedBranches\": [\"develop\", \"main\"],\n  \"qualityGates\": { \"ci\": [{ \"name\": \"lint\", \"run\": \"cd coreApi && yarn lint\" }] }\n}\n"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

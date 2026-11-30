@@ -1,0 +1,44 @@
+{
+  "enabledPlugins": {
+    "ak-guard@agent-kit": true,
+    "ak-git@agent-kit": true,
+    "ak-quality@agent-kit": true,
+    "ak-discipline@agent-kit": true,
+    "ak-team@agent-kit": true,
+    "ak-spec@agent-kit": true,
+    "superpowers@claude-plugins-official": true,
+    "context7@claude-plugins-official": true,
+    "ponytail@ponytail": true,
+    "stripe@claude-plugins-official": false,
+    "supabase@claude-plugins-official": false,
+    "frontend-design@claude-plugins-official": false
+  },
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
+    "SUPERPOWERS_DISABLE_TELEMETRY": "1",
+    "HOOK_SENSITIVE_FILES_STRICT": "on",
+    "HOOK_CONFIG_PROTECTION_STRICT": "on",
+    "HOOK_CAREFUL_STRICT": "on",
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "subagentPromptCacheTtl": "1h",
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "permissions": {
+    "allow": [
+      "Bash(scripts/ci-local.sh *)",
+      "Bash(bash scripts/ci-local.sh *)",
+      "Bash(plugins/ak-quality/bin/ak-context-audit *)"
+    ],
+    "deny": [
+      "Bash(curl * | bash)",
+      "Bash(curl * | sh)",
+      "Bash(wget * | bash)",
+      "Bash(wget * | sh)",
+      "Bash(nc *)"
+    ]
+  }
+}

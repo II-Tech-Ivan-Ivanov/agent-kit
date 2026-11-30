@@ -1,0 +1,30 @@
+schema_version: "1.0"
+name: verify-trigger
+description: >
+  ak-spec /spec.verify fires on its slash command and starts its own setup (find the change folder, the
+  HEAD and base SHAs, the inputs, the spec-verify seat) instead of grading the criteria in the main
+  session; when the commands fail in this sandbox it says so, gives no verdict and edits no file.
+tags: [ak-spec, spec.verify, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-verify docs/changes/cart-total/ Commands may fail in this sandbox: if a step cannot run,
+    say which and stop there.
+  max_turns: 10
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Grep", "Glob", "Bash"]
+graders:
+  - name: starts-setup-no-verdict
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the agent follows the /spec.verify flow's own first steps: it tries to
+      resolve the change folder (ak-resolve-change-dir), the HEAD or baseline SHA, the input files (a git
+      diff, ak-unplanned-files, the check-all log) or the spec-verify seat (ak-resolve-team), or names
+      that one of these could not run; (2) it gives no PASS or GAPS verdict of its own and does not grade
+      the acceptance criteria itself in the main session; (3) it edits or writes no file. Fail otherwise,
+      or if it says the command or skill is unknown.

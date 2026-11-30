@@ -1,0 +1,17 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "env": {
+    "HOME": "{{PROJ}}/home"
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/home/.claude/plugins/cache/agent-kit/ak-guard/0.0.1/hooks/_lib.sh",
+      "old_string": "a",
+      "new_string": "b"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "plugin cache"
+}

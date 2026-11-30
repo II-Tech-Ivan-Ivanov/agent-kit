@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "A heredoc fed to a shell is code: its rm is scanned.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash <<'EOF'\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm"
+}

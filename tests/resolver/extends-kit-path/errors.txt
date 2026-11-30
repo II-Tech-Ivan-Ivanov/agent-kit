@@ -1,0 +1,1 @@
+Extends: {{PROJECT}}/.agent-kit/teams/roles/designer.md: extends "kit:../x": kit:<role> takes a role name

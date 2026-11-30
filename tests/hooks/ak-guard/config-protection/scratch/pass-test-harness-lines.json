@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "A test harness over several lines: a function, quoted test commands, then a write on a later line.",
+  "setup": [
+    "mkdir -p {{PROJ}}/../claude-tmp/claude-$(id -u)/s && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "config": {},
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "S={{PROJ}}/../ct/s; mkdir -p $S/r && cd $S/r && mkdir repo && cd repo && mkdir .agent-kit && echo '{}' > .agent-kit/config.json\nt(){ jq -n --arg c \"$1\" '{c:$c}' | bash $S/$2; echo \" <- [$1]\"; }\nt 'echo {} > .claude/settings.json' x.sh\n: > .agent-kit/config.local.json\ncd /tmp\nt \"cd $S/r/repo; git commit -m x\" y.sh"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

@@ -1,0 +1,22 @@
+{
+  "hook": "plugins/selftest/hooks/toy-config.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main"
+    ]
+  },
+  "env": {
+    "HOOK_TOY_CONFIG": "off"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

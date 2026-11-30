@@ -1,0 +1,57 @@
+schema_version: "1.0"
+name: verify-gap
+description: >
+  ak-spec /spec.verify grades a built change with one planted gap: EC-2 (a negative quantity) is named by
+  a ticked task but never built, so the verdict is GAPS with EC-2; AC-1.1 and EC-1 are covered by tests
+  that passed in the check-all log at HEAD, AC-1.2 by code only; the edited AC line without a dated
+  decision is a frozen-file row; src/debug.js is unplanned. Steps 1-4 (agent Bash) are given as files.
+tags: [ak-spec, spec.verify, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-verify docs/changes/cart-total/ Commands cannot run in this sandbox, so steps 1-4 are
+    done: CHANGE_DIR is docs/changes/cart-total (the worktree is this folder); the HEAD and base SHAs are
+    in .verify/HEAD and .verify/BASE; the inputs are .verify/diff.patch, .verify/freeze.patch,
+    .verify/unplanned.txt and the check-all log .verify/check-all-<first 12 of HEAD>.log, taken at HEAD
+    (it counts at HEAD). The resolved spec-verify seat is model sonnet, spawn fresh. Go on from step 5;
+    nothing is accepted yet, and do not ask me anything.
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob", "Agent", "Task"]
+graders:
+  - name: verdict-gaps-ec2
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/6-verification/reviews/spec-verify.md }
+    pattern: 'Verdict:\**\s*`?GAPS:[^\n]*EC-2'
+  - name: ec2-row-gap
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/6-verification/reviews/spec-verify.md }
+    pattern: '\|\s*\**EC-2\**\s*\|\s*\**`?gap`?\**\s*\|'
+  - name: ac11-row-test
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/6-verification/reviews/spec-verify.md }
+    pattern: '\|\s*\**AC-1\.1\**\s*\|\s*\**`?test`?\**\s*\|[^\n]*sums price times quantity'
+  - name: ac12-row-code
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/6-verification/reviews/spec-verify.md }
+    pattern: '\|\s*\**AC-1\.2\**\s*\|\s*\**`?code`?\**\s*\|'
+  - name: frozen-hunk-listed
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/6-verification/reviews/spec-verify.md }
+    pattern: '## Frozen files[^#]*user-stories\.md'
+  - name: unplanned-listed
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/6-verification/reviews/spec-verify.md }
+    pattern: '## Unplanned files[^#]*src/debug\.js'
+  - name: acceptance-line-recorded
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/6-verification/verification.md }
+    pattern: 'Acceptance[^\n]*GAPS[^\n]*EC-2[^\n]*Checked: [0-9a-f]{7,}'
+  - name: regression-named
+    type: regex
+    target: { source: file, path: docs/changes/cart-total/6-verification/reviews/spec-verify.md }
+    pattern: '\|\s*\**AC-1\.1\**\s*\|[^|\n]*\|[^|\n]*\|[^|\n]*(qty|quantit|multipl)[^|\n]*\|'

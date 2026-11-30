@@ -1,0 +1,33 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp",
+    "printf '.tmp/\\n' > {{PROJ}}/.gitignore",
+    "echo x > {{PROJ}}/edited.txt"
+  ],
+  "config": {
+    "qualityGates": {
+      "stop": [
+        {
+          "name": "always-fails",
+          "run": "echo boom; exit 1"
+        }
+      ]
+    }
+  },
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SubagentStop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "agent_id": "fixture-agent",
+    "agent_type": "general-purpose",
+    "last_assistant_message": "Left the hydration warning alone: out of slice scope."
+  },
+  "expect": "pass",
+  "description": "SubagentStop without strict mode does nothing"
+}

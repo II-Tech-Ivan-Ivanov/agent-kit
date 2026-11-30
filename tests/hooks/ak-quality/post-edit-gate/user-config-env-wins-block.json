@@ -1,0 +1,29 @@
+{
+  "description": "an explicit HOOK_POST_EDIT_GATE in the settings env wins over the userConfig option",
+  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "env": {
+    "HOOK_POST_EDIT_GATE": "on",
+    "CLAUDE_PLUGIN_OPTION_HOOK_POST_EDIT_GATE": "false"
+  },
+  "config": {
+    "qualityGates": {
+      "postEdit": [
+        {
+          "name": "syntax",
+          "filePattern": "*.sh",
+          "run": "exit 1",
+          "mode": "block"
+        }
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/x.sh"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "block",
+  "reasonContains": "syntax"
+}

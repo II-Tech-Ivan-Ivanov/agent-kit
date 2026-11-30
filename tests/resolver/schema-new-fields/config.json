@@ -1,0 +1,1 @@
+{ "teams": { "spec-specify": { "developers": { "mode": "many", "splitAbove": 0, "max": 2 }, "seats": { "ux-design": { "scope": [], "tools": "Read", "spawn": "pane" } } } } }

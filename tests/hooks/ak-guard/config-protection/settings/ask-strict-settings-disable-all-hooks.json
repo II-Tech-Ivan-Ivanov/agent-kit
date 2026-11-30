@@ -1,0 +1,21 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "setup": [
+    "mkdir -p {{PROJ}}/.claude",
+    "printf '%s\\n' '{' '  \"env\": {}' '}' > {{PROJ}}/.claude/settings.local.json"
+  ],
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/.claude/settings.local.json",
+      "old_string": "\"env\": {}",
+      "new_string": "\"env\": {}, \"disableAllHooks\": true"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "disableAllHooks"
+}

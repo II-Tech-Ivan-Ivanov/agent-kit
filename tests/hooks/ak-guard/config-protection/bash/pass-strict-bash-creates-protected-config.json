@@ -1,0 +1,25 @@
+{
+  "description": "Bash arm: creating a protected config is not editing one",
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "setup": [],
+  "config": {
+    "guardrails": {
+      "protectedConfigs": [
+        ".eslintrc*",
+        "tsconfig*.json"
+      ]
+    }
+  },
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo x > tsconfig.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "sweep": true
+}

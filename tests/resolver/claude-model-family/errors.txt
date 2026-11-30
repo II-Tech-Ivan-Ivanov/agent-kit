@@ -1,0 +1,2 @@
+Schema: Claude seat ba-quality: effort "none" is not one of low, medium, high, xhigh, max
+Claude model family: seat ux-review: model "gpt-5" is not one of opus, sonnet, haiku

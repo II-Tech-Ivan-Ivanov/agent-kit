@@ -1,0 +1,147 @@
+{
+  "workflow": "spec-tech-feature",
+  "teamFile": "{{AKTEAM}}/teams/spec-tech-feature/team.json",
+  "project": "{{PROJECT}}",
+  "iUseOrca": false,
+  "developers": null,
+  "phases": [
+    0,
+    1
+  ],
+  "assembly": null,
+  "disabled": [],
+  "agents": [
+    {
+      "agent": "architect-feature",
+      "seat": "architect-feature",
+      "role": "architect",
+      "roleFile": "{{AKTEAM}}/teams/roles/architect.md",
+      "instructionsFile": "{{AKTEAM}}/teams/architect-team/architect-feature.md",
+      "readFirst": [],
+      "phase": 0,
+      "lead": true,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "subagent",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "3-technical/feature-research.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "architect-infra",
+      "seat": "architect-infra",
+      "role": "architect-infra",
+      "roleFile": "{{AKTEAM}}/teams/roles/architect-infra.md",
+      "instructionsFile": "{{AKTEAM}}/teams/architect-team/architect-findings.md",
+      "readFirst": [
+        "{{AKTEAM}}/teams/roles/architect.md"
+      ],
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "subagent",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "3-technical/architecture-infrastructure.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "architect-quality",
+      "seat": "architect-quality",
+      "role": "architect-quality",
+      "roleFile": "{{AKTEAM}}/teams/roles/architect-quality.md",
+      "instructionsFile": "{{AKTEAM}}/teams/architect-team/architect-findings.md",
+      "readFirst": [
+        "{{AKTEAM}}/teams/roles/architect.md"
+      ],
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "subagent",
+      "tools": null,
+      "scope": [],
+      "authority": [
+        "privacy"
+      ],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "3-technical/code-quality-security.md",
+        "3-technical/privacy.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "architect-perf",
+      "seat": "architect-perf",
+      "role": "architect-perf",
+      "roleFile": "{{AKTEAM}}/teams/roles/architect-perf.md",
+      "instructionsFile": "{{AKTEAM}}/teams/architect-team/architect-findings.md",
+      "readFirst": [
+        "{{AKTEAM}}/teams/roles/architect.md"
+      ],
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "subagent",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "3-technical/performance-scalability.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "architect-refactoring",
+      "seat": "architect-refactoring",
+      "role": "architect-refactoring",
+      "roleFile": "{{AKTEAM}}/teams/roles/architect-refactoring.md",
+      "instructionsFile": "{{AKTEAM}}/teams/architect-team/architect-findings.md",
+      "readFirst": [
+        "{{AKTEAM}}/teams/roles/architect.md"
+      ],
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "subagent",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "3-technical/refactoring-reuse.md"
+      ],
+      "folded": []
+    }
+  ],
+  "warnings": []
+}

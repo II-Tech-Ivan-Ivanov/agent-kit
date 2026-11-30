@@ -1,0 +1,27 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "description": "git -C $HOME/<repo> resolves through $HOME",
+  "setup": [
+    "git init -q -b main {{PROJ}}/h/repo",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}}/h/repo commit -q --allow-empty -m init",
+    "git -C {{PROJ}}/h/repo checkout -q -b feat/x"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main",
+      "production"
+    ]
+  },
+  "env": {
+    "HOME": "{{PROJ}}/h"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git -C $HOME/repo commit -m x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "sweep": true
+}

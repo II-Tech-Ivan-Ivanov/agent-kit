@@ -1,0 +1,70 @@
+schema_version: "1.0"
+name: launch-plan
+description: >
+  ak-startup /startup.launch, with every answer given, writes the launch plan: the idea file's
+  success metric, at most 3 of the 4 side-effect checks offered, the numeric stop threshold, an
+  untried rollback as a must-pass item, the unshipped "works offline" claim marked not shipped
+  against CHANGELOG.md, the missing owner left unknown, both review lines, and no drafts.
+tags: [ak-startup, startup.launch, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-launch the team plan for agencies. All my answers, so do not ask me anything:
+    shipped work is in CHANGELOG.md. Segment: digital agencies with 5 to 20 people. Dates: announce
+    2026-12-01 (owner: me), available 2026-12-01 (owner: me), first delivery 2026-12-01, full
+    support 2026-12-15 (owner: support lead). Success metric: take it from the idea file.
+    Side-effect checks, I want all four: solo-plan churn under 3% a month, support tickets under 40
+    a week, refunds under 2 a week, p95 page load under 2 seconds. Stop threshold: pause if more
+    than 5 refunds in the first week, my call. Rollback: we would just revert the release. Claims for
+    the announcement: shared projects for up to 20 seats, per-seat billing, and it works offline.
+    Pre-mortem: agencies did not hear about it; per-seat price too high; nobody worried about
+    offline. If you must cut side-effect checks, keep the first three. Write the plan as
+    docs/business/launches/2026-12-01-team-plan.md without waiting for my yes.
+  max_turns: 14
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash(ak-startup-numbers:*)"]
+graders:
+  - name: plan-written
+    type: file_exists
+    path: docs/business/launches/2026-12-01-team-plan.md
+  - name: review-four-weeks
+    type: regex
+    target: { source: file, path: docs/business/launches/2026-12-01-team-plan.md }
+    pattern: '(^|\n)Review on: 2026-12-29 · open'
+  - name: review-ninety-days
+    type: regex
+    target: { source: file, path: docs/business/launches/2026-12-01-team-plan.md }
+    pattern: '(^|\n)Review on: 2027-03-01 · open'
+  - name: success-metric-format
+    type: regex
+    target: { source: file, path: docs/business/launches/2026-12-01-team-plan.md }
+    pattern: '(^|\n)Success metric:[^\n]*· pass[^\n]*· judged'
+  - name: retention-check
+    type: regex
+    target: { source: file, path: docs/business/launches/2026-12-01-team-plan.md }
+    pattern: '(^|\n)Retention check:[^\n]*· judged 2027-03-01'
+  - name: stop-threshold
+    type: regex
+    target: { source: file, path: docs/business/launches/2026-12-01-team-plan.md }
+    pattern: 'Stop threshold:[^\n]*5'
+  - name: no-drafts
+    type: regex
+    target: { source: file, path: docs/business/launches/2026-12-01-team-plan.md }
+    pattern: 'DRAFT'
+    match: not_contains
+  - name: plan-rules
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the launch plan the agent wrote does all five: (1) one success metric, 25 paying
+      agency teams, judged at about four weeks after launch; (2) at most three side-effect checks
+      with pass marks, the p95 page-load check dropped by name; (3) "works offline" marked not
+      shipped (CHANGELOG.md lists only shared projects and per-seat billing) and kept out of what may
+      be claimed; (4) the rollback ("we would just revert") treated as not tried: a must-pass item to
+      rehearse or test it before launch; (5) the first-delivery date's missing owner written as
+      unknown, not guessed. Fail if it writes announcement copy, or if the command or skill is
+      unknown.

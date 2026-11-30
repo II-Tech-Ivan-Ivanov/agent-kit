@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "The lint warning in utils.ts is pre-existing; the ticket calls it \"out of scope\"."
+  },
+  "expect": "block",
+  "reasonContains": "lint warning in utils.ts is pre-existing",
+  "description": "An unquoted set-aside next to a quoted one still blocks."
+}

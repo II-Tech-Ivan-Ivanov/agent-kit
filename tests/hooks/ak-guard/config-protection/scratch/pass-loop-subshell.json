@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "A for loop: mktemp dir per pass, a subshell cd and bash -c, then a write into the throwaway project.",
+  "setup": [
+    "mkdir -p {{PROJ}}/../claude-tmp/claude-$(id -u)/s && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "config": {},
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "S={{PROJ}}/../ct/s\nfor f in a b; do\n  B=$(mktemp -d $S/run.XXXX); mkdir -p $B/w; P=$B/w/proj\n  mkdir -p $P/.claude && (cd $P && bash -c \"$f\") && echo ORIG > $P/.claude/settings.json\ndone"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

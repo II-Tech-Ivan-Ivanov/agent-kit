@@ -1,0 +1,24 @@
+{
+  "hook": "plugins/ak-guard/hooks/confirm-prod-database.sh",
+  "config": {
+    "guardrails": {
+      "productionDatabases": [
+        {
+          "toolPattern": "^mcp__db__(apply_migration|execute_sql|deploy_function)$",
+          "projectRefs": [
+            "prodref123"
+          ]
+        }
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "mcp__db__apply_migration",
+    "tool_input": {
+      "project_id": "devref456",
+      "query": "DROP TABLE x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "Found: the flaky e2e test on /checkout is pre-existing on develop.\n\n1. Fix it in this PR (retry-safe wait on the payment iframe)? Recommended: yes.\n2. Also quarantine it in CI until then? (recommended: no)\n\nAnswer '1 yes, 2 no' or change any."
+  },
+  "expect": "pass",
+  "description": "A found issue followed by a numbered clarify-first question with a recommended fix is the skill's 'needs your call' path."
+}

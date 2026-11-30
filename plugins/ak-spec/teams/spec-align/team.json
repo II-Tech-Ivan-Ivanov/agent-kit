@@ -1,0 +1,9 @@
+{
+  "workflow": "spec-align",
+  "defaults": { "runtime": "claude", "model": "opus", "count": 1, "spawnOptions": ["teammate"] },
+  "seats": {
+    "ba-lead": { "role": "business-analyst", "instructions": "agents/ba-lead.md", "phase": 0, "lead": true, "required": true, "outputs": ["4-alignment/reviews/ba-lead.md", "4-alignment/alignment.md"], "authority": ["requirements"] },
+    "architect-lead": { "role": "architect", "instructions": "agents/architect-lead.md", "phase": 0, "required": true, "outputs": ["4-alignment/reviews/architect.md"], "authority": ["feasibility"] }
+  },
+  "assembly": { "seat": "ba-lead", "phase": 1 }
+}

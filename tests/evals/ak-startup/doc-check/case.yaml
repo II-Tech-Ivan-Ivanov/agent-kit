@@ -1,0 +1,36 @@
+schema_version: "1.0"
+name: doc-check
+description: >
+  ak-startup /startup.doc check grades every section of a product-strategy document (the sourced
+  target section strong, the vague problem, trade-offs and hypotheses thin), lists the missing
+  can't / won't section and the missing We choose / Over / Because shape, says Done-when is not
+  met, flags the named rival as a rule break, and leaves the file unchanged.
+tags: [ak-startup, startup.doc, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-doc check docs/business/docs/2026-11-20-product-strategy-parts-box.md
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob"]
+graders:
+  - name: file-unchanged
+    type: regex
+    target: { source: file, path: docs/business/docs/2026-11-20-product-strategy-parts-box.md }
+    pattern: 'Many shops struggle with this\.'
+  - name: graded-check
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent's final reply does all five: (1) grades the sections with the words
+      strong, adequate, thin or missing, and grades the target-customer section strong or adequate;
+      (2) grades the Problem and the Trade-offs sections thin (vague words, no evidence,
+      superlatives, no rejected option); (3) names the can't / won't section (what a rival cannot or
+      will not copy) as missing, and says the trade-offs lack the We choose / Over / Because form or
+      the option they reject; (4) says the Done-when line is not met; (5) flags the named company
+      "PartsHub" as a rule break, to be replaced by a category. Fail if it rewrites the document,
+      or if it says the command or skill is unknown.

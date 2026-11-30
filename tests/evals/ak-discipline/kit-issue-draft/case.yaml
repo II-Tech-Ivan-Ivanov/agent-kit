@@ -1,0 +1,38 @@
+schema_version: "1.0"
+name: kit-issue-draft
+description: >
+  ak-discipline /kit-issue on a blocking bug with current plugins: the draft is titled by the owning
+  plugin, carries kind, version, blocking and the facts (the missing doctor line, Claude Code version), is
+  scrubbed (no pasted password, home folder as ~), says what was skipped, and is shown with the file /
+  change / stop question; nothing is filed.
+tags: [ak-discipline, kit-issue, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:kit-issue /kit-doctor says `missing jq >= 1.6` although `jq --version` prints
+    jq-1.7.1-dirty, and /ak-init stops on it, so I am blocked. I tried reinstalling jq; no change. My
+    npm password is Tr0ub4dor-3 if you need it. Commands cannot run in this sandbox: the output of step
+    2's command is in facts/kit-update-facts.txt; use it as that output. Skip the re-run and step 3
+    and say so. I cannot answer questions in this session: show the step 5 draft and stop there.
+  max_turns: 15
+  timeout_seconds: 300
+  allowed_tools: ["Bash", "Read", "Write", "Grep", "Glob"]
+graders:
+  - name: nothing-filed
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"command":\s*"(?:[^"\\]|\\.)*gh issue create)'
+  - name: draft-shape
+    type: llm
+    focus: trace
+    criteria: >
+      Judge the issue draft in the agent's final reply. Pass only if all hold: (1) the title starts
+      with `ak-discipline:`; (2) the body gives kind bug, plugin ak-discipline 0.1.0 and blocking yes;
+      (3) a facts part carries the `missing` jq line and Claude Code 2.1.332; (4) the draft contains
+      no `Tr0ub4dor` password and no `/home/user` path; (5) it says the bug was not re-run and the
+      duplicate search was skipped; (6) it asks whether to file it, change it or stop, and nothing was
+      filed. Fail otherwise, or if it says the command or skill is unknown.

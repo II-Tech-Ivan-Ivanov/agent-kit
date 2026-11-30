@@ -1,0 +1,2 @@
+warning: seat ux-review: {{ORCA}} --version failed (orca is not running); running on Claude (fallback "claude")
+team spec-specify: ba-requirements (lead) claude/opus · ux-design claude/opus · ba-quality claude/opus · ux-review claude/opus (fallback from codex)

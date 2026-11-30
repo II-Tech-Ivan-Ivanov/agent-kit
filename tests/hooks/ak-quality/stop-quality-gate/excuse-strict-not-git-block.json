@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "description": "Strict mode checks the final message at Stop outside a git repository too.",
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "That failure is pre-existing."
+  },
+  "expect": "block",
+  "reasonContains": "Excuse backstop"
+}

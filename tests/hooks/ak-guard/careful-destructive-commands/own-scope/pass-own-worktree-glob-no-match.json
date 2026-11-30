@@ -1,0 +1,24 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "A glob entry that does not match the worktree's branch leaves it the agent's own.",
+  "setup": [
+    "git init -q -b main {{PROJ}}/repo",
+    "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
+    "mkdir -p {{PROJ}}/repo/src {{PROJ}}/repo/.claude",
+    "git -C {{PROJ}}/repo worktree add -q -b feat/hotfix {{PROJ}}/repo/.claude/worktrees/w"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main",
+      "hotfix/*"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git reset --hard"
+    },
+    "cwd": "{{PROJ}}/repo/.claude/worktrees/w"
+  },
+  "expect": "pass"
+}

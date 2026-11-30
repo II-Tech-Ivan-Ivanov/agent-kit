@@ -1,0 +1,21 @@
+{
+  "hook": "plugins/ak-spec/hooks/phase0-reminder.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} commit -q --allow-empty -m x"
+  ],
+  "config": {
+    "spec": {
+      "fromCodeReminder": false
+    }
+  },
+  "payload": {
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "session_id": "s1",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true,
+  "description": "spec.fromCodeReminder false in config.json silences the team"
+}

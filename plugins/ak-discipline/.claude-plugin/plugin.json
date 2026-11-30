@@ -1,0 +1,20 @@
+{
+  "name": "ak-discipline",
+  "version": "0.1.0",
+  "description": "Clarify-first, vetting, reflection, aside, loop-check, ak-init, kit-doctor and ak-doctor, kit-update, kit-issue, and work state (ak-status, ak-save, ak-resume, ak-state); an opt-in PreToolUse/PostToolUse hook reads the context size: past context.warnTokens it asks to save state, past context.stopTokens only saving runs",
+  "defaultEnabled": true,
+  "author": {
+    "name": "II-Tech Digital"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/II-Tech-Ivan-Ivanov/agent-kit",
+  "repository": "https://github.com/II-Tech-Ivan-Ivanov/agent-kit",
+  "keywords": [
+    "clarify-first",
+    "vetting",
+    "reflect",
+    "doctor",
+    "companions",
+    "work-state"
+  ]
+}

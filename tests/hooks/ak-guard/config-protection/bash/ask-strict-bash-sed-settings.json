@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "sed -i 's/on/off/' .claude/settings.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "shell command writes",
+  "sweep": true
+}

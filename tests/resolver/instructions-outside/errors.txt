@@ -1,0 +1,1 @@
+Files exist: seat ux-design: {{HOME}}/outside.md is outside the repository and the kit's team folders

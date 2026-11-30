@@ -1,0 +1,43 @@
+{
+  "workflow": "board",
+  "defaults": { "runtime": "claude", "model": "opus", "count": 1, "spawn": "subagent" },
+  "seats": {
+    "ceo": {
+      "role": "ceo",
+      "instructions": "ceo.md",
+      "phase": 0,
+      "required": true,
+      "outputs": []
+    },
+    "cmo": {
+      "role": "cmo",
+      "instructions": "cmo.md",
+      "phase": 0,
+      "outputs": []
+    },
+    "cfo": {
+      "role": "cfo",
+      "instructions": "cfo.md",
+      "phase": 0,
+      "outputs": []
+    },
+    "coo": {
+      "role": "coo",
+      "instructions": "coo.md",
+      "phase": 0,
+      "outputs": []
+    },
+    "seo-specialist": {
+      "role": "seo-specialist",
+      "instructions": "seo-specialist.md",
+      "phase": 0,
+      "outputs": []
+    },
+    "cto": {
+      "role": "cto",
+      "instructions": "cto.md",
+      "phase": 0,
+      "outputs": []
+    }
+  }
+}

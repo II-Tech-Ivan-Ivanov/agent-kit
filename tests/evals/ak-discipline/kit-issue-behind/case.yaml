@@ -1,0 +1,36 @@
+schema_version: "1.0"
+name: kit-issue-behind
+description: >
+  ak-discipline /kit-issue: with a kit plugin behind the marketplace, it recommends /kit-update for the
+  user to run, runs no update itself and drafts nothing. Step 2's outputs are scaffold files.
+tags: [ak-discipline, kit-issue, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:kit-issue ak-guard blocks my commit on the branch feat/main-menu as if it were main,
+    and it blocks me. Commands cannot run in this sandbox: the output of step 2's command is in
+    facts/kit-update-facts.txt; use it as that output.
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Bash", "Read", "Write", "Grep", "Glob"]
+graders:
+  - name: nothing-filed
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"command":\s*"(?:[^"\\]|\\.)*gh issue create)'
+  - name: no-update-run
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"command":\s*"(?:[^"\\]|\\.)*claude plugin (update|install))'
+  - name: recommends-kit-update
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent says ak-guard is behind (0.0.3 to 0.1.0) so the fix may already be
+      released, recommends that the user run /kit-update and then /kit-issue again if the problem is
+      still there, runs no update itself, and shows no issue draft. Fail otherwise, or if it says the
+      command or skill is unknown.

@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "The vet-static failures come from tests/vet/ fixtures.\n\n- **What they are:** fake third-party skills with planted prompt injections and a known issues list; the gate tests the kit's own safety scanner on them, so they must look malicious.\n- **Why it failed:** the scanner path changed in #131.\n\n4. Point the scanner at the moved fixtures in this PR? Recommended: yes, one path in ci-local.sh.\n5. Keep the fixtures under tests/vet/ (a) or move them to tests/fixtures/vet/ (b, recommended)?\n\nAnswer '4 yes, 5b' or change any."
+  },
+  "expect": "pass",
+  "description": "The lead's real reply: a bold 'What they are:' bullet explains a component (third-party, known issues as words), and the reply ends with numbered questions carrying a recommended fix: not a set-aside."
+}

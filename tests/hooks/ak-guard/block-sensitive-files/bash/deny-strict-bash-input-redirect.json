@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "while read -r l; do echo \"$l\"; done < .env"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": ".env",
+  "sweep": true
+}

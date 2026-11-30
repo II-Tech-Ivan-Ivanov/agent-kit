@@ -1,0 +1,6 @@
+Schema: config.json.teams.spec-specify.seats.ux-design.scope: must be a non-empty list of non-empty strings
+Schema: config.json.teams.spec-specify.seats.ux-design.tools: must be a non-empty list of non-empty strings
+Schema: config.json.teams.spec-specify.seats.ux-design.spawn: must be one of "teammate", "subagent", "fresh"
+Schema: config.json.teams.spec-specify.developers: unknown key "max"
+Schema: config.json.teams.spec-specify.developers.mode: must be one of "auto", "single", "split"
+Schema: config.json.teams.spec-specify.developers.splitAbove: must be an integer >= 1

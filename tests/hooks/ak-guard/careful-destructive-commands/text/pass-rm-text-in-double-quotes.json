@@ -1,0 +1,12 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "Plain double-quoted text that names rm -rf is data.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m \"docs: drop the rm -rf src step\""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

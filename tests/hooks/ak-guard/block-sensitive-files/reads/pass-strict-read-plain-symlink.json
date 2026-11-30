@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "setup": [
+    "printf 'x\\n' > {{PROJ}}/README.md",
+    "ln -s README.md {{PROJ}}/link.md"
+  ],
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Read",
+    "tool_input": {
+      "file_path": "{{PROJ}}/link.md"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

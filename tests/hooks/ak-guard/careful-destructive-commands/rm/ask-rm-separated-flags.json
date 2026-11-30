@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "rm with -f and -r as separate flags is recursive",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rm -f -r /some/dir"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm"
+}

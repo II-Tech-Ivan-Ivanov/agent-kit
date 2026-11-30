@@ -1,0 +1,21 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "setup": [
+    "git init -q -b feat/x {{PROJ}}"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main",
+      "production"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "sweep": true
+}

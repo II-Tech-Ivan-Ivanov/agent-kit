@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/post-bash-secret-notice.sh",
+  "payload": {
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "some-command"
+    },
+    "tool_response": {
+      "stdout": "golang.org/x/text v0.3.0 h1:AKIAAAAAAAAAAAAAAAAA/xyz=\n",
+      "stderr": ""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true,
+  "description": "A go.sum h1: hash holding a key shape stays quiet"
+}

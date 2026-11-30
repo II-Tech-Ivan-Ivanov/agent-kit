@@ -1,0 +1,1 @@
+team spec-specify: ba-requirements (lead) claude/opus · ux-design claude/opus · ba-quality ×2 claude/opus [edge-cases | test-cases] · ux-review ×2 claude/opus [a11y-i18n | privacy]

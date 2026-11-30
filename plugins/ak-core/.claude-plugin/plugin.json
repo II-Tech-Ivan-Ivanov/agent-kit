@@ -1,0 +1,23 @@
+{
+  "name": "ak-core",
+  "version": "0.1.0",
+  "description": "One install for the default set: pulls in ak-guard, ak-git, ak-quality and ak-discipline",
+  "dependencies": [
+    "ak-guard@agent-kit",
+    "ak-git@agent-kit",
+    "ak-quality@agent-kit",
+    "ak-discipline@agent-kit"
+  ],
+  "defaultEnabled": true,
+  "author": {
+    "name": "II-Tech Digital"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/II-Tech-Ivan-Ivanov/agent-kit",
+  "repository": "https://github.com/II-Tech-Ivan-Ivanov/agent-kit",
+  "keywords": [
+    "bundle",
+    "starter",
+    "default-set"
+  ]
+}

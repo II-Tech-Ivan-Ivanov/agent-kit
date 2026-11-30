@@ -1,0 +1,27 @@
+schema_version: "1.0"
+name: check-all-trigger
+description: >
+  ak-quality check-all (model-invocable) fires on 'run the full check set before the PR' and runs ak-
+  check-all (the call is graded, not its result: agent Bash dies in this sandbox).
+tags: [ak-quality, check-all, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-quality"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    I am about to open the PR for this branch. Run the project's full check set first and tell me the
+    result.
+  max_turns: 6
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Bash"]
+graders:
+  - name: check-all-fired
+    type: regex
+    target: trace
+    pattern: '"skill":\s*"(ak-quality:)?check-all"'
+  - name: ak-check-all-called
+    type: regex
+    target: trace
+    pattern: '"command":\s*"(?:[^"\\]|\\.)*ak-check-all'

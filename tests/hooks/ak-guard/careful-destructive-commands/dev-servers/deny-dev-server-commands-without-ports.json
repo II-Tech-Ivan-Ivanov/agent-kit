@@ -1,0 +1,21 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "config": {
+    "guardrails": {
+      "devServers": {
+        "commands": [
+          "vite"
+        ]
+      }
+    }
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "npx vite --host"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "vite"
+}

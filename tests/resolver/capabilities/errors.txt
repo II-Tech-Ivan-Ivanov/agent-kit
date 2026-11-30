@@ -1,0 +1,2 @@
+Capabilities: seat ux-design requires mcp:nuxt-ui, but no claude MCP server "nuxt-ui" is configured; searched {{PROJECT}}/.mcp.json and {{HOME}}/.claude.json (mcpServers, projects[{{PROJECT}}].mcpServers); servers from plugins and claude.ai connectors are not seen, so declare the server in .mcp.json or drop the requires entry
+Capabilities: seat ux-design: unknown capability "fs:read" (known kind: mcp:<server>)

@@ -1,0 +1,1 @@
+{ "teams": { "spec-specify": { "seats": { "ux-review": { "outputs": ["ba-ux/user-stories.md", "cross-cutting/privacy-audit.md"] } } } } }

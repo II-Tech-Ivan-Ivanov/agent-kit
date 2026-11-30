@@ -1,0 +1,17 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Grep",
+    "tool_input": {
+      "pattern": "KEY",
+      "path": "{{PROJ}}",
+      "glob": "*.{env,ts}"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "holds secrets"
+}

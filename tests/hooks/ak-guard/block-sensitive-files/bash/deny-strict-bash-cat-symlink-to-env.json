@@ -1,0 +1,20 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "setup": [
+    "printf 'K=v\\n' > {{PROJ}}/.env",
+    "ln -s .env {{PROJ}}/notes.txt"
+  ],
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat notes.txt"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "holds secrets",
+  "sweep": true
+}

@@ -1,0 +1,3 @@
+Required seats: seat ba-requirements is required and cannot be disabled or set to count 0
+Required seats: seat ux-design is required and cannot be disabled or set to count 0
+Lead: the team declares assembly but no enabled seat has lead: true

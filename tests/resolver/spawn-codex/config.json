@@ -1,0 +1,1 @@
+{ "iUseOrca": true, "teams": { "spec-specify": { "defaults": { "spawn": "subagent" }, "seats": { "ux-review": { "runtime": "codex", "model": "gpt-5-codex", "effort": "high", "spawn": "subagent" }, "ba-quality": { "runtime": "codex", "model": "gpt-5-codex", "effort": "high" } } } } }

@@ -1,0 +1,12 @@
+{
+  "description": "fixture folder toy-deny names a hook called real: cross-check must fail",
+  "hook": "plugins/selftest/bin/ak-real",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ls"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

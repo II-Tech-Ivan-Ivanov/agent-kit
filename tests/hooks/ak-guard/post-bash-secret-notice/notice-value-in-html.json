@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/post-bash-secret-notice.sh",
+  "payload": {
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "some-command"
+    },
+    "tool_response": {
+      "stdout": "<td>SESSION_TOKEN=onAq7Zt9Lw2Kp</td>\n",
+      "stderr": ""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "[secret-notice]",
+  "description": "A real value inside an HTML cell still counts, even one starting with on"
+}

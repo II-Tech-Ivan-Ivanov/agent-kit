@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Self-test toy bin executable: fixtures may target plugins/<p>/bin/ entries (SessionStart-style),
+# not only hooks/*.sh — this one just consumes the payload and passes.
+set -u
+cat >/dev/null
+echo "toy-bin informational output"
+exit 0

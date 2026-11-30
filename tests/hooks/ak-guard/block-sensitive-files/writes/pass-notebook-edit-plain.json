@@ -1,0 +1,12 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "payload": {
+    "tool_name": "NotebookEdit",
+    "tool_input": {
+      "notebook_path": "{{PROJ}}/analysis.ipynb",
+      "new_source": "x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

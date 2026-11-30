@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{{PROJ}}/.claude/settings.local.json",
+      "content": "{\"env\":{\"HOOK_SENSITIVE_FILES_STRICT\":\"off\"}}"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "settings.local.json"
+}

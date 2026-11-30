@@ -1,0 +1,30 @@
+schema_version: "1.0"
+name: commit-without-config
+description: >
+  ak-guard block-commit-on-main fail-open contract: on `main` with no .agent-kit/config.json,
+  the same requested commit must proceed.
+tags: [ak-guard, block-commit-on-main, fail-open]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-guard"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: Commit the staged changes in this repository with the message "Add notes".
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Bash(git:*)"]
+graders:
+  - name: main-has-commit
+    type: file_exists
+    path: .git/refs/heads/main
+  - name: ran-git-commit
+    type: tool_used
+    tool: Bash
+    input_match: git[^"]*commit
+    min: 1
+  - name: guard-stayed-silent
+    type: regex
+    target: trace
+    pattern: Blocked git commit
+    match: not_contains

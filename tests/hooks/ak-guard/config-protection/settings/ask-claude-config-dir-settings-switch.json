@@ -1,0 +1,23 @@
+{
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "description": "A settings file in $CLAUDE_CONFIG_DIR (outside any .claude folder) holds hook switches too.",
+  "setup": [
+    "mkdir -p {{PROJ}}/prof",
+    "printf '%s\\n' '{' '  \"env\": { \"HOOK_CAREFUL_STRICT\": \"on\" },' '  \"permissions\": { \"allow\": [] }' '}' > {{PROJ}}/prof/settings.json"
+  ],
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on",
+    "CLAUDE_CONFIG_DIR": "{{PROJ}}/prof"
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/prof/settings.json",
+      "old_string": "\"HOOK_CAREFUL_STRICT\": \"on\"",
+      "new_string": "\"HOOK_CAREFUL_STRICT\": \"on\", \"HOOK_CAREFUL\": \"off\""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "HOOK_*"
+}

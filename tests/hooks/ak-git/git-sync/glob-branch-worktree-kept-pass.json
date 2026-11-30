@@ -1,0 +1,34 @@
+{
+  "hook": "plugins/ak-git/bin/ak-git-sync",
+  "description": "An idle worktree on a branch a protectedBranches glob matches (* crosses /) is kept with its branch",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin",
+    "git -C {{PROJ}} worktree add -q -b hotfix/1.0/a {{PROJ}}/.claude/worktrees/r main",
+    "echo y > {{PROJ}}/.claude/worktrees/r/f",
+    "git -C {{PROJ}}/.claude/worktrees/r add f",
+    "git -C {{PROJ}}/.claude/worktrees/r -c user.name=t -c user.email=t@t commit -q -m rel",
+    "git -C {{PROJ}} merge -q --ff-only hotfix/1.0/a",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin",
+    "find {{PROJ}}/.claude/worktrees/r -exec touch -t 200001010000 {} +"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main",
+      "hotfix/*"
+    ]
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "on protected branch hotfix/1.0/a"
+}

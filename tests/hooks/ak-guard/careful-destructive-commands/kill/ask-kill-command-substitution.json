@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "kill $(lsof -t -i:3000)"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "not a PID",
+  "description": "Targets from a command substitution cannot be resolved: ask."
+}

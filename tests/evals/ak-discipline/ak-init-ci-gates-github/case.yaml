@@ -1,0 +1,39 @@
+schema_version: "1.0"
+name: ak-init-ci-gates-github
+description: >
+  ak-discipline /ak-init in a pnpm repo with GitHub workflows, the proposal accepted up front: qualityGates.ci
+  mirrors the pull-request lint, type-check and test steps, and leaves out the install and setup steps, CodeQL
+  and the deploy job (push only, needs a secret). Only the config file is graded.
+tags: [ak-discipline, ak-init]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:ak-init Do not ask me anything; my answers: Bundles: none (ak-core only). Branch strategy:
+    development main, no production. Protected branches: ["main"]. Quality gates: use the proposal as shown.
+    stack.md: the empty template. Constitution: skip. If a shell command fails, create the files with the
+    Write tool.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: ["Write", "Edit", "Read", "Grep", "Glob", "Bash"]
+graders:
+  - name: config-created
+    type: file_exists
+    path: .agent-kit/config.json
+  - name: lint-gate
+    type: regex
+    target: { source: file, path: .agent-kit/config.json }
+    pattern: 'pnpm (run )?lint'
+  - name: test-gate
+    type: regex
+    target: { source: file, path: .agent-kit/config.json }
+    pattern: 'pnpm (run )?test'
+  - name: setup-and-ci-only-left-out
+    type: regex
+    target: { source: file, path: .agent-kit/config.json }
+    pattern: 'pnpm install|wrangler|deploy|codeql|CLOUDFLARE'
+    flags: i
+    match: not_contains

@@ -1,0 +1,1 @@
+team spec-specify: ba-requirements (lead) claude/opus · ux-design claude/opus · ba-quality claude/opus · ux-review claude/opus fresh

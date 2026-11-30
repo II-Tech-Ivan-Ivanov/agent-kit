@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "env": {
+    "HOOK_CAREFUL_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=\"core.hooksPath\" GIT_CONFIG_VALUE_0=/dev/null git commit -m wip"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "git hooks",
+  "sweep": true
+}

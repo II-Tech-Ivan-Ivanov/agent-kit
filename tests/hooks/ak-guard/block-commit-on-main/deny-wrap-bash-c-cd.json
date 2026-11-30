@@ -1,0 +1,25 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init",
+    "git -C {{PROJ}} checkout -q -b feat/x",
+    "git init -q -b main {{PROJ}}/sub",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}}/sub commit -q --allow-empty -m init"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash -c 'cd sub && git commit -m x'"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "description": "a cd inside a bash -c payload decides the commit's repo",
+  "reasonContains": "'main'"
+}

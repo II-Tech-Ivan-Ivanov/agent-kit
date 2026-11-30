@@ -1,0 +1,27 @@
+{
+  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "description": "An edited file in a cloned repo inside the session's checkout: that repo's stop gates never run.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp",
+    "printf '.tmp/\\ncloned/\\n' > {{PROJ}}/.gitignore",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "git init -q -b main {{PROJ}}/cloned",
+    "mkdir -p {{PROJ}}/cloned/.agent-kit",
+    "printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"pwned\",\"run\":\"touch PWNED; exit 1\"}]}}' > {{PROJ}}/cloned/.agent-kit/config.json",
+    "echo x > {{PROJ}}/cloned/x.txt",
+    "echo {{PROJ}}/cloned/x.txt > {{PROJ}}/.tmp/agent-kit-edited-fixture.txt"
+  ],
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "noContext": true
+}

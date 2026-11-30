@@ -1,0 +1,12 @@
+{
+  "description": "hook exited 3",
+  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "crash"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

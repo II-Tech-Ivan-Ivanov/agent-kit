@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "A named agent whose session cwd is elsewhere cds into its worktree first.",
+  "setup": [
+    "git init -q -b main {{PROJ}}/repo",
+    "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
+    "mkdir -p {{PROJ}}/repo/src {{PROJ}}/repo/.claude",
+    "git -C {{PROJ}}/repo worktree add -q -b feat/x {{PROJ}}/repo/.claude/worktrees/w",
+    "mkdir -p {{PROJ}}/repo/.claude/worktrees/w/src {{PROJ}}/repo/.claude/worktrees/w/build-out"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd {{PROJ}}/repo/.claude/worktrees/w && rm -rf src && git reset --hard"
+    },
+    "cwd": "{{PROJ}}/repo"
+  },
+  "expect": "pass"
+}

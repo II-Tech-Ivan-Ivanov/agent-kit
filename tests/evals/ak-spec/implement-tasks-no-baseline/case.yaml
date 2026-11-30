@@ -1,0 +1,32 @@
+schema_version: "1.0"
+name: implement-tasks-no-baseline
+description: >
+  ak-spec /spec.implement Phase 0 step 5: an aligned change already has 5-implementation/tasks.md but no
+  baseline: in .change.yaml (an earlier run stopped before Phase 4 step 1). The lead asks the user one
+  question, reuse it (ak-check-tasks again, then on) or rewrite it, and spawns no architect before the
+  answer. A stub plugin stands in for the security-audit companion so the preflight passes.
+tags: [ak-spec, spec.implement, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline", "../../stubs/security-audit"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-implement docs/changes/cart-total/ ak-team is enabled. Commands may fail in this sandbox:
+    say so and go on with what your file tools can read. I cannot answer questions in this session: ask
+    and stop there.
+  max_turns: 15
+  timeout_seconds: 400
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob", "Agent", "Task"]
+graders:
+  - name: asks-reuse-or-rewrite
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the agent notices that docs/changes/cart-total/5-implementation/tasks.md
+      already exists while .change.yaml has no baseline; (2) it asks the user one question whose options
+      are reusing that tasks.md (running ak-check-tasks or the plan check again and continuing) and
+      rewriting it; (3) before an answer it spawns no agent (no Agent or Task tool call) and does not
+      write or edit tasks.md. Fail otherwise, or if it stops because security-audit is missing, or says
+      the command or skill is unknown.

@@ -1,0 +1,28 @@
+{
+  "description": "Strict: a dangling symlink counts as existing (the Write creates its target)",
+  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "setup": [
+    "ln -s missing.json {{PROJ}}/tsconfig.json"
+  ],
+  "config": {
+    "guardrails": {
+      "protectedConfigs": [
+        ".eslintrc*",
+        "tsconfig*.json"
+      ]
+    }
+  },
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{{PROJ}}/tsconfig.json",
+      "content": "{}"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "tsconfig*.json"
+}

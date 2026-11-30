@@ -1,0 +1,11 @@
+{
+  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/x.sh"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

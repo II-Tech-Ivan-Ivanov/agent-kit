@@ -1,0 +1,22 @@
+{
+  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "description": "A worktree of the session's repository is the same family: its own config's postEdit entries run.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "printf 'wt/\\n' > {{PROJ}}/.gitignore",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "git -C {{PROJ}} worktree add -q --detach {{PROJ}}/wt",
+    "mkdir -p {{PROJ}}/wt/.agent-kit",
+    "printf '%s' '{\"qualityGates\":{\"postEdit\":[{\"name\":\"wt-syntax\",\"filePattern\":\"*.sh\",\"run\":\"exit 1\",\"mode\":\"block\"}]}}' > {{PROJ}}/wt/.agent-kit/config.json"
+  ],
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/wt/x.sh"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "block",
+  "reasonContains": "wt-syntax"
+}

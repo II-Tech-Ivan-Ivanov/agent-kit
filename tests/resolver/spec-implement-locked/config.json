@@ -1,0 +1,1 @@
+{ "teams": { "spec-implement": { "developers": { "mode": "split" }, "seats": { "architect": { "spawn": "fresh" }, "verifier": { "enabled": false } } } } }

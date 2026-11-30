@@ -1,0 +1,4 @@
+--set
+ux-review.tools=["Read","Bash","Grep"]
+--set
+ux-review.effort=max

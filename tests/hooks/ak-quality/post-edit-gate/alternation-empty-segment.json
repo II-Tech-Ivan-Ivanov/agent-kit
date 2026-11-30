@@ -1,0 +1,24 @@
+{
+  "description": "An empty segment is ignored; it must never match every file.",
+  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "config": {
+    "qualityGates": {
+      "postEdit": [
+        {
+          "name": "alt",
+          "filePattern": "*.ts|",
+          "run": "exit 1",
+          "mode": "block"
+        }
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/x/anything.py"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

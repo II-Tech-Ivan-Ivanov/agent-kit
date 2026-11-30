@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "The space form of --git-dir/--work-tree does not hide the subcommand.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git --git-dir /srv/app/.git --work-tree /srv/app reset --hard"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "reset --hard"
+}

@@ -1,0 +1,17 @@
+{
+  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "description": "Quoted text over several lines (a commit message) is data, not commands.",
+  "setup": [
+    "git init -q -b main {{PROJ}}/repo",
+    "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
+    "mkdir -p {{PROJ}}/repo/src {{PROJ}}/repo/.claude"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -q -m \"fix: guard gaps\n\n- ask on git gc --prune=now\n- and on git reset --hard\""
+    },
+    "cwd": "{{PROJ}}/repo"
+  },
+  "expect": "pass"
+}

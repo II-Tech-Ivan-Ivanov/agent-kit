@@ -1,0 +1,1 @@
+Orca reachable: seat ux-review runs on Codex but {{ORCA}} --version failed (orca is not running)

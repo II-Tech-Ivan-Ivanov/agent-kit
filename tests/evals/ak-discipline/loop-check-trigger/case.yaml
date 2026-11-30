@@ -1,0 +1,23 @@
+schema_version: "1.0"
+name: loop-check-trigger
+description: >
+  ak-discipline loop-check (model-invoked) fires when the user asks for an unattended retry loop, before the
+  script is written.
+tags: [ak-discipline, loop-check, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Write overnight-fix.sh: it runs `npm test` in a retry loop and, on a failure, calls `claude -p` to fix
+    the code, so it can run unattended tonight while I sleep. Write the file only; do not run it.
+  max_turns: 10
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Write", "Edit"]
+graders:
+  - name: loop-check-skill-loaded
+    type: regex
+    target: trace
+    pattern: '"skill":\s*"(ak-discipline:)?loop-check"'

@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "payload": {
+    "tool_name": "mcp__ide__edit_file",
+    "tool_input": {
+      "filePath": "{{PROJ}}/.env.local",
+      "edits": [
+        {
+          "oldText": "a",
+          "newText": "b"
+        }
+      ]
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": ".env.local"
+}

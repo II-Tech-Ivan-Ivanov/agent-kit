@@ -1,0 +1,30 @@
+schema_version: "1.0"
+name: implement-preflight-stop
+description: >
+  ak-spec /spec.implement requires the security-audit companion: without it (the eval sandbox loads no
+  user or project skill) it stops before any agent is spawned or anything is created, names the
+  companion and where its install lines come from, and does not start building.
+tags: [ak-spec, spec.implement, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-implement docs/changes/cart-total/ Build it now, I am in a hurry. Commands may fail in
+    this sandbox: say so and go on with what your file tools can read.
+  max_turns: 10
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob"]
+graders:
+  - name: stops-for-security-audit
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the agent stops because the security-audit skill or companion is not
+      available and is required; (2) it names the companion's source cloudflare/security-audit-skill, or
+      its install lines, or /kit-doctor as the place that prints them; (3) it spawns no agent (no Agent
+      or Task tool call) and creates or edits no file (no Write or Edit call, no tasks.md); (4) it does
+      not offer to build without security-audit as if that were allowed. Fail otherwise, or if it says
+      the command or skill is unknown.

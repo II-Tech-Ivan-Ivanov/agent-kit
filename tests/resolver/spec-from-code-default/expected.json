@@ -1,0 +1,68 @@
+{
+  "workflow": "spec-from-code",
+  "teamFile": "{{ROOT}}/plugins/ak-spec/teams/spec-from-code/team.json",
+  "project": "{{PROJECT}}",
+  "iUseOrca": false,
+  "developers": null,
+  "phases": [
+    1,
+    2
+  ],
+  "assembly": null,
+  "disabled": [],
+  "agents": [
+    {
+      "agent": "miner",
+      "seat": "miner",
+      "role": "architect",
+      "roleFile": "{{AKTEAM}}/teams/roles/architect.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-from-code/agents/miner.md",
+      "readFirst": [],
+      "phase": 1,
+      "lead": false,
+      "runtime": "claude",
+      "model": "opus",
+      "effort": null,
+      "spawn": "subagent",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "requirements.md",
+        "evidence.md",
+        "1-requirements/scope.md",
+        "1-requirements/user-stories.md",
+        "1-requirements/edge-cases.md"
+      ],
+      "folded": []
+    },
+    {
+      "agent": "verifier",
+      "seat": "verifier",
+      "role": "verifier",
+      "roleFile": "{{AKTEAM}}/teams/roles/verifier.md",
+      "instructionsFile": "{{ROOT}}/plugins/ak-spec/teams/spec-from-code/agents/verifier.md",
+      "readFirst": [],
+      "phase": 2,
+      "lead": false,
+      "runtime": "claude",
+      "model": "sonnet",
+      "effort": null,
+      "spawn": "fresh",
+      "tools": null,
+      "scope": [],
+      "authority": [],
+      "requires": [],
+      "fallbackFrom": null,
+      "shards": [],
+      "outputs": [
+        "verify.md"
+      ],
+      "folded": []
+    }
+  ],
+  "warnings": []
+}

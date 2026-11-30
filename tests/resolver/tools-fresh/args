@@ -1,0 +1,4 @@
+--set
+ux-review.spawn=fresh
+--set
+ux-review.tools=["Read","Bash"]

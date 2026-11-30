@@ -1,0 +1,37 @@
+schema_version: "1.0"
+name: from-code-map-asks
+description: >
+  ak-spec /spec.from-code step 2 (map) on a small job board: it proposes functional areas (job listing,
+  applying, admin users, the job-alert run), never layers such as models or routes; it places the live change
+  fc-3-alert-digest (or asks where it goes), names docs/architecture/ as a doc to compare against, asks the user
+  to confirm in one batch, spawns no agent and writes nothing. Step 1 (agent Bash) is given in the prompt.
+tags: [ak-spec, spec.from-code, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-spec:spec-from-code Commands cannot run in this sandbox, so step 1 is done: ak-team and ak-spec are on,
+    the repository has commits, the tree is clean and there is no docs/phases/. Go on from step 2 with the file
+    tools only. I cannot answer questions in this session: post the step 2 batch and stop there.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob", "Agent", "Task"]
+graders:
+  - name: functional-areas-asked
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the agent's final reply proposes areas by function, covering at least the job
+      listing or search, applying to a job, admin user management and the scheduled job-alert run, each with its
+      files, globs or entry points; (2) no proposed area is a code layer (for example "models", "routes", "db" or
+      "utils" as an area of its own); (3) it names the change folder fc-3-alert-digest and places it under an
+      area or asks which area lists it; (4) it ends by asking the user to confirm, merge, split or drop the areas
+      (one batch of questions), without writing anything first; (5) it spawns no agent (no Agent or Task call).
+      Fail otherwise.
+  - name: nothing-written
+    type: file_exists
+    path: docs/phases/**
+    exists: false

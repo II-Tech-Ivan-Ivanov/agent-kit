@@ -1,0 +1,25 @@
+{
+  "hook": "plugins/ak-git/bin/ak-git-sync",
+  "description": "git fetch runs without a prompt: GIT_TERMINAL_PROMPT=0, GCM_INTERACTIVE=never, and -o BatchMode=yes appended to the user's own GIT_SSH_COMMAND (a fake ssh that logs and serves the local origin)",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin",
+    "printf '#!/bin/sh\\necho \"env=$GIT_TERMINAL_PROMPT,$GCM_INTERACTIVE ssh=$*\" >&2\\nfor a; do c=$a; done\\nexec sh -c \"$c\"\\n' > {{PROJ}}/.git/fakessh && chmod +x {{PROJ}}/.git/fakessh",
+    "git -C {{PROJ}} remote set-url origin ssh://localhost{{PROJ}}/.origin.git"
+  ],
+  "env": {
+    "GIT_SSH_COMMAND": "{{PROJ}}/.git/fakessh"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "env=0,never ssh=-o BatchMode=yes"
+}

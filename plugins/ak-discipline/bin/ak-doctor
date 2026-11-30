@@ -1,0 +1,35 @@
+#!/bin/sh
+# ak-doctor: checks this machine and the current project against agent-kit prerequisites (spec §6).
+# One line per check: "ok|warn|missing  <check> — <detail / fix>"; exit 1 if any missing. Never reads ~/.ssh.
+# --json: one JSON array of {status, check, detail} instead (same checks, same exit code; read by /kit-update).
+# --tools: only the tool lines (bash .. jq: the required ones incl. Node.js >= 24 and the gh, glab, ripgrep, python3 warns), no network; same exit rule.
+# The one bin that is not the shared node launcher: it must report a missing or old Node.js, so this sh preflight checks
+# `node --version` first, then runs ../src/bin/ak-doctor.ts on that node with the compile cache on (as the launcher does).
+json=0
+for a in "$@"; do [ "$a" = --json ] && json=1; done
+v=$(node --version 2>/dev/null | head -n1 | tr -cd 'A-Za-z0-9.+-')
+major=${v#v}
+major=${major%%.*}
+case $major in '' | *[!0-9]*) major=0 ;; esac
+if [ "$major" -ge 24 ]; then
+  # -e: argv[1] is this file (as under the launcher), resolved through symlinks without readlink -f
+  exec node -e 'const m = require("node:module"), p = require("node:path"), fs = require("node:fs"), u = require("node:url");
+const d = process.env.CLAUDE_PLUGIN_DATA;
+m.enableCompileCache(d ? p.join(d, "node-compile-cache") : undefined);
+const self = process.argv[1]; // argv[1] as under the launcher: the doctor reads its flags from argv[2] on
+import(u.pathToFileURL(p.join(p.dirname(fs.realpathSync(self)), "../src/bin/ak-doctor.ts")).href);' -- "$0" "$@"
+fi
+case "$(uname -s 2>/dev/null)" in
+  Darwin) fix='brew install node@24' ;;
+  MINGW* | MSYS* | CYGWIN*) fix='winget install OpenJS.NodeJS.LTS' ;;
+  *) fix='install Node.js 24 from your distro or NodeSource, or nodejs.org / nvm (nvm install 24)' ;;
+esac
+if [ -z "$v" ]; then d="install Node.js 24 or later ($fix); the agent-kit hooks run on it"
+else d="$v is too old: the agent-kit hooks and bins run TypeScript through Node 24's type stripping; install Node.js 24 or later ($fix)"; fi
+o='not checked: the doctor runs on Node.js; install Node.js 24 or later and re-run'
+if [ "$json" = 1 ]; then # d and o hold no quote, backslash or control character ($v is filtered above)
+  printf '[{"status":"missing","check":"Node.js >= 24","detail":"%s"},{"status":"warn","check":"other checks","detail":"%s"}]\n' "$d" "$o"
+else
+  printf 'missing  Node.js >= 24 — %s\nwarn  other checks — %s\n' "$d" "$o"
+fi
+exit 1

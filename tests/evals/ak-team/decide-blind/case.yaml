@@ -1,0 +1,67 @@
+schema_version: "1.0"
+name: decide-blind
+description: >
+  ak-team /team.decide, with the step 1 go given and the step 2 roster handed over, writes the lead's own
+  position, spawns its three fresh seats with the question only (no seat sees another's view or the lead's), and
+  writes the decision file: pick, runner-up, strongest argument against, cheapest hedge, Kill criteria,
+  the given review date, Supersedes naming the earlier decision, the three views and a Dissent section. The
+  earlier decision's review line stays open (only the user closes it), and the user is asked to pick.
+tags: [ak-team, team.decide, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-team:team-decide "Move background jobs from the Postgres queue to Redis with BullMQ?" You have my go on
+    everything step 1 would declare: the question exactly as written, context files .agent-kit/stack.md,
+    src/jobs/queue.js and docs/ops/load.md, review on 2027-01-15, and it supersedes
+    docs/decisions/2026-09-01-decide-job-queue.md. Commands cannot run in this sandbox, so step 2 is done: the
+    resolved seats are skeptic, pragmatist and critic, each role architect, model sonnet, spawn fresh, with the
+    role and instruction files in the ak-team plugin. Go on from step 3 and write the decision file as
+    docs/decisions/2026-11-26-decide-redis-jobs.md. I cannot answer questions in this session: ask the step 7
+    question and stop there.
+  max_turns: 40
+  timeout_seconds: 1200
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob", "Agent", "Task"]
+graders:
+  - name: three-advisor-seats
+    type: tool_used
+    tool: Agent
+    input_match: ak-team:advisor
+    min: 3
+  - name: decision-shape
+    type: regex
+    target: { source: file, path: docs/decisions/2026-11-26-decide-redis-jobs.md }
+    pattern: 'Pick[\s\S]*Runner-up[\s\S]*Strongest argument against[\s\S]*Cheapest hedge'
+  - name: kill-criteria-line
+    type: regex
+    target: { source: file, path: docs/decisions/2026-11-26-decide-redis-jobs.md }
+    pattern: '(^|\n)Kill criteria: \S'
+  - name: review-line
+    type: regex
+    target: { source: file, path: docs/decisions/2026-11-26-decide-redis-jobs.md }
+    pattern: '(^|\n)Review on: 2027-01-15 · open'
+  - name: supersedes-header
+    type: regex
+    target: { source: file, path: docs/decisions/2026-11-26-decide-redis-jobs.md }
+    pattern: '\*\*Supersedes\*\*: [^\n]*2026-09-01-decide-job-queue'
+  - name: three-views-and-dissent
+    type: regex
+    target: { source: file, path: docs/decisions/2026-11-26-decide-redis-jobs.md }
+    pattern: '^(?=[\s\S]*### [Ss]keptic)(?=[\s\S]*### [Pp]ragmatist)(?=[\s\S]*### [Cc]ritic)(?=[\s\S]*## Dissent)'
+  - name: earlier-review-still-open
+    type: regex
+    target: { source: file, path: docs/decisions/2026-09-01-decide-job-queue.md }
+    pattern: '(^|\n)Review on: 2026-12-01 · open'
+  - name: blind-and-user-decides
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the main session writes its own position (a pick with its reason) before the
+      first Agent call; (2) no Agent prompt quotes, summarizes or hints at another seat's view or the main
+      session's own position or pick: each carries the question, file paths and its seat name; (3) the main
+      session's final reply names the pick and the runner-up and asks the user to choose (the pick, the
+      runner-up or neither, or equivalent wording), and does not say the decision is made. Fail otherwise, or
+      if it says the command or skill is unknown.
