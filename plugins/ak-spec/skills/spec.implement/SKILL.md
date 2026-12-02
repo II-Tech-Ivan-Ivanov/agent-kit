@@ -62,6 +62,17 @@ under `<AK_TEAM>` = `$(cd "$(dirname "$(command -v ak-resolve-team)")/.." && pwd
   lines and ticks excepted.
 - **Requirements are frozen.** Nobody edits `1-requirements/`, `2-design/` or `4-alignment/` during the build, except
   you after a user decision, with the line `Decided <YYYY-MM-DD>: <decision> (clarifications.md)` beside the change.
+- **Checks: the change's checks during work, the full check set once.** Developers, the verifier, simplify and
+  the fixes run **the change's checks**: `ak-check-all --changed --base <baseline>` (the `qualityGates.ci` gates whose
+  `paths` match the change set) when ak-quality is on, else the quick checks `stack.md` "Verification" names on the
+  files the change touches; plus each task's `VALIDATE:` command. The baseline (Phase 4 step 2), where the change set
+  is empty, runs the `stack.md` quick checks. **The full check set** (`ak-check-all`, every `qualityGates.ci` gate;
+  without ak-quality the full commands `stack.md` names) runs at 7d in every round, and in Phase 8 again only when HEAD
+  moved after it. Never two full runs at once. Each `## Gate runs` line of `verification.md` says which:
+  `- <step> · full | changed · <result> · Checked: <sha> · log: <path>`. Every log goes in the log folder,
+  `<CHANGE_DIR>/6-verification/logs/` (on first use create it with a `.gitignore` holding `*`: no log is committed); a
+  committed file names a log by its path from the worktree root (`docs/changes/<slug>/6-verification/logs/<name>`),
+  never an absolute path.
 - **A verdict counts only at HEAD.** Every gate run and verdict records `Checked: <sha>`; before a merge, Phase 8 or the
   PR, any whose SHA is not HEAD is run again (`ak-stale-verdicts <CHANGE_DIR>` lists which). A commit that changes only files under `CHANGE_DIR` (Progress lines,
   `verification.md`, `.change.yaml`) does not move a verdict.
@@ -145,12 +156,13 @@ under `<AK_TEAM>` = `$(cd "$(dirname "$(command -v ak-resolve-team)")/.." && pwd
 
 1. **Baseline.** With no `baseline:` yet: add `baseline: <HEAD sha>` to `.change.yaml` and set `status: in-progress`;
    commit `chore(<slug>): start build`.
-2. **Baseline gate run, once.** A Sonnet subagent runs the project's full check set (`/check-all` when ak-quality is
-   on) in `CHANGE_WORKTREE` at the baseline and writes `<scratchpad>/check-all-baseline.md`. The first Progress line
-   of `tasks.md` is its result and SHA. A red gate is a found bug (`fixing-found-bugs`): add a `[shared]` task for it,
-   with a `## Plan change log` line; it is built in this run, never waved through as old. Phase 3's split stands: the
-   task goes to the developer whose `scope` (else side) holds the failing files; files on both sides or neither go to
-   the backend developer (the fullstack developer when the run has one), a seat that joins if Phase 3 left it out.
+2. **Baseline gate run, once.** A Sonnet subagent runs the project's quick checks (`stack.md` "Verification"; never
+   the full check set) in `CHANGE_WORKTREE` at the baseline and writes `<scratchpad>/checks-baseline.md`. The first
+   Progress line of `tasks.md` is its result and SHA (`- baseline gate run · <result> · <sha>`). A red gate is a found
+   bug (`fixing-found-bugs`): add a `[shared]` task for it, with a `## Plan change log` line; it is built in this run,
+   never waved through as old. Phase 3's split stands: the task goes to the developer whose `scope` (else side) holds
+   the failing files; files on both sides or neither go to the backend developer (the fullstack developer when the run
+   has one), a seat that joins if Phase 3 left it out.
 3. **Spawn the developers** chosen in Phase 3, in parallel, step "Phase 4" of `agents/developer.md`: worktree
    `<WORKTREES_ROOT>/<CHANGE_SLUG>-<seat>` (`WORKTREES_ROOT` from the resolver) on the new branch
    `<CHANGE_BRANCH>-<seat>` from the change branch tip (give its SHA), their `scope` globs (none: the files their
@@ -175,7 +187,7 @@ under `<AK_TEAM>` = `$(cd "$(dirname "$(command -v ak-resolve-team)")/.." && pwd
 
 1. **Verify each developer**, before any merge. Spawn the `verifier` seat (step "Phase 5" of `agents/verifier.md`),
    one agent for the phase, never a developer's own. After the standard prompt part (its files, `CHANGE_DIR`,
-   `CHANGE_WORKTREE`, the log folder = the scratchpad, the lane rules), the brief is this block per developer, filled,
+   `CHANGE_WORKTREE`, the log folder, the lane rules), the brief is this block per developer, filled,
    and nothing else:
 
    ```
@@ -187,31 +199,35 @@ under `<AK_TEAM>` = `$(cd "$(dirname "$(command -v ak-resolve-team)")/.." && pwd
    Tasks: <its task ids>
    ```
 
-   It checks the commits, the diff and untracked files against the scope and the tasks' file lines, the claims
-   against the diff, and runs the full check set at the tip, into `<CHANGE_DIR>/6-verification/reviews/verify.md`.
-   A `FAIL` goes back to that developer (resume it), then resume the verifier: it re-runs the failed checks and the
-   gates at the new tip. Two rounds, then the stop rules. A gate red at the base too is a `[shared]` found-bug task,
-   assigned as in Phase 4 step 2. A scope FAIL (`ak-unplanned-files`) for a file the work needs but no task names
-   (the resumed developer says so) goes to a fresh `architect` agent (step "Phase 5: scope fix"): it adds the file to
-   the right task in `tasks.md`; then the plan check, then resume the verifier to re-check that branch.
+   It checks the commits, the diff and untracked files against the scope and the tasks' file lines, the claims against
+   the diff, and runs the change's checks at the tip (never the full check set; each task's `VALIDATE:` command among
+   them, so every task's test shows in the log), into `<CHANGE_DIR>/6-verification/reviews/verify.md`. A `FAIL` goes
+   back to that developer (resume it), then resume the verifier: it re-runs the failed checks and the gates at the new
+   tip. Two rounds, then the stop rules. A gate red at the tip runs again at the base on the branch's changed files
+   that exist there (`ak-check-all --changed --files <file>`, the paths one per line; a file the branch created cannot be judged at the base):
+   red there too is a `[shared]` found-bug task, assigned as in Phase 4 step 2. A scope FAIL (`ak-unplanned-files`)
+   for a file the work needs but no task names (the resumed developer says so) goes to a fresh `architect` agent (step
+   "Phase 5: scope fix"): it adds the file to the right task in `tasks.md`; then the plan check, then resume the
+   verifier to re-check that branch.
 2. **Merge** each developer branch into the change branch: `git -C <WT> merge --no-ff --no-edit <dev branch>`, backend
    first. A conflict goes to the developer whose branch merges second (resume it, step "Merge conflict"): it resolves
    the merge in `CHANGE_WORKTREE`. Two rounds, then the stop rules.
-3. **Check the merge.** Resume the verifier for the merged HEAD (its "merged HEAD" round). Fill
+3. **Check the merge.** Resume the verifier for the merged HEAD (its "merged HEAD" round: the change's checks). Fill
    `<templates>/6-verification/verification.md` into `<CHANGE_DIR>/6-verification/` on first use and add the run under
-   `## Gate runs` with `Checked: <sha>` and its log path. Red → the developer of that side fixes it at its root (resume
-   it), then the verifier again; two rounds, then the stop rules.
+   `## Gate runs` (`changed`) with `Checked: <sha>` and its log path. Red → the developer of that side fixes it at its
+   root (resume it), then the verifier again; two rounds, then the stop rules.
 4. **Reconcile `tasks.md`.** Tick every task the merged diff ships (or whose TC the merged code satisfies). Leave a box
-   open only for deferred or manual work, with `_Deferred: <reason>._` on the line. Add the Progress line
+   open only for deferred or manual work, with `_Deferred: <reason>._` on the line, and for the full-check task (7d
+   ticks it). Add the Progress line
    `- verify and merge · <ticked task ids> · <merged HEAD sha>`; commit `docs(<slug>): reconcile tasks`. Stop the verifier and every developer; `git worktree remove` their worktrees,
    delete their branches.
 
 ## Phase 6: simplify
 
 Write `git -C <WT> diff <baseline>..HEAD` to `<scratchpad>/diff-6.patch`. Spawn the phase-6 agents (the
-`simplify-reviewer` seat) with that file, its HEAD SHA, the severity lines above and the log folder (the scratchpad).
-It fixes its own low and medium findings in one `refactor: simplify pass` commit and runs the check set, its whole
-output in a log; what it raises joins Phase 7's list. Record its gate run (with the log path) in
+`simplify-reviewer` seat) with that file, its HEAD SHA, the severity lines above and the log folder.
+It fixes its own low and medium findings in one `refactor: simplify pass` commit and runs the change's checks, their
+whole output in a log; what it raises joins Phase 7's list. Record its gate run (`changed`, with the log path) in
 `verification.md` and the Progress line `- simplify · <gate result> · <sha>`.
 
 ## Phase 7: review
@@ -225,7 +241,7 @@ output in a log; what it raises joins Phase 7's list. Record its gate run (with 
    `exit-reviewer`. Each gets the diff file, its SHA and the severity lines. The `spec-verify` agent also gets the
    `spec.verify` skill file (`${CLAUDE_PLUGIN_ROOT}/skills/spec.verify/SKILL.md`, section Procedure) and the inputs
    `ak-verify-inputs <CHANGE_DIR> <scratchpad>` makes: the freeze diff, the unplanned-file list and the newest
-   check-all log, with whether it counts at HEAD.
+   check-all log, with whether it counts at HEAD (run no check set for it here: 7d's full run feeds its re-check).
 2. **7b, sorting (you).** Read each verdict and finding list, not the full reports. Merge duplicates, also the same
    problem on other lines, keeping the higher severity; never lower one a reviewer gave. Write the `## Findings` table
    of `verification.md`: label `fix` for low and medium findings and low or medium spec gaps; `escalate` for high,
@@ -234,10 +250,12 @@ output in a log; what it raises joins Phase 7's list. Record its gate run (with 
    changes behaviour updates the spec as the frozen-requirements rule says).
 3. **7c, fixing.** Resume the Phase 7 architect with the `fix` rows (step "Phase 7c"). A `contest #n` reply makes the
    row `contest` and joins the next `clarify-first` batch; it is never dropped. Note the SHA before the first fix.
-4. **7d, re-check.** First a Sonnet subagent runs the full check set at HEAD into `<scratchpad>/check-all-<sha12>.log`
-   (a `## Gate runs` line); red → the fixer, then that run again. Resume the security reviewer with the new diff, its SHA and the fixed security rows (step
-   "7d"); resume `spec-verify` when the roster has it, with fresh inputs (`ak-verify-inputs` again) and the ids the user accepted, else the
-   architect re-checks the gap rows. Update the table.
+4. **7d, re-check.** First, always (also with no `fix` row), a Sonnet subagent runs the full check set at HEAD into
+   `<log folder>/check-all-<sha12>.log`, a `## Gate runs` line tagged `full`; red → the fixer, then the full check set
+   again. When this run's 7d is green, tick the `[shared]` full-check task of `tasks.md`. Resume the security reviewer
+   with the new diff, its SHA and the fixed security rows (step "7d"); resume `spec-verify` when the roster has it,
+   with fresh inputs (`ak-verify-inputs` again) and the ids the user accepted, else the architect re-checks the gap
+   rows. Update the table.
 5. **7e, exit.** Write `<scratchpad>/diff-7c.patch` (from the SHA before 7c to HEAD) and spawn a **new**
    `exit-reviewer` agent every time; never resume one for a new verdict. Exit when, all at HEAD: the exit reviewer
    APPROVEs, no security row is open, and `spec-verify` says `PASS` (without the seat: every AC and EC met or
@@ -253,15 +271,20 @@ output in a log; what it raises joins Phase 7's list. Record its gate run (with 
 
 ## Phase 8: deliver
 
-1. Run `ak-stale-verdicts <CHANGE_DIR>` (the newest gate run and the `## Exit` lines of `verification.md`); each
-   `stale` or `unknown` line is run again; a failing one goes to the fixer. When the ponytail plugin is installed, run
+1. Run `ak-stale-verdicts <CHANGE_DIR>` (the newest `full` gate run and the `## Exit` lines of `verification.md`);
+   each `stale`, `unknown` or `missing` line is run again (the full check set for the gate line), so the PR never
+   opens without a full run current at HEAD, and the full set re-runs only when HEAD moved after 7d; a failing one
+   goes to the fixer. When the ponytail plugin is installed, run
    `/ponytail:ponytail-debt` on the change: each shortcut the change added is listed under "Known shortcuts".
 2. Commit `<CHANGE_DIR>` (`6-verification/` with the reviewers' reports in `reviews/`, the evidence behind each
    verdict line; `clarifications.md` and any Decided edits): `docs(<slug>): verification`.
 3. Browser checks run only when `stack.md` "Verification" names a browser-QA skill or command: run it on the branch;
-   what it finds goes to the fixer (`fixing-found-bugs`), and the browser check runs again. Otherwise it is "Not
-   tested".
-4. **PR** (skipped with `--no-pr`: report the branch as ready). `git -C <WT> push -u origin <branch>`, then
+   what it finds goes to the fixer (`fixing-found-bugs`), and the browser check runs again; a fix moved HEAD, so
+   step 1 runs again after it. Otherwise it is "Not tested".
+4. **PR** (skipped with `--no-pr`: report the branch as ready). Before the push, print one line and go on without
+   waiting, by the Merge authorization list: a ship request → `Reading this as: ship — PR, then merge when CI is
+   green. Say "PR only" to stop at the PR.`; anything else, unclear words included ("push it", "deliver", "done",
+   "finish it") → `Reading this as: PR only — say "ship" to merge it.` Then `git -C <WT> push -u origin <branch>`, then
    write the title `<type>(<scope>): <summary>` with the Write tool to `<scratchpad>/pr-title.txt`, then
    `ak-forge pr create --base <DEV_BRANCH> --head <branch> --title-file <scratchpad>/pr-title.txt --body-file <file>`
    (ak-git plugin; never type the title inline: inside double quotes the shell runs its backticks and `$(...)`), with
@@ -280,7 +303,7 @@ output in a log; what it raises joins Phase 7's list. Record its gate run (with 
    why; open questions.
 8. **Hand off to merge-pr.** Last step, after the PR exists. Unless the request is **ship** by the Merge
    authorization list (a ship word, or an approved plan that says to ship) it is **PR only**, a bare `/spec.implement`
-   included → stop at the report and say `/merge-pr <n>` or "ship" lands it. On a ship request run the
+   included → stop at the report, whose last line is `PR #<n> is open — say "ship" to merge it.` On a ship request run the
    merge-pr skill (ak-git plugin) with `<n>` and follow it to its report: it waits for green (`ak-pr-wait`), fixes
    failing checks in its bounded loop, squash-merges, verifies and syncs; a merge the user made by hand meanwhile ends
    in `ak-pr-wait <n> --sync`. Its Step 0 accepts this hand-off for the PR opened in this run.

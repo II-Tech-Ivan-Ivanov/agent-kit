@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "S=-1; kill -9 $S"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "description": "A process group set on the line resolves: -1 after the signal is every process and asks. No sweep: cd-same-dir joins the assignment to the cd by &&, so $S stays computed (still an ask, with another reason).",
+  "sweep": false,
+  "reasonContains": "every process"
+}

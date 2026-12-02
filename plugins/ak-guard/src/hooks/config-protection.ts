@@ -5,34 +5,24 @@
 
 import * as fs from "node:fs";
 import {
-  CS,
-  Q,
-  SP,
-  TMP,
-  U,
   abspath,
   akConfig,
   ask,
   at,
-  bashLines,
-  bashPaths,
-  bashSrc,
   configDir,
   fsPath,
   git,
   globRe,
-  grepE,
   homeDir,
   hookSwitch,
   normpath,
-  realpath,
-  scratch,
   shellPwd,
   text,
   truthy,
   type Payload,
   type Result,
 } from "../lib.ts";
+import { cmdName, paths, read, realpath, scratch, TMP } from "../shell.ts";
 
 const WHY = "Only the user turns agent-kit guards off or loosens them; confirm this change is theirs.";
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -148,47 +138,38 @@ export default function configProtection(p: Payload): Result | undefined {
     for (const glob of globs) {
       if (globRe(glob, strict).test(glob.includes("/") ? rel : base)) {
         return ask(
-          `[config-protection] Editing quality-gate config \`${base}\` (protected by \`${glob}\`). If a check is failing, fix the source code — do not loosen the gate. Confirm this config change is genuinely intended. (The user can switch this check off with HOOK_CONFIG_PROTECTION=off.)`,
+          `[config-protection] Editing quality-gate config \`${base}\` (protected by \`${glob}\`). If a check is failing, fix the source code — do not loosen the gate. Confirm this config change is genuinely intended.`,
         );
       }
     }
   };
 
   if (tool === "Bash") {
-    const src = bashSrc(text(at(p.tool_input, "command")));
+    const runs = read(text(at(p.tool_input, "command")), start).runs;
     // A write into a temp dir (an agent's throwaway test project) passes, unless the command makes a
     // symlink, which can lead from there anywhere.
     const top = git(["-C", start, "rev-parse", "--show-toplevel"]);
     const own = top.status === 0 ? top.stdout.replace(/\n+$/, "") : start;
-    const tmpOk = !grepE(src, /(^|[^A-Za-z0-9_.-])ln\s/);
-    const paths = bashPaths(src);
-    // A line that links into the project and writes anywhere may write a guard file through the link.
-    if (!tmpOk && paths.some((l) => l.startsWith("w"))) {
+    const links = runs.filter((r) => cmdName(r) === "ln");
+    // /dev/null takes output and keeps nothing: no write.
+    const written = paths(runs).filter(([k, f]) => k === "w" && f !== "/dev/null");
+    // A command that links into the project and writes anywhere may write a guard file through the link.
+    if (written.length) {
       const o = realpath(own) ?? "";
-      for (const line of bashLines(src)) {
-        const tab = line.indexOf("\t");
-        const d = line.slice(0, tab);
-        const t = line.slice(tab + 1).trim().split(/\s+/);
-        let i = 0;
-        while (i < t.length && /^([A-Za-z_][A-Za-z0-9_]*=.*|sudo|command|env|exec)$/.test(t[i])) i++;
-        if ((t[i] ?? "").replace(/^.*\//, "") !== "ln") continue;
-        for (let p of t.slice(i + 1).filter((w) => w !== "" && !w.startsWith("-"))) {
-          if (p.startsWith(TMP)) continue;
-          if (!p.startsWith("/")) p = `${d ? `${d}/` : ""}${p}`;
-          if (/[$`]/.test(p) || p.includes(Q) || p.includes(CS) || p.includes(U)) p = "";
-          p = realpath(abspath(p.replaceAll(SP, " "), start)) ?? "";
-          if (p && p !== o && !p.startsWith(`${o}/`)) continue;
+      for (const r of links) {
+        for (const y of r.w.slice(r.w.findIndex((x) => /(^|\/)ln$/.test(x.v)) + 1)) {
+          if (y.v.startsWith("-") || y.v.startsWith(TMP)) continue;
+          // an operand it cannot resolve asks as "an unresolved path" (not as the project root it would read as)
+          const f = y.x ? "" : (realpath(abspath(y.v.startsWith("/") || r.dir === undefined ? y.v : `${r.dir}/${y.v}`, start)) ?? "");
+          if (f && f !== o && !f.startsWith(`${o}/`)) continue;
           return ask(
-            `[config-protection] A shell command makes a link to \`${p || "an unresolved path"}\` in this project and writes a file; through the link the write can reach agent-kit hook switches or guard config. ${WHY}`,
+            `[config-protection] A shell command makes a link to \`${f || "an unresolved path"}\` in this project and writes a file; through the link the write can reach agent-kit hook switches or guard config. ${WHY}`,
           );
         }
       }
     }
-    for (const line of paths) {
-      const tab = line.indexOf("\t");
-      if (line.slice(0, tab) !== "w") continue;
-      let path = line.slice(tab + 1);
-      if (tmpOk && scratch(path, own)) continue;
+    for (let [, path] of written) {
+      if (!links.length && scratch(path, own)) continue;
       path = abspath(path, start);
       if (guardFile(path)) {
         return ask(`[config-protection] A shell command writes \`${path}\`, which holds agent-kit hook switches or guard config. ${WHY}`);

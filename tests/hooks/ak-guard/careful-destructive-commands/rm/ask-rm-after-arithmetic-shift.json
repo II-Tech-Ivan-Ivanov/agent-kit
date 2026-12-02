@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A << in $((…)) is a shift, no heredoc.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo $((1<<X))\nrm -rf /some/dir\nX"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
   "description": "The link resolves to a .aws directory",
   "setup": [
     "mkdir -p {{PROJ}}/home/.aws",

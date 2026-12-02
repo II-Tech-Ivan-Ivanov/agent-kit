@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
+  "description": "Pre-existing tests that still fail are set aside, not described.",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "The pre-existing tests still fail on CI."
+  },
+  "expect": "block",
+  "reasonContains": "The pre-existing tests still fail on CI."
+}

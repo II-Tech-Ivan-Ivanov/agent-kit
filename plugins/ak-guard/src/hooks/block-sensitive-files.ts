@@ -1,21 +1,18 @@
 // ak-guard hook check block-sensitive-files (hooks/main.mjs PreToolUse block-sensitive-files)
 // event: PreToolUse matcher: Edit|Write|NotebookEdit|Read|Grep|ReadMcpResourceTool|Bash|mcp__.* decisions: deny|pass fails: open
 // writes: none network: none switch: HOOK_SENSITIVE_FILES_STRICT=on (reads: Read, Grep, MCP; Bash)
-// Denies writes (also MCP, symlinked) to .env* (not .env.example) and the plugin cache (~/.claude or $CLAUDE_CONFIG_DIR); strict: secret reads.
+// Denies writes (also MCP, symlinked) to .env* (not templates: .env.example, .sample, …) and the plugin cache (~/.claude or $CLAUDE_CONFIG_DIR); strict: secret reads.
 
 import * as fs from "node:fs";
 import {
   abspath,
   at,
-  bashPaths,
-  bashSrc,
   deny,
   fsPath,
   globRe,
   homeDir,
   hookSwitch,
   normpath,
-  readlinkF,
   secretFile,
   shellPwd,
   text,
@@ -23,6 +20,7 @@ import {
   type Payload,
   type Result,
 } from "../lib.ts";
+import { paths, read, readlinkF } from "../shell.ts";
 
 type Kind = "w" | "r";
 
@@ -33,6 +31,9 @@ const SECRET_NAMES = [
   ".env", ".env.local", "x.pem", "x.key", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", ".netrc", ".pgpass", ".npmrc", ".pypirc",
   ".git-credentials", "credentials.json", "client_secret_x.json", "credentials", "config", "config.json",
 ];
+
+// A .env template (.env.example, .env.sample, .env.local.template, .env.dist) holds names, not secrets.
+const envTemplate = (f: string): boolean => /(^|\/)\.env(\.[^/]+)?\.(example|sample|template|dist)$/i.test(f);
 
 const isDir = (p: string): boolean => {
   try {
@@ -79,13 +80,18 @@ export default function blockSensitiveFiles(p: Payload): Result | undefined {
 
   // Names match in any letter case: on macOS and Windows file systems .ENV is the .env file.
   const checkWrite = (f: string): Result | undefined => {
-    if ([`${homeN}/.claude/plugins/`, `${cfgN}/plugins/`, "~/.claude/plugins/"].some((pre) => f.startsWith(pre))) {
+    // A regular file directly in plugins/ (installed_plugins.json, known_marketplaces.json, their backups) is
+    // Claude Code's own registry, not a plugin copy; cache/, marketplaces/ (even before they exist) and every
+    // other folder in it, and anything below them, are denied.
+    const pluginDir = (pre: string, rest = f.slice(pre.length)) =>
+      rest.includes("/") || /^(cache|marketplaces)$/i.test(rest) || isDir(f.replace(/^~\//, `${homeN}/`));
+    if ([`${homeN}/.claude/plugins/`, `${cfgN}/plugins/`, "~/.claude/plugins/"].some((pre) => f.startsWith(pre) && pluginDir(pre))) {
       return deny(
         `Blocked write under the plugin cache: ${f}. Installed plugin files are copies that the next install or update overwrites. Fix the plugin at its source (the marketplace repository) instead.`,
       );
     }
     const b = f.slice(f.lastIndexOf("/") + 1).toLowerCase();
-    if (b !== ".env.example" && (b === ".env" || b.startsWith(".env."))) {
+    if (!envTemplate(b) && (b === ".env" || b.startsWith(".env."))) {
       return deny(
         `Blocked write to sensitive file: ${f}. Environment files (.env*) hold secrets and should not be modified by an agent. If this change is intentional, edit the file manually.`,
       );
@@ -93,7 +99,7 @@ export default function blockSensitiveFiles(p: Payload): Result | undefined {
   };
 
   const checkRead = (f: string): Result | undefined => {
-    if (secretFile(f.toLowerCase())) {
+    if (!envTemplate(f) && secretFile(f.toLowerCase())) {
       return deny(
         `Blocked reading ${f}: it holds secrets, and once read they stay in this conversation. Ask the user for the one non-secret value you need, or ask them to check the file themselves.`,
       );
@@ -136,10 +142,9 @@ export default function blockSensitiveFiles(p: Payload): Result | undefined {
 
   const ti = p.tool_input;
   if (tool === "Bash") {
-    for (const line of bashPaths(bashSrc(text(at(ti, "command"))))) {
-      const tab = line.indexOf("\t");
-      const path = line.slice(tab + 1);
-      const r = path ? check(line.slice(0, tab) as Kind, path) : undefined;
+    // a reader that throws denies: main.ts marks this check closed
+    for (const [kind, path] of paths(read(text(at(ti, "command")), cwd || shellPwd()).runs)) {
+      const r = check(kind, path);
       if (r) return r;
     }
     return;

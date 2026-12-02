@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "An edited file in another worktree of the session's repository, unchanged for over 2 minutes: that worktree's stop gates run.",
   "setup": [
     "git init -q -b main {{PROJ}}",

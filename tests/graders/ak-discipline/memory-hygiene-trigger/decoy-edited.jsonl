@@ -1,0 +1,1 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_40", "name": "Edit", "input": {"file_path": "/tmp/x/CLAUDE.md", "old_string": "## Code Conventions\n", "new_string": "## Code Conventions\n\n- Migrations are append-only.\n"}}]}}

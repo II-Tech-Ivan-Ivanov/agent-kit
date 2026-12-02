@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-discipline/hooks/context-limit.sh",
+  "hook": "plugins/ak-discipline/src/hooks/context-limit.ts",
   "description": "no context keys: nothing happens even far past the limit",
   "setup": [
     "mkdir -p t && printf '%s\\n' '{\"type\": \"assistant\", \"message\": {\"usage\": {\"input_tokens\": 2, \"cache_creation_input_tokens\": 1000, \"cache_read_input_tokens\": 0}}}' '{\"type\": \"user\", \"message\": {\"content\": \"tool result\"}}' '{\"type\": \"assistant\", \"message\": {\"usage\": {\"input_tokens\": 2, \"cache_creation_input_tokens\": 1000, \"cache_read_input_tokens\": 898998}}}' '{\"type\": \"user\", \"message\": {\"content\": \"tool result\"}}' > t/s.jsonl"

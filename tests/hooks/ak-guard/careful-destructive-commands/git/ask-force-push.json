@@ -1,12 +1,13 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "payload": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "git push --force origin feat/x"
+      "command": "git push --force origin main"
     },
     "cwd": "{{PROJ}}"
   },
   "expect": "ask",
-  "reasonContains": "push --force"
+  "reasonContains": "push --force",
+  "sweep": true
 }

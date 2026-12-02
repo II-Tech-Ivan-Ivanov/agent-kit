@@ -1,6 +1,6 @@
 {
   "description": "Strict: a dangling symlink counts as existing (the Write creates its target)",
-  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "hook": "plugins/ak-guard/src/hooks/config-protection.ts",
   "setup": [
     "ln -s missing.json {{PROJ}}/tsconfig.json"
   ],

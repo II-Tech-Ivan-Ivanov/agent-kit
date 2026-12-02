@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "Quoted text inside an sh -c payload is text.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "sh -c 'echo \"git push -f is dangerous\"'"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "sweep": true
+}

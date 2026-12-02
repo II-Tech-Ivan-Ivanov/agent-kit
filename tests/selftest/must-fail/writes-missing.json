@@ -1,0 +1,15 @@
+{
+  "description": "hook did not write",
+  "hook": "plugins/selftest/src/hooks/toy-deny.ts",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ls"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "writes": [
+    "toy-note-<pid>"
+  ]
+}

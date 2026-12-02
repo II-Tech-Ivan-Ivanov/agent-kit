@@ -1,6 +1,6 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
-  "description": "Bash runs a backtick span inside double quotes.",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "Bash runs a backtick span inside double quotes. No sweep: swap-quotes makes it single-quoted text bash does not run.",
   "payload": {
     "tool_name": "Bash",
     "tool_input": {
@@ -9,5 +9,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "ask",
-  "reasonContains": "Recursive rm"
+  "reasonContains": "Recursive rm",
+  "sweep": false
 }

@@ -6,8 +6,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = process.argv[2] || new URL('../..', import.meta.url).pathname;
+const root = process.argv[2] || fileURLToPath(new URL('../..', import.meta.url));
 const src = readFileSync(join(root, 'plugins/ak-team/workflows/investigation-gather-engine.js'), 'utf8').replace(
   /^export const meta/m,
   'const meta'

@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "P=; pkill -f \"$P\""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "empty",
+  "description": "An empty pkill pattern matches every process: ask. No sweep: swap-quotes makes $P literal text.",
+  "sweep": false
+}

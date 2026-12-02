@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "An unresolved variable in an artifact path asks. No sweep: swap-quotes makes  a literal dir name below the project.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rm -rf \"$DIR/node_modules\" && npm ci"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": false
+}

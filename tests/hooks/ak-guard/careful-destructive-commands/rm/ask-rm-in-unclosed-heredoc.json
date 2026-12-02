@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A heredoc that never closes is read as code (fail safe).",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat <<EOF > f\nrm -rf /some/dir"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

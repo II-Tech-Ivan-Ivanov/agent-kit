@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "&& glued to -f.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git push -f&&echo ok"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "push --force",
+  "sweep": true
+}

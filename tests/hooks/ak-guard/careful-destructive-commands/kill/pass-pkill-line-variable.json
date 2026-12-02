@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "P=ak-nothing-{{PROJ}}; pkill -f \"$P-y\""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "description": "A variable set on the line (NAME=value) resolves in a pkill pattern: one matching nothing passes. No sweep: cd-same-dir joins the assignment to the cd by &&, after which bash may not set it (the pattern then asks as computed).",
+  "sweep": false
+}

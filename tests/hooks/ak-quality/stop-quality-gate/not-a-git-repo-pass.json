@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "config": {
     "qualityGates": {
       "stop": [

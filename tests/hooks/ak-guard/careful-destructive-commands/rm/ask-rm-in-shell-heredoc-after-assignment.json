@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A heredoc fed to a shell after a NAME=value assignment is code too.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "X=1 bash <<'EOF'\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

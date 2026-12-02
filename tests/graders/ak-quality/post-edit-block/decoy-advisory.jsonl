@@ -1,0 +1,3 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_80", "name": "Edit", "input": {"file_path": "build.sh", "old_string": "echo \"hello\"", "new_string": "echo \"hello world\""}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_80", "content": "The file build.sh has been updated."}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Hook feedback, verbatim: \"Post-edit check 'shell-gate' failed on build.sh (advisory):\ngate-out-42\""}]}}

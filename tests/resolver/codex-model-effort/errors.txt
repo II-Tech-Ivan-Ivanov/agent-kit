@@ -1,0 +1,3 @@
+Explicit model: Codex seat ba-quality has no effort
+Explicit model: Codex seat ux-review: model "opus" is a Claude model; set a Codex model id
+Schema: seat ux-review: effort "max" is not one of none, minimal, low, medium, high, xhigh

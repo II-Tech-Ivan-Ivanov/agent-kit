@@ -1,6 +1,6 @@
 {
   "description": "stdout must be empty or one JSON object, got: toy: stray debug line",
-  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "hook": "plugins/selftest/src/hooks/toy-deny.ts",
   "payload": {
     "hook_event_name": "PreToolUse",
     "tool_name": "Bash",

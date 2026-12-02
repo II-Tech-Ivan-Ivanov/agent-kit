@@ -1,7 +1,7 @@
 # Resolver tests
 
-`scripts/test-resolver.sh` runs `plugins/ak-team/bin/ak-resolve-team` against every case folder here
-(spec §5.6). `scripts/ci-local.sh resolver` runs it as a CI gate.
+`scripts/test-resolver.ts` runs `plugins/ak-team/bin/ak-resolve-team` against every case folder here
+(spec §5.6). `node scripts/ci-local.ts resolver` runs it as a CI gate.
 
 ## Case folder
 
@@ -32,7 +32,7 @@ fallback) and `{{ROOT}}` (the repository root).
 
 - Each case gets a fresh temp dir holding a copy of `_kit/`, an empty project and an empty home.
 - The resolver runs under `env -i` with only `PATH`, `HOME`, `ORCA_CLI_COMMAND` (pointing to
-  `_bin/fake-orca.sh`), the fake Orca's mode and repo list and the case's `env` lines, as
+  `_bin/fake-orca.ts`), the fake Orca's mode and repo list and the case's `env` lines, as
   `ak-resolve-team spec-specify --project <project> --team <kit team.json> <args>` (with `kit-team`: that
   file's workflow and path).
 - A case with none of `expected.json`, `errors.txt` or `stderr.txt` fails. The run fails when any case

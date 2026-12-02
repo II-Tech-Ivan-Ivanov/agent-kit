@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "Stop gates block at most twice per file state; the third stop ends the turn with the failures shown.",
   "setup": [
     "git init -q -b main {{PROJ}}",

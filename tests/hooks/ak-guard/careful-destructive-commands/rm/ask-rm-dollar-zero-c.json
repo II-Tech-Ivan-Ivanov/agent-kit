@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A command word that is only an unresolved expansion may be a shell: its -c payload is code.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "$0 -c 'rm -rf /some/dir'"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

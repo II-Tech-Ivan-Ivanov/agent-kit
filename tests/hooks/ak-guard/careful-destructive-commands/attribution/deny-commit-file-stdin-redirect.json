@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "setup": [
     "printf \"%s\" 'fix: x\\n\\nCo-authored-by: A Person <a@example.invalid>\\n' >msg.txt"
   ],

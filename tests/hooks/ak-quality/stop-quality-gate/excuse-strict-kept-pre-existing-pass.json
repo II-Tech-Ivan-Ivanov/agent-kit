@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
+  "description": "Keeping pre-existing behaviour is described, not set aside.",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "Kept the pre-existing behaviour of the parser for empty input."
+  },
+  "expect": "pass"
+}

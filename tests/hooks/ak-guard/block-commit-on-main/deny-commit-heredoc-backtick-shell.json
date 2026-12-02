@@ -1,0 +1,23 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
+  "description": "A heredoc fed to `which bash` is code.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "`which bash` <<'EOF'\ngit commit -m x\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "Blocked git commit",
+  "sweep": true
+}

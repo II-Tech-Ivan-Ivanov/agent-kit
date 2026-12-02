@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "A lock whose pid is dead is stale: no run is going, so the stop asks for one.",
   "setup": [
     "git init -q -b main {{PROJ}}",

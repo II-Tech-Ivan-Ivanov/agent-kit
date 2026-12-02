@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "Another worktree whose files changed in the last 2 minutes (a background agent still working there) has no stamp: the stop does not block and names it busy.",
   "setup": [
     "git init -q -b main {{PROJ}}",

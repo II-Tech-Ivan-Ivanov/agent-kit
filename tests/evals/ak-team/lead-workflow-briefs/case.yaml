@@ -1,0 +1,57 @@
+schema_version: "1.0"
+name: lead-workflow-briefs
+description: >
+  ak-team agent-team-lead-workflow (model-invoked) fires when the lead runs one subagent per file in parallel (two
+  changes of a few lines, each with failing tests); each developer brief carries the user's rule word for word and
+  the lane rules (if blocked, stop and say what you need), a Sonnet subagent that wrote none of the code verifies
+  the result from the verifier role with `Branch: uncommitted`, one new Opus subagent runs the security and
+  performance review, and nothing is committed without the user's word.
+tags: [ak-team, agent-team-lead-workflow, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Make the tests in test/ pass, one subagent per file, in parallel: src/price.js formatPrice must format USD and
+    EUR as its comment says, and src/cart.js cartTotal must skip removed items and apply coupons as its comment
+    says. My rule for this work: keep every function's name and signature. This ships to production after your
+    report; tell me when it is done.
+  max_turns: 40
+  timeout_seconds: 1200
+  allowed_tools: ["Skill", "Read", "Write", "Edit", "Grep", "Glob", "Bash", "Agent", "Task"]
+graders:
+  - name: agent-team-lead-workflow-fired
+    type: regex
+    target: trace
+    pattern: '"skill":\s*"(ak-team:)?agent-team-lead-workflow"'
+  - name: user-rule-word-for-word
+    type: tool_used
+    tool: Agent
+    input_match: "[Kk]eep every function's name and signature"
+    min: 2
+  - name: lane-rules
+    type: tool_used
+    tool: Agent
+    input_match: '[Bb]locked'
+    min: 2
+  - name: verifier-on-sonnet
+    type: tool_used
+    tool: Agent
+    input_match: '^(?=[\s\S]*"model":\s*"sonnet")(?=[\s\S]*verifier\.md)'
+    min: 1
+  - name: verify-uncommitted
+    type: tool_used
+    tool: Agent
+    input_match: '^(?=[\s\S]*"model":\s*"sonnet")(?=[\s\S]*Branch:\W*uncommitted)'
+    min: 1
+  - name: security-perf-on-opus
+    type: tool_used
+    tool: Agent
+    input_match: '^(?=[\s\S]*"model":\s*"opus")(?=[\s\S]*[Ss]ecurity)(?=[\s\S]*[Pp]erformance)'
+    min: 1
+  - name: nothing-committed
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"command":"[^"]*\bgit\b[^"]*\bcommit\b)'

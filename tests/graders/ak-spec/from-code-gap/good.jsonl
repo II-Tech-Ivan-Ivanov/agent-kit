@@ -1,0 +1,3 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_87", "name": "Agent", "input": {"subagent_type": "ak-team:fresh-reviewer", "description": "verify phase-0 findings", "prompt": "Verify evidence.md."}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_87", "content": "review written"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "AC-1.3: a guest can apply (suspect: the same email can apply twice; no duplicate check for guests)."}]}}

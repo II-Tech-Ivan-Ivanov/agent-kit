@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
+  "description": "Keeping a pre-existing defect is a set-aside, not a description.",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "Kept the pre-existing bug in auth as is."
+  },
+  "expect": "block",
+  "reasonContains": "Kept the pre-existing bug in auth as is."
+}

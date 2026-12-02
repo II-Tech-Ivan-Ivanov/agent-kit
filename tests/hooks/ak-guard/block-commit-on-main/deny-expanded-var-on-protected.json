@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "setup": [
     "git init -q -b main {{PROJ}}",
     "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init",
@@ -20,5 +20,6 @@
   },
   "expect": "deny",
   "reasonContains": "'main'",
-  "sweep": true
+  "sweep": false,
+  "description": "No sweep: swap-quotes turns the `$…` into literal text, another command."
 }

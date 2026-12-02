@@ -1,0 +1,40 @@
+// ak-phase0-drift: which phase 0 epics cite files changed since read-at.
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { ap, bin, commit, g, rd, Scn, sed, w } from "./_project.ts";
+
+const drift = bin("ak-phase0-drift");
+const s = new Scn();
+const P = s.newproj("drift");
+const Z = join(P, "docs/phases/phase0-current-system");
+s.do(() => {
+  for (const d of ["search", "cart", "orders", "pay"]) mkdirSync(join(Z, d), { recursive: true });
+  mkdirSync(join(P, "src"), { recursive: true });
+  for (const n of ["search.js", "cart.js", "a.ts", "b.ts", "pay.js"]) w(join(P, "src", n), "a\n");
+  commit(P, "code");
+  const at = g(P, "rev-parse", "HEAD");
+  w(join(Z, "phase.md"), `---\r\nstatus: closed\r\nsource: code\r\nread-at: ${at}\r\n---\r\n# Phase 0\r\n`);
+  w(join(Z, "search/requirements.md"), "---\nid: EP-7\n---\n# Epic: Search\n\n- **HR-7**: A visitor searches.\n");
+  w(join(Z, "search/evidence.md"), "## Findings\n\n### AC-1.1: x\n\n- **Location**: `src/search.js:1`, `src/lib.js:2-4`\n- **Evidence**: `a`\n");
+  w(join(Z, "cart/requirements.md"), "---\nid: EP-8\n---\n# Epic: Cart\n\n- **HR-8**: A shopper totals.\n");
+  w(join(Z, "cart/evidence.md"), "- **Location**: `src/cart.js:1`\n");
+  w(join(Z, "orders/requirements.md"), "---\nid: EP-9\n---\n# Epic: Orders\n\n- **HR-10**: A shopper orders.\n");
+  w(join(Z, "orders/evidence.md"), "- **Location**: `src/a.ts:3` (handler), `src/b.ts:4`\n");
+  w(join(Z, "pay/requirements.md"), "---\nid: EP-10\n---\n# Epic: Pay\n\n- **HR-11**: A shopper pays.\n");
+  w(join(Z, "pay/evidence.md"), "- **Location**: `src/pay.js:1`\n");
+  commit(P, "phase 0");
+  ap(join(P, "src/search.js"), "b\n");
+  ap(join(P, "src/a.ts"), "b\n");
+  g(P, "mv", "src/pay.js", "src/payment.js");
+  ap(join(Z, "search/requirements.md"), "- **HR-9**: A visitor filters.\n");
+  commit(P, "a change request edits search");
+});
+s.run(drift);
+s.exits("drift", 0);
+s.has("an epic none of whose cited files changed holds", "holds\tdocs/phases/phase0-current-system/cart");
+s.has("a touched epic: its changed files and the ids edited since", "touched\tdocs/phases/phase0-current-system/search\tfiles: src/search.js\tedited: HR-9");
+s.has("a cited file renamed away is touched, not holding", "touched\tdocs/phases/phase0-current-system/pay\tfiles: src/pay.js\t");
+s.has("a Location with trailing text still names its file", "touched\tdocs/phases/phase0-current-system/orders\tfiles: src/a.ts\t");
+s.do(() => sed(join(Z, "phase.md"), /^read-at: [^\n]*/, "read-at: 0123456"));
+s.run(drift);
+s.exits("drift: read-at not in this clone", 2);

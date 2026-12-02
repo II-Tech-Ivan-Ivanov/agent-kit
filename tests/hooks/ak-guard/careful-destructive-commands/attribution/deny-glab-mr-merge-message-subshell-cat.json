@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "setup": [
     "printf \"%s\" 'Root cause: x\\n\\nCo-authored-by: A Person <a@example.invalid>\\n' >body.md"
   ],
@@ -15,5 +15,6 @@
   },
   "expect": "deny",
   "reasonContains": "attribution line",
-  "sweep": true
+  "sweep": false,
+  "description": "No sweep: swap-quotes turns the `$…` into literal text, another command."
 }

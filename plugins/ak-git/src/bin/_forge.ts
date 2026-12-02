@@ -1,7 +1,7 @@
 // Shared by ak-forge and its two backends (_forge-github.ts, _forge-gitlab.ts): the resolved forge, output, the CLI call
 // with its error line, the attribution refusal and jq's alternative operator. Every exit here ends the process.
 import * as fs from "node:fs";
-import { compact, run } from "../lib.ts";
+import { compact, onPath, run } from "../lib.ts";
 
 // forge: host and path (`-` when unknown) of the project, set by ak-forge before any backend call.
 export const forge = { host: "", path: "-" };
@@ -41,7 +41,7 @@ export function call(cli: string, args: string[], opts: { input?: string; ok?: n
 }
 
 // attribution(text): its first line opening with a Co-authored-by: trailer or a "Generated with" line (the commit gate's
-// rule, scripts/check-commit-attribution.sh), else undefined.
+// rule, scripts/check-commit-attribution.ts), else undefined.
 export const attribution = (s: string): string | undefined =>
   s.split("\n").find((l) => /^[^A-Za-z0-9]*(co-authored-by:|generated\s+with\s)/i.test(l));
 
@@ -78,6 +78,12 @@ export function stream(s: string): unknown[] {
     } else if ((c === "]" || c === "}") && --depth === 0) vals.push(JSON.parse(s.slice(start, i + 1)));
   }
   return vals;
+}
+
+// sleep2(): a 2 s wait; sleep(1) where there is one (tests stub it), else in process.
+export function sleep2(): void {
+  if (onPath("sleep") && run("sleep", ["2"]).status === 0) return;
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
 }
 
 // list(s): stream(s) added up as `jq -s 'add // []'` does for pages of arrays.

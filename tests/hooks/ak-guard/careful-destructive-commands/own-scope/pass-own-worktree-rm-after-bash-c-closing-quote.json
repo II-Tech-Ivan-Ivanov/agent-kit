@@ -1,0 +1,20 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "setup": [
+    "git init -q -b main {{PROJ}}/repo",
+    "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
+    "mkdir -p {{PROJ}}/repo/src {{PROJ}}/repo/.claude",
+    "git -C {{PROJ}}/repo worktree add -q -b feat/x {{PROJ}}/repo/.claude/worktrees/w",
+    "mkdir -p {{PROJ}}/repo/.claude/worktrees/w/src {{PROJ}}/repo/.claude/worktrees/w/build-out"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash -c 'echo hi'; echo \"x\"; rm -rf build-out"
+    },
+    "cwd": "{{PROJ}}/repo/.claude/worktrees/w"
+  },
+  "expect": "pass",
+  "description": "Only a shell -c payload's own text can hide an rm or git: a later quote's closing mark starts no payload, so the own-worktree pass holds.",
+  "sweep": true
+}

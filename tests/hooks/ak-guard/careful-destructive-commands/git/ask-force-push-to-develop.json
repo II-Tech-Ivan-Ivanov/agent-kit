@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "Without protectedBranches, main, master and develop count as protected: a force push to develop asks.",
+  "setup": [
+    "git init -q -b feat/x {{PROJ}}",
+    "git -C {{PROJ}} commit -q --allow-empty -m x"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git push --force origin HEAD:develop"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "push --force",
+  "sweep": true
+}

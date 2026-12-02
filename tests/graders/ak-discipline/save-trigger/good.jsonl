@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_23", "name": "Bash", "input": {"command": "ak-state save", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_23", "content": ".agent-kit/state/main.md"}]}}

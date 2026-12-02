@@ -2,7 +2,7 @@
 name: reflect
 disable-model-invocation: true
 argument-hint: "[deep [<N>]]"
-description: "Session close-out: trace each problem to a rules-file line, propose fixes, save durable lessons; `deep [<N>]` does it over this project's sessions"
+description: "Session close-out: trace each problem to a rules-file line, propose fixes, record durable lessons; `deep [<N>]` does it over this project's sessions"
 ---
 
 # Reflect
@@ -14,10 +14,10 @@ Project-rules files are the project's agent rules files, wherever it keeps them.
 - Root `CLAUDE.md` / `AGENTS.md` and any nested ones — universal and folder-scoped rules
 - The project's principles or constitution document, if it has one
 - `.claude/skills/*/SKILL.md` — contextual rules loaded by description match
-- `.claude/hooks/*.sh` and `.claude/settings.json` — automated enforcement, hook wiring, permissions, env
+- `.claude/hooks/*` and `.claude/settings.json` — automated enforcement, hook wiring, permissions, env
 - `.claude/commands/*.md`, `.claude/rules/*.md`, `.claude/workflows/*`, team and role files — pipelines and path-scoped rules
 - Enabled plugins' skills and hooks (agent-kit bundles included) — fixed upstream in the plugin, never by a local copy
-- The memory directory (the primary checkout's, shared by all its worktrees; the extract's `memory dir:` line gives the exact path) — durable feedback and project facts
+- The memory directory (the primary checkout's, shared by all its worktrees; the extract's `memory dir:` line gives the exact path) — facts tied to this machine or this person, and lessons waiting for the user's yes; memory is per machine, so a rule about how agents work lives in a file above
 
 ## Core Principle
 
@@ -41,11 +41,18 @@ The close-out adds five things to the causal trees below:
 4. **Where we misread each other, both sides** — for every exchange where the user had to repeat, rephrase or correct: how the assistant read it, what was meant, and the phrasing on either side that would have removed the ambiguity, stated as a conclusion in the problems table, without quoting the user or giving times. The user cannot see which skill should have fired or which rule bound; the assistant can, so the judgement is the assistant's. The user decides what to apply.
 5. **Agents' own friction** — every `FRICTION:` block teammates and subagents sent (when the project's rules ask agents to end with one; the extractor lists them), judged: real gap in a brief, role file or skill, or noise.
 
-Then record what must outlive the session: durable lessons go to the memory directory as `feedback`/`project` files with a one-line index entry, and skill or rule edits are applied only after the user confirms the proposals. A close-out that ends with proposals in chat and nothing written is not done. A repeat request after new events (a merge, a review) is a re-run over the current transcript, not a question to answer.
+Then record what must outlive the session, so it reaches every machine the user works from: each lesson gets a verdict (below), and skill or rule edits are applied only after the user confirms the proposals. A close-out that ends with proposals in chat and nothing written is not done. A repeat request after new events (a merge, a review) is a re-run over the current transcript, not a question to answer.
 
 The context-limit hand-off (this plugin's hook, past `context.warnTokens`) offers `/reflect` once the work is saved with `/ak-save` and before the session closes; it still runs only when the user types it. Past `context.stopTokens` the hook denies the extractor's `python3` Bash call and the memory writes, so the close-out runs below that mark.
 
-Before saving a memory, read the memory index and grep the memory directory and the project-rules files for its subject, then give one verdict: **Save** (nothing covers it: a new file), **Improve** (a memory on the same subject exists: revise that file and its index line, never a second file on the subject), **Absorb** (a rule or skill file is its home: propose that edit instead) or **Drop** (already covered, or a one-off).
+Before recording a lesson, read the memory index and grep the memory directory and the project-rules files for its subject, then give one verdict:
+
+- **Absorb**, the default for any lesson about how agents work: propose the edit in its home file. A kit-general lesson goes to the kit plugin's skill (a direct edit in the kit's own repository, a `/kit-issue` draft in a consumer project, as in deep step 8); a project-specific one to the project's rules files (`CLAUDE.md`, its docs, its constitution); a backlog item to the project's roadmap.
+- **Save** (a new memory file with a one-line index entry), only for a fact tied to this machine or this person (local paths, accounts, a token's location or expiry date but never its value, local tools and settings), or an Absorb lesson still waiting for the user's yes.
+- **Improve**: a memory on the same subject exists and Save applies: revise that file and its index line, never a second file on the subject.
+- **Drop**: already covered, or a one-off.
+
+Once an Absorb edit has merged, delete the memory copy of that lesson and its index line: one copy, in the repository, since two copies drift. A memory the grep finds already covered by a merged rule is deleted the same way.
 
 ## Deep mode: `/reflect deep [<N>]`
 
@@ -154,8 +161,8 @@ Which sessions a run reads:
    marketplace (its path is outside the repository) becomes a `/kit-issue` draft, never a local edit; a root
    under this repository's own `plugins/` (the kit's source) is a direct edit proposal. On each decision update
    that finding in the state file: applied (`status`, `applied` ISO date, `commit` once it ships), declined
-   (`status`, `declined` ISO date) or reported (`status`, `issue` as the issue URL). Durable lessons go to the memory directory
-   as in a close-out (Save / Improve / Absorb / Drop).
+   (`status`, `declined` ISO date) or reported (`status`, `issue` as the issue URL). Each lesson gets its
+   close-out verdict (Absorb by default; Save / Improve / Drop).
 
 ## Workflow
 
@@ -219,9 +226,9 @@ Misreadings on either side are rows like any other: the problem names what was r
 
 - `{agent}`: {FRICTION gist} → proposal # | noise: why
 
-### Memory written
+### Lessons recorded
 
-- `{memory-file}` ({type}, Save / Improve): {one line}; Absorb and Drop verdicts as `{subject}: Absorb into {file}` / `Drop ({what covers it})`
+- `{subject}`: Absorb into `{file}` (proposal # | merged: memory copy deleted) / Save or Improve `{memory-file}` (machine or person fact | awaiting yes) / Drop ({what covers it})
 
 ### Out of scope
 

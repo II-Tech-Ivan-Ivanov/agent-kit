@@ -60,8 +60,8 @@ Hooks that stop an agent's accidents before they happen. They read the rules fro
 | Hook                 | What it does                                                                                                                                                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Protected branches   | Denies `git commit`, `push`, `merge`, `pull`, `rebase`, `cherry-pick`, `revert` and `am` that would change a branch in `protectedBranches` or `branchStrategy`. Fast-forwards and `gh pr merge` / `glab mr merge` pass: protected branches change only through a PR or MR. |
-| Destructive commands | Asks before recursive `rm`, `git push --force`, `reset --hard`, `checkout .`, `clean -f`, history rewrites, `DROP` / `TRUNCATE`, killing a process the session did not start, and every prefix in `guardrails.destructiveCommands`. Cleanup inside the agent's own worktree passes. Denies starting a dev server listed in `guardrails.devServers.commands`. |
-| Sensitive files      | Denies writes to `.env*` files (not `.env.example`) and to the Claude Code plugin cache, also through MCP tools and symlinks.                                                                                                   |
+| Destructive commands | Asks before recursive `rm`, `git push --force` (not to a named branch outside the protected ones), `reset --hard`, `checkout .`, `clean -f`, history rewrites, `DROP TABLE`/`DATABASE`/`SCHEMA`, `TRUNCATE`, killing a process the session did not start, and every prefix in `guardrails.destructiveCommands`. Cleanup inside the agent's own worktree passes. Denies starting a dev server listed in `guardrails.devServers.commands`. |
+| Sensitive files      | Denies writes to `.env*` files (not templates: `.env.example`, `.env.sample`, `.env.template`, `.env.dist`) and to the Claude Code plugin cache, also through MCP tools and symlinks.                                                                                                   |
 | Config protection    | Asks before an edit to a file matching `guardrails.protectedConfigs`, so an agent cannot loosen a lint or type config to get green.                                                                                             |
 | Production databases | Asks before an MCP call that targets a database listed in `guardrails.productionDatabases`. A single read-only SQL statement passes.                                                                                            |
 | Secret notice        | Scans each Bash command's output for API keys, tokens and private keys. On a hit it tells the agent not to repeat or store the value and to have you rotate it. Never blocks.                                                  |
@@ -71,7 +71,8 @@ credentials) denied, an ask before an agent switches a guard off or loosens the 
 before `--no-verify` and data-wiping or publishing commands, and a deny for commits and PRs carrying
 `Co-authored-by:` or `Generated with` lines. Switches (`HOOK_CAREFUL=off`, `HOOK_SENSITIVE_FILES_STRICT=on`, …)
 go in the project's `.claude/settings.json` `env` block, or once for all projects in
-`/plugin configure ak-guard@agent-kit`.
+`/plugin configure ak-guard@agent-kit`. For runs nobody watches (a headless `claude -p`), `AK_UNATTENDED=on` turns
+every ak-guard ask into a deny with the same reason.
 
 ### ak-git
 
@@ -88,13 +89,26 @@ Work moves from a branch to a merged PR and the checkout cleans up after it. The
 | `worktree-coordination` (auto) | Reads branch, worktree and status before any branch or worktree operation; asks before destructive or shared-state changes.                                                                                                |
 | Session-start cleanup          | Removes clean worktrees whose work has landed and reports the ones that still hold work. In the terminal those show with Keep / Ship / Delete buttons.                                                                     |
 
+What you say picks one of three modes. Before anything is pushed, `commit-pr` (and `merge-pr` on a direct ship
+request) prints one line naming the mode it read, `Reading this as: ship — PR, then merge when CI is green. Say "PR
+only" to stop at the PR.` or `Reading this as: PR only — say "ship" to merge it.`, and carries on.
+
+| Mode | You say | What happens |
+| ---- | ------- | ------------ |
+| edit | "yes", "agree", "do this" about a change | The edit only: no commit, no PR |
+| PR   | `/commit-pr`, "open a PR", "PR for review", "PR only", "don't merge"; unclear words: "push it", "deliver", "get it in", "done", "finish it" | Commit and open the PR, then stop; the last line is `PR #<n> is open — say "ship" to merge it.` |
+| ship | "ship", "ship it", "merge", "land"; an approved plan that says to ship | Commit, open the PR, wait for green CI, merge, sync |
+| ship | "ship #<n>", "merge #<n>", `/merge-pr <n>` | Wait for green CI on that existing PR, merge, sync |
+
+"PR only", "don't merge", "for review" or a draft PR wins over a ship word in the same request.
+
 ### ak-quality
 
 The project's own checks, run where they cannot be skipped.
 
 | Command / hook                | What it does                                                                                                                                                                                                 |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/check-all`                  | Runs every `qualityGates.ci` gate in order, side by side where a gate is marked `parallel`, and reports. A change of only docs or images skips them. Reports, never fixes.                                   |
+| `/check-all`                  | Runs every `qualityGates.ci` gate in order, side by side where a gate is marked `parallel`, and reports. A change of only docs or images skips them. `--changed` runs only the gates the change set touches. Reports, never fixes. |
 | `/context-audit`              | Reads the project's session transcripts: what loads at session start, spend in API-equivalent USD, agents, skill and lower-model candidates. Turns the top savings into proposals.                           |
 | `fixing-found-bugs` (auto)    | A defect noticed during other work is fixed in the current scope, not parked as "pre-existing" or "out of scope".                                                                                            |
 | `code-review-semantic` (auto) | Reviews open the files and trace the logic instead of counting grep hits; per-path checklists from `review.pathChecklists`.                                                                                  |
@@ -107,11 +121,12 @@ Rules for how an agent works, plus project setup and work state that survives a 
 
 | Command / hook                       | What it does                                                                                                                                                                                         |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/ak-init`                           | Sets up a repository for the kit (see [Install](#install)).                                                                                                                                          |
+| `/ak-init`                           | Sets up a repository for the kit (see [Quick start](#quick-start)).                                                                                                                                       |
 | `/kit-doctor`                        | Runs `ak-doctor`: tools and versions, plugin installs, the forge CLI, the project config (an unknown key gets the closest known one). Each line that is not `ok` names its fix.                         |
-| `/kit-update`                        | Updates every enabled kit plugin that is behind, prints each CHANGELOG range, runs the doctor. `check` only reports.                                                                                 |
+| `/kit-update`                        | Updates every enabled kit plugin that is behind, prints each CHANGELOG range, runs the doctor. `check` only reports; `all` updates every plugin you installed, from every marketplace.              |
 | `/kit-issue`                         | Drafts a bug report or idea with live facts (versions, doctor lines), searches for duplicates, shows the draft and files it to this repository with `gh` on your yes.                                 |
 | `/reflect`                           | Session close-out: traces each problem to the rule file that should have prevented it, proposes fixes, writes durable lessons. `/reflect deep` does it across the project's recent sessions.          |
+| `/memory-hygiene`                    | Reviews the project's auto memory: proposes per memory to keep, move into a committed rules file, split or delete; you decide every row, nothing changes before your answer.                      |
 | `/aside`                             | Answers a side question read-only, then resumes the task.                                                                                                                                             |
 | `/ak-save`, `/ak-resume`             | Saves where the work stopped (next step, what was done with evidence, what failed and must not be retried, open questions) to `.agent-kit/state/<branch>.md`, and resumes from it in a fresh session. |
 | `/ak-status`                         | Every open piece of work in one table: saved states, worktrees, branches with uncommitted, unpushed and PR state. You pick an action per row.                                                        |
@@ -151,7 +166,7 @@ A specification pipeline that turns a feature request into a merged pull request
 | `/spec.verify`             | One fresh agent grades every acceptance criterion and edge case at HEAD: covered by a passing test, by code only, or a gap. A gap blocks the PR until fixed or accepted by name.                      |
 | `/spec.archive`            | Archives merged changes, epics or phases; for blocked work it lists what blocks it. Agents read archived work only when you ask.                                                                     |
 | `implementation-from-spec` (auto) | Before implementation starts, the scoped spec documents are read in full.                                                                                                                      |
-| Session-start reminder     | In a repository with commits and no phases yet, one line suggests `/spec.from-code`. `spec.fromCodeReminder: false` turns it off.                                                                   |
+| Session-start reminder     | With `spec.fromCodeReminder: true`, in a repository with commits and no phases yet, one line suggests `/spec.from-code`.                                                                           |
 
 ### ak-startup
 
@@ -165,7 +180,7 @@ Business decisions for a startup, kept in `docs/business/` and `docs/decisions/`
 | `/startup.research` | Market, competitor, investor or vendor research; every finding labelled and sourced.                                                                |
 | `/startup.record`   | Keeps each business fact in one place in `docs/business/record/company.md`; files raw material; counts customer interview evidence.                   |
 | `/startup.numbers`  | Runway, unit economics and bottom-up market size, computed by a script, not estimated by the model.                                                  |
-| `/startup.doc`      | Writes a one-pager, problem brief, product strategy, value proposition or press-release test from a template, or grades an existing one.              |
+| `/startup.doc`      | Writes a one-pager, problem brief, product strategy, value proposition, press-release test or monthly investor update from a template, or grades an existing one. |
 | `/startup.brand`    | A resumable positioning and voice interview; rejects lines a rival could use unchanged. Writes a brandbook.                                           |
 | `/startup.launch`   | A launch plan with one success metric, side-effect checks, a stop threshold and a 90-day retention check. Copy drafts only on request, never sent.     |
 | `/startup.checkin`  | Lists decision, idea and launch reviews that are due, the last assignment, and sets one dated assignment.                                            |
@@ -185,6 +200,9 @@ Business decisions for a startup, kept in `docs/business/` and `docs/decisions/`
 Without Node.js 24+ the two guards that fail closed (sensitive files, protected branches) block every edit
 and Bash command with a message naming the fix, and every other hook checks nothing. The per-OS install
 commands are in [INSTALL.md](INSTALL.md#requirements); `/kit-doctor` checks each line and names the fix.
+
+`/kit-doctor` also lists third-party companions (`/spec.implement` needs `security-audit`). They are
+recommendations, not endorsements: run `vet-external-agent-content` on one before you install it.
 
 ## Configuration
 
@@ -207,7 +225,7 @@ only reports), or the `claude plugin` commands in [INSTALL.md](INSTALL.md#update
 
 ## Troubleshooting
 
-- **Start with `/kit-doctor`** (or `ak-doctor` in a shell from the project root). It checks the tools and
+- **Start with `/kit-doctor`**. It checks the tools and
   their versions, the plugin installs, the forge CLI and the project config, prints one line per check, and
   every line that is not `ok` names its fix.
 - **A change did not take effect after an update:** run `/reload-plugins` or start a new session.
@@ -217,8 +235,11 @@ only reports), or the `claude plugin` commands in [INSTALL.md](INSTALL.md#update
 - **A plugin skill behaves like an old copy:** a project's own `.claude/skills/<name>/`,
   `.claude/commands/<name>.md` or `.claude/hooks/<name>.sh` with the same name as a kit component wins over
   the plugin. The doctor lists each clash; delete the local copy.
-- **The plugins are missing in a git worktree:** a `--scope project` install. The doctor prints the
-  uninstall command; reinstall at user scope.
+- **The plugins are missing in a git worktree:** a `--scope project` install. The doctor names each
+  project-scope row that shadows the user-scope install. Delete that row from
+  `~/.claude/plugins/installed_plugins.json`, and run `claude plugin install <plugin>@agent-kit --scope user` if
+  there is no user-scope row. Do not run `claude plugin uninstall --scope project`: it also removes the plugin from
+  that folder's committed `.claude/settings.json`.
 - **"Cannot add marketplace "agent-kit": its source doesn't match"** on every session start: the
   project's `.claude/settings.json` carries an `extraKnownMarketplaces.agent-kit` entry. Delete it.
 - **A guard is in the way:** most ak-guard and ak-quality hooks have an `off` switch (`HOOK_CAREFUL=off`,

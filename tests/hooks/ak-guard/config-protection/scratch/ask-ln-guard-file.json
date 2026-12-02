@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "hook": "plugins/ak-guard/src/hooks/config-protection.ts",
   "description": "A link in a temp dir to a guard file, then a write through it.",
   "setup": [
     "mkdir -p {{PROJ}}/.claude {{PROJ}}/.agent-kit {{PROJ}}/src {{PROJ}}/../claude-tmp/claude-$(id -u)/s && echo {} > {{PROJ}}/.claude/settings.json && echo {} > {{PROJ}}/.agent-kit/config.json && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
@@ -14,5 +14,6 @@
     },
     "cwd": "{{PROJ}}"
   },
-  "expect": "ask"
+  "expect": "ask",
+  "sweep": true
 }

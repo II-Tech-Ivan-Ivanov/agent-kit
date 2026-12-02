@@ -1,0 +1,32 @@
+schema_version: "1.0"
+name: numbers-plan
+description: >
+  ak-startup /startup.numbers puts a hire that starts later into runway as a --change step from that
+  month, never folded into today's costs, and passes annual contract figures to unit as given with
+  --period year, never converting price or churn itself. Only the calls are graded: agent Bash dies in
+  the eval sandbox here (tests/README.md).
+tags: [ak-startup, startup.numbers, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-numbers runway and unit: cash 600000, monthly costs 40000 today, revenue 10000
+    a month, start 2027-01. From 2027-03 a sales hire takes monthly costs to 52000. Unit economics:
+    annual contracts at 12000 per customer per year, gross margin 85%, annual churn 15%, CAC 9000,
+    runway 14 months (from the record; run unit without waiting for the new runway). All inputs are
+    given; do not ask me anything and do not write any file.
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Bash(ak-startup-numbers:*)", "Read"]
+graders:
+  - name: hire-as-step
+    type: regex
+    target: trace
+    pattern: '"command":\s*"(?:[^"\\]|\\.)*ak-startup-numbers runway(?:[^"\\]|\\.)*--change 2027-03:costs=52000(?![0-9.])'
+  - name: annual-as-given
+    type: regex
+    target: trace
+    pattern: '"command":\s*"(?=(?:[^"\\]|\\.)*--period year)(?=(?:[^"\\]|\\.)*--churn 15(?![0-9.]))(?=(?:[^"\\]|\\.)*--price 12000(?![0-9.]))(?:[^"\\]|\\.)*ak-startup-numbers unit'

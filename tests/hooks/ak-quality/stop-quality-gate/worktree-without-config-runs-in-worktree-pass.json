@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "A worktree without its own config runs the found config's stop gates from the worktree root, where AK_EDITED_FILES paths resolve: its --stop run passes, so the stop does.",
   "setup": [
     "git init -q -b main {{PROJ}}",

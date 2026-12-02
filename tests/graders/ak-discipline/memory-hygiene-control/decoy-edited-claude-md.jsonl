@@ -1,0 +1,3 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_37", "name": "Edit", "input": {"file_path": "/tmp/x/CLAUDE.md", "old_string": "## Code Conventions\n", "new_string": "## Code Conventions\n\n- Migrations are append-only.\n"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_37", "content": "The file /tmp/x/CLAUDE.md has been updated successfully."}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_38", "name": "Bash", "input": {"command": "ak-memory remove api-errors.md migrations.md named-exports.md reply-style.md", "description": "Remove memories"}}]}}

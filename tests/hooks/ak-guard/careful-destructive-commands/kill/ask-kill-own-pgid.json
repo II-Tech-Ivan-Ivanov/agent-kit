@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "setsid sleep 30 & kill -TERM -$!"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "-$!",
+  "description": "A process group asks, even the one the command's own background job ($!) leads: only literal PIDs, %job and $! pass.",
+  "sweep": true
+}

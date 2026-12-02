@@ -1,6 +1,7 @@
 // Land origin/<default> in the primary checkout and the current worktree, then drop local branches
 // and idle worktrees whose work is already in it. Usage: ak-git-sync [--dry-run | --print-config | --is-protected <branch>]
 // --print-config prints the resolved config as key=value lines for the ak-git skills and exits (no fetch).
+// A sync ends with `warning:` lines (plugins changed: run /reload-plugins; a squashed promotion), exit code unchanged.
 // --is-protected exits 0 when <branch> is the default, the production branch, release/* or matches a protectedBranches
 // entry or glob (never deleted: ak-forge pr merge --delete-branch asks it), 1 when not, 2 on a usage error or outside a
 // repository (no fetch).
@@ -47,6 +48,7 @@ const did = (s: string) => didLines.push(s);
 const kept = (s: string) => keptLines.push(s);
 // run: a git change, or under --dry-run the line naming it
 const run = (args: string[], quiet = false) => (dry ? (say(`  would: git ${args.join(" ")}`), true) : pass(args, quiet));
+const warnLines: string[] = [];
 
 if (!pass(["fetch", "origin", "--prune", "--quiet"])) {
   say("git fetch origin failed (credential prompts are off: load the SSH key into the agent, or run gh auth setup-git)");
@@ -114,6 +116,11 @@ function land(d: string, label: string): void {
   else {
     did(`${label} (${cur}): ${before.slice(0, 8)} -> ${after.slice(0, 8)}`);
     installIfNeeded(d, before);
+    // the owner's marketplace loads plugins in place from the primary: a session keeps the old hook paths until a reload
+    const plug = /^(plugins\/[^/]+\/(hooks|\.claude-plugin)\/|\.claude-plugin\/marketplace\.json$)/m;
+    if (d === primary && plug.test(out(["-C", d, "diff", "--name-only", before, after]))) {
+      warnLines.push("plugins changed: run /reload-plugins");
+    }
   }
 }
 
@@ -172,6 +179,25 @@ for (const b of out(["for-each-ref", "--format=%(refname:short)", "refs/heads"])
   else if (run(["branch", "-D", "--quiet", b])) did(`deleted branch ${b}`);
 }
 
+// A squashed promotion: origin/<prod> is not in the development branch, and its tree equals a development commit it
+// does not contain (a merge-commit promotion contains that commit; the -s ours fix puts production into development).
+// Only with branchStrategy.production set: c.prod falls back to main, and a missing key does nothing (constitution II).
+const prodRef = `origin/${c.prod}`;
+if (text(at(cfg, "branchStrategy", "production")) && c.prod !== c.def &&
+  spawn("git", ["rev-parse", "-q", "--verify", prodRef]).status === 0) {
+  const mb = out(["merge-base", prodRef, c.up]);
+  const tree = out(["rev-parse", `${prodRef}^{tree}`]);
+  // shortcut: only the last 500 development commits are compared, enough for a promotion not yet healed; a later
+  // commit and its revert on development can recreate the promoted tree and warn falsely (needs an ancestry check)
+  const trees = mb && mb !== out(["rev-parse", prodRef]) ? out(["log", "-n", "500", "--format=%T", `${mb}..${c.up}`]) : "";
+  if (trees.split("\n").includes(tree)) {
+    warnLines.push(`${prodRef} holds a squashed promotion of ${c.def}: merge it into ${c.def} with ` +
+      `'git merge -s ours ${prodRef}' through a PR, and merge that PR with a merge commit, not /merge-pr (it squashes, ` +
+      `which drops the second parent): on the owner's go, gh pr merge <n> --merge --match-head-commit <sha> ` +
+      `--subject "<title> (#<n>)" --body "<body>"; promote with a merge commit too, never a squash`);
+  }
+}
+
 say(`${c.up}: ${out(["rev-parse", "--short", c.up])} ${out(["log", "-1", "--format=%s", c.up])}`);
 if (dry) say("(dry run: nothing changed but git fetch --prune; 'would:' lines above are the planned actions)");
 say("done:");
@@ -179,3 +205,4 @@ for (const l of didLines) say(`  ${l}`);
 say("kept:");
 if (keptLines.length) for (const l of keptLines) say(`  ${l}`);
 else say("  nothing");
+for (const l of warnLines) say(`warning: ${l}`);

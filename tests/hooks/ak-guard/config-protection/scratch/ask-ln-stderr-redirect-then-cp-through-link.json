@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/config-protection.ts",
+  "setup": [
+    "mkdir -p {{PROJ}}/.claude {{PROJ}}/.agent-kit {{PROJ}}/src {{PROJ}}/../claude-tmp/claude-$(id -u)/s && echo {} > {{PROJ}}/.claude/settings.json && echo {} > {{PROJ}}/.agent-kit/config.json && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ln -s {{PROJ}}/.claude {{PROJ}}/../ct/s/c 2>&1; cp /dev/null {{PROJ}}/../ct/s/c/settings.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "description": "A redirection on the ln (2>&1) is skipped, not the link: a cp through the link into the project's .claude still asks.",
+  "sweep": true
+}

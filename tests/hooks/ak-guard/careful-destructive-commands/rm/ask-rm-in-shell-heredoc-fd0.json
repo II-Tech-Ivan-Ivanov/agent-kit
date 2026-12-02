@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "An explicit descriptor (0<<EOF) is stdin all the same.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash 0<<'EOF'\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

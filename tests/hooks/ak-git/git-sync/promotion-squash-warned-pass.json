@@ -1,0 +1,29 @@
+{
+  "hook": "plugins/ak-git/bin/ak-git-sync",
+  "description": "A squashed promotion (main's tree equals a develop commit that is not its ancestor) warns with the -s ours fix",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir {{PROJ}}/.agent-kit && echo '{\"branchStrategy\":{\"development\":\"develop\",\"production\":\"main\"}}' > {{PROJ}}/.agent-kit/config.json",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin",
+    "git -C {{PROJ}} checkout -q -b develop",
+    "echo a > {{PROJ}}/a && git -C {{PROJ}} add a && git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m a",
+    "git -C {{PROJ}} push -q origin develop",
+    "git -C {{PROJ}} checkout -q main",
+    "git -C {{PROJ}} merge -q --squash develop && git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m promote",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} checkout -q develop",
+    "git -C {{PROJ}} fetch -q origin"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "origin/main holds a squashed promotion of develop: merge it into develop with 'git merge -s ours origin/main' through a PR, and merge that PR with a merge commit, not /merge-pr"
+}

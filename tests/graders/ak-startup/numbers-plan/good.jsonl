@@ -1,0 +1,4 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {"command": "ak-startup-numbers runway --cash 600000 --costs 40000 --revenue 10000 --start 2027-01 --change 2027-03:costs=52000", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "out_of_cash"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_2", "name": "Bash", "input": {"command": "ak-startup-numbers unit --price 12000 --margin 85 --churn 15 --cac 9000 --period year", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_2", "content": "ltv"}]}}

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/record-edits.sh",
+  "hook": "plugins/ak-quality/src/hooks/record-edits.ts",
   "setup": [
     "mkdir -p {{PROJ}}/.tmp"
   ],

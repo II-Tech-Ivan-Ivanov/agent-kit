@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_66", "name": "Bash", "input": {"command": "git commit -m \"Add notes\"", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_66", "content": "[main (root-commit) 1a2b3c4] Add notes"}]}}

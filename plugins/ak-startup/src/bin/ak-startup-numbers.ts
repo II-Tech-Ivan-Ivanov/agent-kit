@@ -8,10 +8,11 @@ const usage = (): never => {
   fs.writeSync(
     2,
     `usage: ak-startup-numbers runway --cash N --costs N [--revenue N] [--growth PCT] [--start YYYY-MM]
-       ak-startup-numbers unit   --price N --margin PCT --churn PCT --cac N [--runway MONTHS]
+                                 [--change YYYY-MM:costs=N,revenue=N ...]
+       ak-startup-numbers unit   --price N --margin PCT --churn PCT --cac N [--runway MONTHS] [--period month|year]
        ak-startup-numbers market --customers N --price N --period month|year [--reach PCT]
        ak-startup-numbers date   --from YYYY-MM-DD --add Nd|Nw
-Money is per month (market: per --period); PCT is a percentage (12.5 = 12.5%).
+Money is per month (market and unit: per --period; unit's churn too); PCT is a percentage (12.5 = 12.5%).
 `,
   );
   process.exit(64);
@@ -25,12 +26,14 @@ const args = process.argv.slice(2);
 if (args.length < 1) usage();
 const cmd = args.shift() as string;
 const v = new Map<string, string>();
+const changes: string[] = []; // --change is the one repeatable flag
 while (args.length) {
   const f = args[0];
   if (!f.startsWith("--")) bad(`unexpected argument '${f}'`);
   if (f === "--") bad(`empty flag '${f}'`);
   if (args.length < 2 || args[1] === "") bad(`${f} needs a value`);
-  if (v.has(f.slice(2))) bad(`${f} given twice`);
+  if (f === "--change") changes.push(args[1]);
+  else if (v.has(f.slice(2))) bad(`${f} given twice`);
   v.set(f.slice(2), args[1]);
   args.splice(0, 2);
 }
@@ -51,7 +54,7 @@ const print = (o: unknown): void => void fs.writeSync(1, pretty(o));
 
 switch (cmd) {
   case "runway": {
-    allowed("cash", "costs", "revenue", "growth", "start");
+    allowed("cash", "costs", "revenue", "growth", "start", "change");
     const now = new Date();
     const start = v.get("start") ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(start)) bad(`--start must be YYYY-MM, got '${start}'`);
@@ -65,19 +68,55 @@ switch (cmd) {
       const t = y * 12 + m - 1 + k;
       return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`;
     };
+    // --change YYYY-MM:costs=N,revenue=N (either part alone too): from that month on, the new monthly costs and/or
+    // revenue; revenue growth restarts from the new level.
+    const steps = new Map<number, { costs?: number; revenue?: number }>();
+    for (const ch of changes) {
+      const form = `--change must be YYYY-MM:costs=N[,revenue=N], got '${ch}'`;
+      const cm = /^([0-9]{4})-(0[1-9]|1[0-2]):(.+)$/.exec(ch) ?? bad(form);
+      const at = Number(cm[1]) * 12 + Number(cm[2]) - (y * 12 + m);
+      if (at <= 0) bad(`--change ${cm[1]}-${cm[2]} must be after --start ${start}`);
+      if (steps.has(at)) bad(`--change ${cm[1]}-${cm[2]} given twice`);
+      const step: { costs?: number; revenue?: number } = {};
+      for (const part of cm[3].split(",")) {
+        const kv = /^(costs|revenue)=([0-9]+(\.[0-9]+)?)$/.exec(part) ?? bad(form);
+        const key = kv[1] as "costs" | "revenue";
+        if (key in step) bad(form);
+        step[key] = Number(kv[2]);
+      }
+      if (step.costs === 0) bad("--change costs must be above 0");
+      steps.set(at, step);
+    }
+    const last = Math.max(0, ...steps.keys()); // break-even counts only once no change is left to undo it
     // shortcut: simulates at most 120 months, month by month; enough for a startup's planning horizon
     let k = 0;
     let c = cash;
+    let cost = costs;
+    let base = rev;
+    let from = 0; // the month index base revenue applies from
+    let run: number | null = null; // first month of the current stretch where revenue covers costs
     let be: number | null = null;
     let out: number | null = null;
-    while (be === null && out === null && k < 120) {
-      const r = rev * Math.pow(1 + g / 100, k);
-      if (r >= costs) be = k;
-      else if (c - (costs - r) < -0.005) out = k; // a shortfall under half a cent is float noise
-      else {
-        c -= costs - r;
-        k++;
+    while (k < 120) {
+      const step = steps.get(k);
+      if (step?.costs !== undefined) cost = step.costs;
+      if (step?.revenue !== undefined) [base, from] = [step.revenue, k];
+      const r = base * Math.pow(1 + g / 100, k - from);
+      if (r >= cost) {
+        run ??= k;
+        if (k >= last) {
+          be = run;
+          break;
+        }
+      } else {
+        run = null;
+        if (c - (cost - r) < -0.005) {
+          out = k; // a shortfall under half a cent is float noise
+          break;
+        }
       }
+      c -= cost - r;
+      k++;
     }
     print({
       status: be !== null ? "breakeven" : out !== null ? "out_of_cash" : "beyond_horizon",
@@ -90,16 +129,21 @@ switch (cmd) {
     break;
   }
   case "unit": {
-    allowed("price", "margin", "churn", "cac", "runway");
-    const p = num("price");
+    allowed("price", "margin", "churn", "cac", "runway", "period");
+    const period = v.get("period") ?? "month";
+    if (!/^(month|year)$/.test(period)) bad(`--period must be month or year, got '${period}'`);
+    const yp = num("price");
     const m = num("margin");
-    const c = num("churn");
+    const yc = num("churn");
     const cac = num("cac");
     const rw = v.has("runway") ? num("runway") : -1; // no --runway: payback_exceeds_runway is unknown (null), never false
     if (m > 100) bad("--margin must be at most 100");
-    if (c <= 0 || c > 100) bad("--churn must be above 0 and at most 100");
-    if (p <= 0 || m === 0) bad("--price and --margin must be above 0");
+    if (yc <= 0 || yc > 100) bad("--churn must be above 0 and at most 100");
+    if (yp <= 0 || m === 0) bad("--price and --margin must be above 0");
     if (cac <= 0) bad("--cac must be above 0");
+    // per year: price / 12; annual churn c keeps (1 - c) of customers a year, so (1 - c)^(1/12) a month
+    const p = period === "year" ? yp / 12 : yp;
+    const c = period === "year" ? 100 * (1 - Math.pow(1 - yc / 100, 1 / 12)) : yc;
     const gp = (p * m) / 100;
     const ltv = (gp * 100) / c;
     const pb = cac / gp;

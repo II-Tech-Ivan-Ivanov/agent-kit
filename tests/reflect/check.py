@@ -454,7 +454,8 @@ with tempfile.TemporaryDirectory() as tmp:
     os.makedirs(os.path.join(repo, ".agent-kit"))
     os.makedirs(other)
     subprocess.run(["git", "init", "-q", repo], check=True)
-    srv = [subprocess.Popen([sys.executable, "-m", "http.server", "0", "--bind", "127.0.0.1"], cwd=d,
+    # a node listener: http.server listens only after a reverse lookup of 127.0.0.1, slow on macOS CI runners
+    srv = [subprocess.Popen(["node", "-e", "require('net').createServer().listen(0, '127.0.0.1')"], cwd=d,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for d in (repo, other)]
     try:
         def listeners(cfg):
@@ -471,7 +472,7 @@ with tempfile.TemporaryDirectory() as tmp:
         else:
             assert r.returncode == 0, r.stdout + r.stderr
             row = next((line.split("\t") for line in r.stdout.splitlines() if line.split("\t")[1] == str(srv[0].pid)), None)
-            assert row and row[3] == repo and "http.server" in row[2], "repo listener not listed: " + r.stdout
+            assert row and row[3] == repo and "createServer" in row[2], "repo listener not listed: " + r.stdout
             assert f"\t{srv[1].pid}\t" not in r.stdout, "listener outside the repo listed: " + r.stdout
             r = listeners({"guardrails": {"devServers": {"ports": [int(row[0])]}}})
             assert r.returncode == 0 and f"\t{srv[0].pid}\t" not in r.stdout, "devServers port listed: " + r.stdout

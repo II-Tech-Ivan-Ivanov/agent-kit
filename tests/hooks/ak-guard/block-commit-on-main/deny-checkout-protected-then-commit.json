@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "A checkout of a protected branch earlier in the command is where the commit lands, not the session's feature branch.",
   "setup": [
     "git init -q -b main {{PROJ}}",
@@ -20,5 +20,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "deny",
-  "reasonContains": "'main'"
+  "reasonContains": "'main'",
+  "sweep": true
 }

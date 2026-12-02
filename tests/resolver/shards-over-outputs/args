@@ -1,0 +1,4 @@
+--set
+ba-quality.count=2
+--set
+ba-quality.shards=["a","b","c"]

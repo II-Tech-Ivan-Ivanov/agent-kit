@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "description": "(i) rm -rf $P/src with P pointing into the primary checkout.",
   "setup": [
     "git init -q -b main {{PROJ}}/repo",
@@ -15,5 +15,6 @@
     "cwd": "{{PROJ}}/repo/.claude/worktrees/w"
   },
   "expect": "ask",
-  "reasonContains": "Recursive rm"
+  "reasonContains": "Recursive rm",
+  "sweep": true
 }

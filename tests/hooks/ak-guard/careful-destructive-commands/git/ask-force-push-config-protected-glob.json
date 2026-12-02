@@ -1,0 +1,23 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A destination matching a protectedBranches glob asks.",
+  "setup": [
+    "git init -q -b feat/x {{PROJ}}",
+    "git -C {{PROJ}} commit -q --allow-empty -m x"
+  ],
+  "config": {
+    "protectedBranches": [
+      "release/*"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git push -f origin HEAD:release/1.2"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "push --force",
+  "sweep": true
+}

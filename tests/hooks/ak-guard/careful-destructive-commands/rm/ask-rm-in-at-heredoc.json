@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "at runs its stdin as a job.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "at now <<'EOF'\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

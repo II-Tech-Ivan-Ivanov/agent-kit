@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "description": "cd $S/t && export ...; then a relative rm -rf later on the line: the cd carries past the ;.",
   "setup": [
     "mkdir -p {{PROJ}}/../claude-tmp/claude-$(id -u)/s && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct",
@@ -14,5 +14,6 @@
     },
     "cwd": "{{PROJ}}/repo/.claude/worktrees/w"
   },
-  "expect": "pass"
+  "expect": "pass",
+  "sweep": true
 }

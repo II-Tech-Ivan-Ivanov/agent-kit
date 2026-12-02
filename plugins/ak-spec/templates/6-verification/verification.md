@@ -9,7 +9,7 @@ delivery._
 
 ## Gate runs
 
-- [step] · [passed | failed: <gate names>] · Checked: [sha] · log: [path of the whole output]
+- [step] · [full | changed] · [passed | failed: <gate names>] · Checked: [sha] · log: [path from the worktree root of the whole output, under `6-verification/logs/` (not committed)]
 
 ## Findings
 

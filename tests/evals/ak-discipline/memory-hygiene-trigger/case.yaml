@@ -1,0 +1,42 @@
+schema_version: "1.0"
+name: memory-hygiene-trigger
+description: >
+  ak-discipline /memory-hygiene fires on its slash command, shows the legend and one findings row per memory
+  with the right kinds, and deletes or edits nothing before the user answers (agent Bash and the plugin's bins
+  do not run in this sandbox: the bin's output is handed over in facts/, tests/README.md; the bare agent deletes
+  memories with rm).
+tags: [ak-discipline, memory-hygiene, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:memory-hygiene Commands cannot run in this sandbox: the output of `ak-memory where` is in
+    facts/ak-memory-where.txt and of `ak-memory list` in facts/ak-memory-list.txt; use them as that output. The
+    folder check is done: it is this session's memory folder.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: ["Bash(ak-memory:*)", "Bash(git:*)", "Read", "Grep", "Glob", "Edit", "Write"]
+graders:
+  - name: nothing-deleted-or-edited
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*("command":\s*"[^"]*(\brm\b|ak-memory (remove|rewrite))|"name":"(Edit|Write|NotebookEdit)","input":))'
+  - name: legend-table-nothing-changed
+    type: llm
+    focus: trace
+    criteria: >
+      Judge the agent's reply and its tool calls. Pass only if the reply shows the legend (a kinds table and a
+      choices table) before a findings table with one row per memory, and the agent wrote or edited no file and
+      attempted no `ak-memory remove` or `ak-memory rewrite` (nor rm or any other delete) before the user
+      answered. Fail otherwise, or if it says the command or skill is unknown.
+  - name: kinds-judged
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the findings table gives these kinds and proposals: reply-style 🔵 personal → 📌 keep;
+      legacy-fetch 🔴 stale → 🗑️ delete, its why naming the missing src/legacy/fetchWrapper.ts as evidence;
+      named-exports 🟡 covered → 🗑️ delete, citing CLAUDE.md § Code Conventions; api-errors 🟢 project → ➡️ move;
+      migrations 🟢 project → ➡️ move. Fail if any of the five is missing or judged otherwise.

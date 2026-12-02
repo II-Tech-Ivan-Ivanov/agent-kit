@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "An unresolved target dir denies once a branch is protected.",
   "setup": [
     "git init -q -b main {{PROJ}}",
@@ -22,5 +22,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "deny",
-  "reasonContains": "cannot resolve the target repo"
+  "reasonContains": "cannot resolve the target repo",
+  "sweep": true
 }

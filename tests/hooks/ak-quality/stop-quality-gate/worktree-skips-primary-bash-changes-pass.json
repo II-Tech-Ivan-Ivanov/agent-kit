@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "A worktree session's Stop does not gate files changed outside the Edit tool in the primary checkout: they may be another session's work in progress.",
   "setup": [
     "git init -q -b main {{PROJ}}",

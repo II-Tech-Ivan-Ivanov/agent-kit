@@ -25,13 +25,14 @@ Contents:
 | `.agent-kit/product.md` | yes | Prose: what the product is, its users, plans, locales, privacy rules. |
 | `.agent-kit/stack.md` | yes | Prose: languages, frameworks, code paths, and under `## Verification` the check commands, one per line. |
 | `.agent-kit/teams/` | yes | Project roles and seat instructions that replace or extend the kit's (section 6). |
-| `.agent-kit/state/` | no (gitignored) | Written by the kit, not by you: `/ak-save` work-state files (`<name>.md`) and the quality-gate result stamps (`checks/`). Kept in the primary checkout so every worktree sees them. |
+| `.agent-kit/state/` | no (gitignored) | Written by the kit, not by you: `/ak-save` work-state files (`<name>.md`), the quality-gate result stamps (`checks/`) and `/reflect deep`'s `reflect-deep.json`. Kept in the primary checkout so every worktree sees them. |
 | `.claude/settings.json` | yes | Claude Code's project settings: plugins on or off, `env` (hook switches), attribution, permissions (section 5). |
 
 `/ak-init` (ak-discipline) creates the `.agent-kit/` files when they are absent, adds the `.gitignore`
 lines for `config.local.json`, `state/` and `.claude/worktrees/`, and imports `product.md` and
 `stack.md` (and `docs/constitution.md` when present) into the project's `CLAUDE.md`, so every session
-and agent loads them.
+and agent loads them. It also writes a memory-placement rule into that block of `CLAUDE.md` (memories go into
+this project's memory folder), and with ak-startup on adds `docs/business/raw/` to `.gitignore`.
 
 ### How the kit finds and merges it
 
@@ -79,7 +80,7 @@ Plugin names in the "Read by" columns: ak-guard (guard hooks), ak-git (ship, mer
 
 | Key | Type | Absent means | Read by |
 | --- | --- | --- | --- |
-| `protectedBranches` | string array; an entry holding `*`, `?` or `[` is a glob whose `*` and `?` also match `/` (`release/*` covers `release/1.2/rc`), any other entry an exact name | No commit blocking from this key; `commit-pr` accepts any branch; the guard's own-worktree pass treats `main`, `master`, `develop` as protected | ak-guard `block-commit-on-main`, `careful-destructive-commands` (own-worktree pass); ak-git `commit-pr`, `merge-pr`, `sync`, worktree cleanup, `ak-pr-wait --sync`; ak-discipline `ak-state status`; ak-spec `ak-check-tasks`, `ak-roadmap status` |
+| `protectedBranches` | string array; an entry holding `*`, `?` or `[` is a glob whose `*` and `?` also match `/` (`release/*` covers `release/1.2/rc`), any other entry an exact name | No commit blocking from this key; `commit-pr` accepts any branch; the guard's own-worktree pass treats the `branchStrategy` branches as protected when set, else `main`, `master`, `develop` (a force push also counts the remote's default branch then) | ak-guard `block-commit-on-main`, `careful-destructive-commands` (own-worktree pass); ak-git `commit-pr`, `merge-pr`, `sync`, worktree cleanup, `ak-pr-wait --sync`; ak-discipline `ak-state status`; ak-spec `ak-check-tasks`, `ak-roadmap status` |
 | `branchStrategy.development` | string: the working branch (work starts from it, PRs target it, `sync` lands it) | `origin/HEAD`, else the first `protectedBranches` entry that is a plain name, else `main` | ak-guard `block-commit-on-main`; ak-git `commit-pr`, `merge-pr`, `sync`, `release`; ak-quality `ak-check-all` (change-set base); ak-spec feature branches, `ak-resolve-change-dir`, `ak-roadmap`, `ak-verify-inputs`, `spec.implement` (PR base); ak-discipline `ak-state` |
 | `branchStrategy.production` | string: the branch releases promote to | `main` | ak-guard `block-commit-on-main`; ak-git `release`, cleanup; ak-spec `ak-roadmap status`, the `ak-archive` gate |
 | `release.requireCleanCI` | boolean | `true`: `/release` runs the `qualityGates.ci` gates first | ak-git `release` |
@@ -89,7 +90,8 @@ What protection means:
 - **Commits and pushes.** ak-guard denies `git commit`, a push to, and a `merge`/`pull`/`rebase`/`cherry-pick`/`revert`/`am`
   on any protected branch: the `protectedBranches` entries **plus** `branchStrategy.development` and
   `.production`. So setting `branchStrategy` alone already protects those two. Fast-forwards
-  (`merge --ff-only`, `pull --ff-only`) and forge merges (`gh pr merge`, `glab mr merge`) pass. This
+  (`merge --ff-only`, `pull --ff-only`) and forge merges (`gh pr merge`, `glab mr merge`) pass. With any
+  protected branch set, a commit on a detached HEAD or in a directory the guard cannot resolve is denied too. This
   guard fails closed: it blocks while Node.js cannot start.
 - **Deletion.** ak-git never deletes, and never removes the worktree of, the development branch, the
   production branch (`main` when unset), any `protectedBranches` entry, or `release/*` (always, listed
@@ -112,7 +114,7 @@ production = a separate `main` or `master` when origin has one) and writes it on
 
 | Key | Type | Absent means | Read by |
 | --- | --- | --- | --- |
-| `git.forge` | `"github"` or `"gitlab"` | Detected from the `origin` URL (after `insteadOf` rewrites): `github.com` or `github.com-<alias>` → GitHub; `gitlab.com` or `gitlab.com-<alias>` → GitLab; no origin → GitHub; another host → GitLab when `glab auth status --hostname <host>` succeeds, else GitHub. Any other value: forge commands stop with one line naming it | ak-git `ak-forge` (every PR/MR call behind `/commit-pr`, `/merge-pr`, `/release`, `/spec.implement`); ak-discipline `ak-doctor`, `/ak-init` |
+| `git.forge` | `"github"` or `"gitlab"` | Detected from the `origin` URL (after `insteadOf` rewrites): `github.com`, `github.com-<alias>` or `ssh.github.com` → GitHub; `gitlab.com` or `gitlab.com-<alias>` → GitLab; no origin or no host → GitHub (with `git.forge: gitlab` and no origin, forge commands stop); another host → GitLab when `glab auth status --hostname <host>` succeeds, else GitHub. Any other value: forge commands stop with one line naming it | ak-git `ak-forge` (every PR/MR call behind `/commit-pr`, `/merge-pr`, `/release`, `/spec.implement`); ak-discipline `ak-doctor`, `/ak-init` |
 | `git.forgeHost` | string: the API host `gh` or `glab` calls | The origin host; `github.com-*` and `gitlab.com-*` SSH aliases read as `github.com` and `gitlab.com` | ak-git `ak-forge`; `ak-doctor` (GitLab checks) |
 | `git.codeHealthWorkflow` | string: a GitHub Actions workflow name or file | `/run-code-health` prints "no code-health workflow configured" | ak-git `run-code-health` (GitHub only) |
 
@@ -122,6 +124,33 @@ detection guesses wrong. `/ak-init` writes `git.forge` for a self-hosted GitLab 
 ```json
 { "git": { "forge": "gitlab", "forgeHost": "gitlab.example.com" } }
 ```
+
+**Which GitHub account.** With gh logged in to several GitHub accounts, forge calls run as the repository's
+account, not whichever one is active (that one may not see the repository: "Could not resolve to a
+Repository"). It is set on your machine, not in `.agent-kit/`:
+
+1. `github.user` in your git config. An `includeIf` picks it per folder tree, for example in `~/.gitconfig`:
+
+   ```ini
+   [includeIf "gitdir:~/work/acme/"]
+     path = ~/.gitconfig-acme
+   ```
+
+   and in `~/.gitconfig-acme`:
+
+   ```ini
+   [github]
+     user = my-acme-login
+   ```
+
+2. Without `github.user`, an SSH `origin` (`git@<host>:…` or `ssh://…`, after `insteadOf` rewrites, so an SSH
+   alias such as `git@github-acme:` counts) names the account itself: `ak-forge` runs
+   `ssh -T git@<host>` once and reads the login from GitHub's `Hi <login>!` reply, kept for 24 hours in the
+   temp dir (a failed lookup, 1 hour). An HTTPS origin, or another reply, leaves the active account.
+
+The account's token comes from `gh auth token --user <login>`; when gh has none, `ak-forge` prints one line
+and uses the active account. A `GH_TOKEN` or `GITHUB_TOKEN` you set yourself wins over both. GitLab is not
+covered: glab keeps one login per host.
 
 ### 2.3 Guardrails (`guardrails.*`)
 
@@ -168,7 +197,7 @@ Details:
 
 | Key | Type | Absent means | Read by |
 | --- | --- | --- | --- |
-| `qualityGates.ci` | array of `{ "name", "run", "parallel"? }` | `ak-check-all` prints "no quality gates configured" and succeeds | ak-quality `ak-check-all` (`/check-all`), and through it ak-git `commit-pr`, `merge-pr`, `release`, and the team lead workflow |
+| `qualityGates.ci` | array of `{ "name", "run", "parallel"?, "paths"? }` | `ak-check-all` prints "no quality gates configured" and succeeds | ak-quality `ak-check-all` (`/check-all`), and through it ak-git `commit-pr`, `merge-pr`, `release`, and the team lead workflow |
 | `qualityGates.skippedFiles` | string array of globs | Built-in list: `*.md`, `*.txt`, `*.rst`, `*.adoc`, `*.csv`, `*.tsv`, `*.xlsx`, `*.xls`, `*.ods`, `*.pdf`, `*.docx`, `*.pptx`, `*.png`, `*.jpg`, `*.jpeg`, `*.gif`, `*.webp`, `*.avif`, `*.svg`, `*.ico` | ak-quality `ak-check-all` (the `ci` gates only) |
 | `qualityGates.stop` | array of `{ "name", "run", "parallel"? }` | The Stop gate passes | ak-quality `ak-check-all --stop` and the Stop hook |
 | `qualityGates.formatCheck` | command string; the changed files are appended as arguments | No format check | ak-quality `ak-check-all --stop` (runs as the gate `formatCheck`) |
@@ -179,6 +208,9 @@ through bash, and keeps going past failures. Consecutive gates marked `"parallel
 side, `AK_PARALLEL_JOBS` at a time (default: half the CPUs); their output is printed whole, in config
 order. Leave gates that share state (the same build folder, a database, ports) unmarked: an unmarked
 gate runs alone. A gate without `run` fails. `/ak-init` proposes this list from your CI config.
+`ak-check-all --changed [--base <ref>]` runs only the gates a change touches, for work before the PR: a gate
+with `"paths"` (globs, the `skippedFiles` syntax) runs when a changed file matches one; a gate without it runs
+on any change. The full run ignores `paths`.
 
 **`skippedFiles`: when the full checks are skipped.** If every file in the change set (against the
 development branch, plus the working tree) matches one of these globs, `ak-check-all` skips the `ci`
@@ -188,13 +220,16 @@ is case-insensitive and `.gitignore`-style: `*` and `?` stay inside one folder, 
 the file name at any depth, one with `/` the path from the repository root, a trailing `/` everything
 under it. A glob that cannot compile runs every gate, with a notice.
 
-**`stop` and `formatCheck`: the end-of-turn gate.** A turn that edited files ends only once
-`ak-check-all --stop` has passed for the current state of the files. The Stop hook never runs a gate
+**`stop` and `formatCheck`: the end-of-turn gate.** A turn that edited files is blocked until
+`ak-check-all --stop` passes for the current files, at most twice per file state and result kind (no result,
+running, failing); after that the turn ends with the findings shown. The Stop hook never runs a gate
 itself: it blocks and prints the command, and the agent runs it in the background. The run happens
 from the checkout root, and each `run` gets the changed files (one per line) in `AK_EDITED_FILES` and
 in the file named by `AK_EDITED_FILES_FILE`. A list over 100000 bytes is too large for the environment:
-the gates then fail, naming the list file. `formatCheck` gets the same files as arguments. Results are
-stamped in `.agent-kit/state/checks/` and reused while the files stay the same. Keep these gates fast
+a gate that reads `AK_EDITED_FILES` then fails, naming the list file; one that reads only
+`AK_EDITED_FILES_FILE` still runs. `formatCheck` gets the same files as arguments. Results are
+stamped in `.agent-kit/state/checks/` and reused while the files stay the same; a stamp older than 24 hours is
+deleted at the next run. Keep these gates fast
 and scoped to the changed files.
 
 **`postEdit`: per-file checks after each Edit or Write.** Every matching entry runs inside the hook
@@ -337,16 +372,16 @@ disabling.
 
 | Key | Type | Absent means | Read by |
 | --- | --- | --- | --- |
-| `spec.fromCodeReminder` | boolean | `true`: in a project with commits and no `docs/phases/` (or `docs/archive/phases/`), each startup shows one line suggesting `/spec.from-code` | ak-spec `phase0-reminder` (SessionStart) |
+| `spec.fromCodeReminder` | boolean | No reminder. `true`: in a project with commits and no `docs/phases/` (or `docs/archive/phases/`), each startup shows one line suggesting `/spec.from-code` | ak-spec `phase0-reminder` (SessionStart) |
 | `reflect.extraSessionPaths` | array of absolute paths; read from `config.local.json` only | `/reflect deep` reads only the sessions of this checkout and its worktrees | ak-discipline `/reflect deep` |
 
-`spec.fromCodeReminder: false` in `config.json` silences the reminder for the team; in
-`config.local.json`, for you alone. `reflect.extraSessionPaths` names the old locations of a moved
+`spec.fromCodeReminder: true` in `config.json` turns the reminder on for the team; `false` in `config.local.json`
+turns it off for you alone. `reflect.extraSessionPaths` names the old locations of a moved
 repository, whose past sessions `/reflect deep` should also read; in `config.json` it is ignored, since
 the paths belong to one machine.
 
 ```json
-{ "spec": { "fromCodeReminder": false } }
+{ "spec": { "fromCodeReminder": true } }
 ```
 
 ### 2.11 Deprecated names
@@ -363,21 +398,23 @@ the paths belong to one machine.
 
 Each switch turns one hook, or a stricter mode of it, on or off. Defaults are in the table; a `_STRICT`
 mode is opt-in and adds asks or denies that become the default only in a future major release.
+An ak-guard ask or deny ends with the check and the switch that turns it off (or `no off switch`), e.g.
+`(ak-guard: careful-destructive-commands; HOOK_CAREFUL=off to disable)`.
 
 | Switch | Default | Plugin | Effect |
 | --- | --- | --- | --- |
-| `HOOK_CAREFUL` | `on` | ak-guard | Asks before recursive `rm`, force push, `reset --hard`, `clean -f`, history rewrites, `DROP`/`TRUNCATE`, and your `guardrails.destructiveCommands`. `off` turns them all off |
-| `HOOK_CAREFUL_STRICT` | `off` | ak-guard | Also asks before skipping git hooks (`--no-verify`, `commit -n`, `core.hooksPath`) and before `docker compose down -v`, `docker volume rm`/`prune`, `kubectl delete`, `npm`/`pnpm`/`yarn publish`; denies `Co-authored-by:` / `Generated with` lines in commit, merge and PR text, and `gh pr merge --squash`/`--merge` without a body |
+| `HOOK_CAREFUL` | `on` | ak-guard | Asks before recursive `rm`, force push (not to a named branch outside the protected ones), `reset --hard`, `clean -f`, `checkout -f` / `switch --discard-changes`, `stash clear`, history rewrites and ref/reflog deletion (`reflog expire`, `gc --prune=now`, `update-ref -d`), stopping a process this session did not start (`kill`, `pkill`, `killall`, `fuser -k`), `DROP TABLE`/`DATABASE`/`SCHEMA` / `TRUNCATE`, commands nested too deep to read, and your `guardrails.destructiveCommands`. In the agent's own worktree (a linked worktree on an unprotected branch) recursive `rm` and working-tree resets pass, and in temp dirs recursive `rm`. `off` turns them all off |
+| `HOOK_CAREFUL_STRICT` | `off` | ak-guard | Also asks before skipping git hooks (`--no-verify`, `commit -n`, `core.hooksPath`) and before `docker compose down -v`, `docker volume rm`/`prune`, `kubectl delete`, `npm`/`pnpm`/`yarn publish`; denies `Co-authored-by:` / `Generated with` lines in commit, merge and PR text, and `gh pr merge --squash`/`--merge` without a body, and `glab mr merge` without `--message` (or `--squash` without `--squash-message`) |
 | `HOOK_DEV_SERVERS` | `on` | ak-guard | The `guardrails.devServers.commands` deny |
 | `HOOK_CONFIG_PROTECTION` | `on` | ak-guard | The `guardrails.protectedConfigs` ask |
 | `HOOK_CONFIG_PROTECTION_STRICT` | `off` | ak-guard | Also asks before an edit changes a `HOOK_*` entry, sets `disableAllHooks`, turns an `@agent-kit` plugin off, or loosens `protectedBranches`, `guardrails` or `qualityGates` in the kit config; and before Bash writes to those files |
-| `HOOK_SENSITIVE_FILES_STRICT` | `off` | ak-guard | Also denies reading secret files (`.env*`, keys, credentials, `~/.ssh`, `~/.aws`, …) and Bash writes to `.env*` and the plugin cache. Writes to `.env*` through Edit/Write are denied always |
+| `HOOK_SENSITIVE_FILES_STRICT` | `off` | ak-guard | Also denies reading secret files (`.env*`, keys, credentials, `~/.ssh`, `~/.aws`, …) and Bash writes to `.env*` and the plugin cache. Writes to `.env*` and the plugin cache through Edit/Write/NotebookEdit or an MCP write tool are denied always |
 | `HOOK_SECRET_NOTICE` | `on` | ak-guard | After a Bash command that printed a secret-shaped value, tells the model not to repeat or store it and to have it rotated |
 | `HOOK_STOP_QUALITY_GATE` | `on` | ak-quality | Edit recording and the end-of-turn gate (`qualityGates.stop`, `formatCheck`, stray listeners) |
-| `HOOK_STOP_QUALITY_GATE_STRICT` | `off` | ak-quality | Blocks once when the final message sets a found defect aside ("pre-existing", "out of scope", …) without a fix or a hand-off line |
+| `HOOK_STOP_QUALITY_GATE_STRICT` | `off` | ak-quality | Blocks once when the final message sets a found defect aside ("pre-existing", "out of scope", …) without a fix or a hand-off line; also when a subagent stops |
 | `HOOK_POST_EDIT_GATE` | `on` | ak-quality | The `qualityGates.postEdit` checks |
 
-`block-sensitive-files` (writes) and `block-commit-on-main` have no switch. ak-git's worktree cleanup
+`block-sensitive-files` (writes), `block-commit-on-main` and `confirm-prod-database` (switched only by `guardrails.productionDatabases`) have no switch. ak-git's worktree cleanup
 and ak-spec's startup reminder have none either (the reminder has `spec.fromCodeReminder`); ak-discipline's
 context-limit hook is switched by its `context.*` keys.
 
@@ -392,7 +429,7 @@ context-limit hook is switched by its `context.*` keys.
    Use `.claude/settings.local.json` (gitignored) for yourself only, or `~/.claude/settings.json` `env`
    for every project.
 2. **Per user, every project:** the plugin options. In a session, `/config` (applies at once) or
-   `/plugin configure ak-guard@agent-kit`; in a terminal, `ak-switch` lists them and
+   `/plugin configure ak-guard@agent-kit`; through the agent or by path (section 8), `ak-switch` lists them and
    `ak-switch <option> on|off` saves one (applies after `/reload-plugins` or in the next session). Each
    switch has a boolean option named after it in lower case: `hook_careful`, `hook_careful_strict`,
    `hook_dev_servers`, `hook_config_protection`, `hook_config_protection_strict`,
@@ -417,10 +454,11 @@ Variables you may set (in a settings `env` block or your shell):
 | `AK_PARALLEL_JOBS` | ak-quality `ak-check-all`; `/reflect deep` | How many `"parallel": true` gates (or readers) run at once. Default: half the CPUs; `1` runs everything serially |
 | `AK_VERBOSE=1` | ak-quality `ak-check-all` | Full gate output, also when an agent runs it |
 | `AK_COMPACT_QUALITY_LOGS=1` | ak-quality `ak-check-all` | Compact gate output (a pass is one line, a failure its log path and last 30 lines), also outside Claude Code. Compact is already the default when Claude Code runs it with no terminal |
+| `AK_UNATTENDED=on` | ak-guard | For runs nobody watches (a headless `claude -p`): every guard ask denies instead, with the same reason and one line to use the safer form or stop. Unset or any other value: the asks stay asks. ak-guard README, "Unattended runs" |
 | `AK_BASH` | every kit command that runs your gate commands | The bash that runs `qualityGates` commands. Default: `bash` from PATH; on Windows, Git Bash at Git's default path or beside `git.exe`. A WSL launcher is never used |
 | `ORCA_CLI_COMMAND` | ak-team resolver, Codex dispatch, `ak-doctor` | The Orca CLI. Default `orca-ide` (never bare `orca`: on Linux that is the GNOME screen reader). Only with `iUseOrca` |
 | `CODEX_HOME` | ak-team resolver | Where Codex keeps `config.toml` (MCP servers for a Codex seat's `requires`). Default `~/.codex` |
-| `CLAUDE_CONFIG_DIR` | ak-guard, ak-team resolver, `ak-doctor`, `ak-switch`, `/context-audit` | Claude Code's profile folder, for a second profile. Default `~/.claude`. The kit reads settings, installed plugins, `.claude.json` and transcripts from there, and guards its `plugins/` folder |
+| `CLAUDE_CONFIG_DIR` | ak-guard, ak-team resolver, `ak-doctor`, `ak-switch`, `/context-audit`, `/reflect`, `/memory-hygiene`, `/kit-update` | Claude Code's profile folder, for a second profile. Default `~/.claude`. The kit reads settings, installed plugins, `.claude.json` and transcripts from there, and guards its `plugins/` folder |
 
 Claude Code variables the kit relies on (set in `.claude/settings.json` `env` unless noted):
 
@@ -428,9 +466,10 @@ Claude Code variables the kit relies on (set in `.claude/settings.json` `env` un
 | --- | --- |
 | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` | Needed with ak-team or ak-startup when a team has teammate seats (`/tech.audit` and `/spec.align` always do). `/ak-init` adds it; `ak-doctor` checks it |
 | `CLAUDE_CODE_GIT_BASH_PATH` | Windows: point it at Git Bash's `bash.exe` when Git is in a non-standard place. Never at `System32\bash.exe` or a `WindowsApps` `bash.exe` (those start WSL). `ak-doctor` checks it |
-| `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` | Shell: fetch a private kit marketplace over HTTPS instead of SSH |
+| `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` | Shell: fetch a private fork of the kit marketplace over HTTPS instead of SSH |
 | `CLAUDE_CODE_TMPDIR` | Where Claude Code keeps its temp folder; the guards' temp-folder pass follows it |
 | `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL` | Kit skills and team seats pin model aliases (`opus`, `sonnet`, `haiku`); these remap what an alias resolves to |
+| `CLAUDE_CODE_PROJECT_DIR_NAME`, `autoMemoryDirectory` (setting) | Where `/memory-hygiene` finds this project's memory folder; `autoMemoryDirectory` counts only from `settings.local.json` or user settings |
 | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | Read and reported by `/context-audit`, which may propose a value (a percentage of the model's window; about 400000 tokens is the recommended point) |
 
 Variables the kit sets for **your** commands:
@@ -527,7 +566,7 @@ Seat fields:
 | `lead` | `true` on at most one seat; exactly one when the team declares `assembly` |
 | `required` | The seat cannot be disabled |
 | `enabled` | `false` removes a non-required seat; its outputs fold into the first enabled seat of the same role |
-| `runtime` | `claude` (default) or `codex` (only with `iUseOrca`) |
+| `runtime` | `claude` (default) or `codex` (only with `iUseOrca`). A Codex seat needs its own `model` (a Codex model id) and `effort`; a Claude model such as the default `opus` is refused |
 | `model` | Claude: `opus`, `sonnet` or `haiku` (never left empty, never `fable`). Codex: a Codex model id |
 | `effort` | Claude: `low`, `medium`, `high`, `xhigh`, `max`. Codex: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` |
 | `spawn` | Claude only: `teammate`, `subagent` or `fresh` (no `CLAUDE.md`, memory or lead history). Must be one the kit team allows: some teams lock it |
@@ -663,7 +702,7 @@ project's own scripts.
 ```json
 {
   "guardrails": { "devServers": { "ports": [3001] } },
-  "spec": { "fromCodeReminder": false }
+  "spec": { "fromCodeReminder": true }
 }
 ```
 
@@ -719,9 +758,16 @@ machine ([docs/setup.md](docs/setup.md) section 12 covers accounts and SSH alias
 
 | Command | What it shows |
 | --- | --- |
-| `/kit-doctor` (or `ak-doctor` in a shell) | Every prerequisite; unknown config keys with the closest known one; settings the kit expects; hook switch overrides; `postEdit` entries that ignore `AK_FILE` |
+| `/kit-doctor` (or `ak-doctor`) | Every prerequisite; unknown config keys with the closest known one; settings the kit expects; hook switch overrides; `postEdit` entries that ignore `AK_FILE`; whether ak-guard's hooks load (`hooks load`: a canned `git reset --hard` must ask) |
 | `ak-config '<jq filter>'` | The merged config as the hooks see it, e.g. `ak-config '.qualityGates'` |
 | `ak-git-sync --print-config` | The branches, protected list and worktree root ak-git resolved |
 | `ak-check-all --changed-files --checklists` | The change set and the `review.pathChecklists` entries it touches |
 | `ak-resolve-team <workflow> --project . [--team <team file>]` | The resolved team roster, or every validation error. Teams shipped by ak-spec or ak-startup need `--team` with that plugin's `teams/<workflow>/team.json` |
 | `ak-switch` | The hook switch options and their current values |
+
+The `ak-*` commands are on the PATH of Claude Code's Bash tool only, so the agent runs them for you. Your own
+terminal does not have them; call one by its installed path, for example:
+
+```sh
+"$(claude plugin list --json | jq -r '.[] | select(.id == "ak-discipline@agent-kit" and .scope == "user") | .installPath')/bin/ak-doctor"
+```

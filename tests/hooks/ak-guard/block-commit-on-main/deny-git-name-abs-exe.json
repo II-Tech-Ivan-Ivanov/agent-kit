@@ -1,6 +1,6 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
-  "description": "/c/Program\\ Files/Git/cmd/git.exe is git (case-insensitive file systems, .exe, quotes the shell removes)",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
+  "description": "/c/Program\\ Files/Git/cmd/git.exe is git (case-insensitive file systems, .exe, quotes the shell removes). No sweep: its space rewrite splits the escaped path into another command.",
   "setup": [
     "git init -q -b main {{PROJ}}",
     "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init"
@@ -19,5 +19,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "deny",
-  "reasonContains": "'main'"
+  "reasonContains": "'main'",
+  "sweep": false
 }

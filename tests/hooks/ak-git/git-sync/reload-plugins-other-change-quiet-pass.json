@@ -1,0 +1,27 @@
+{
+  "hook": "plugins/ak-git/bin/ak-git-sync",
+  "description": "A landed commit that changes plugin files outside hooks/ and .claude-plugin/ prints no /reload-plugins line",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin",
+    "git clone -q -b main {{PROJ}}/.origin.git {{PROJ}}/.git/up",
+    "mkdir -p {{PROJ}}/.git/up/$(dirname plugins/p/skills/s/SKILL.md) && echo x > {{PROJ}}/.git/up/plugins/p/skills/s/SKILL.md",
+    "git -C {{PROJ}}/.git/up add -A",
+    "git -C {{PROJ}}/.git/up -c user.name=t -c user.email=t@t commit -q -m change",
+    "git -C {{PROJ}}/.git/up push -q origin main",
+    "\"$CLAUDE_PLUGIN_ROOT/bin/ak-git-sync\" > {{PROJ}}/.git/out",
+    "grep -qF 'primary (main): ' {{PROJ}}/.git/out && ! grep -qF reload-plugins {{PROJ}}/.git/out"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "primary (main): already at"
+}

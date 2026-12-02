@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
+  "description": "A template of a named .env file (.env.local.template) holds no secrets.",
+  "payload": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{{PROJ}}/apps/web/.env.local.template",
+      "content": "API_URL=\n"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

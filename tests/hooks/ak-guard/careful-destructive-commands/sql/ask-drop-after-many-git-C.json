@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "description": "30 git -C words before a DROP TABLE: -C <dir> and a bare option no longer read the same words two ways",
   "payload": {
     "tool_name": "Bash",
@@ -9,5 +9,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "ask",
-  "reasonContains": "DROP/TRUNCATE"
+  "reasonContains": "DROP/TRUNCATE",
+  "sweep": true
 }

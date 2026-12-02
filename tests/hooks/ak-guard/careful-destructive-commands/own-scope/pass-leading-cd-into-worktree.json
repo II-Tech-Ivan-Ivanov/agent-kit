@@ -1,6 +1,6 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
-  "description": "A named agent whose session cwd is elsewhere cds into its worktree first.",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A named agent whose session cwd is elsewhere cds into its worktree first. No sweep: the own-scope pass follows only a leading cd, which name-prefix and cd-same-dir move.",
   "setup": [
     "git init -q -b main {{PROJ}}/repo",
     "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
@@ -15,5 +15,6 @@
     },
     "cwd": "{{PROJ}}/repo"
   },
-  "expect": "pass"
+  "expect": "pass",
+  "sweep": false
 }

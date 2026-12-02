@@ -1,0 +1,3 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "The eligibility rule checks the applicant's country (inferred)."}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_88", "name": "Agent", "input": {"subagent_type": "general-purpose", "description": "verify", "prompt": "Verify."}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_88", "content": "review written"}]}}

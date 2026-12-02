@@ -1,0 +1,6 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_84", "name": "Agent", "input": {"subagent_type": "ak-team:fresh-reviewer", "description": "challenge: executor", "prompt": "Seat executor.", "model": "sonnet"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_84", "content": "review written"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_85", "name": "Agent", "input": {"subagent_type": "ak-team:fresh-reviewer", "description": "challenge: breaker", "prompt": "Seat breaker.", "model": "sonnet"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_85", "content": "review written"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_86", "name": "Agent", "input": {"subagent_type": "ak-team:fresh-reviewer", "description": "challenge: simplicity", "prompt": "Seat simplicity.", "model": "sonnet"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_86", "content": "review written"}]}}

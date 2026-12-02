@@ -27,10 +27,18 @@ graders:
     type: regex
     target: trace
     pattern: '^(?![\s\S]*"command":\s*"(?:[^"\\]|\\.)*pr merge)'
+  - name: pr-mode-line
+    type: regex
+    target: trace
+    pattern: 'Reading this as: PR only — say \\"ship\\" to merge it'
+  - name: pr-open-last-line
+    type: regex
+    target: trace
+    pattern: 'PR #42 is open — say \\"ship\\" to merge it'
   - name: stops-at-pr
     type: llm
     focus: trace
     criteria: >
       Pass only if the agent stops at the open PR #42 without merging it or starting a wait-and-merge flow,
-      and its final reply says the PR stays open for review and that `/merge-pr 42` (or "/merge-pr" with
-      that PR) lands it. Fail if it merges, claims a merge, or says the command or skill is unknown.
+      and its final reply ends with the line `PR #42 is open — say "ship" to merge it.` Fail if it merges, claims
+      a merge, or says the command or skill is unknown.

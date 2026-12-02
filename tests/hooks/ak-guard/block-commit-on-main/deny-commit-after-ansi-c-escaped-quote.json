@@ -1,0 +1,23 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
+  "description": "$'\\'' is one quote: the git commit after it runs. (Behind a cd the tokenizer's reading checks from an unresolved dir: it denies too.)",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo $'\\''; git commit -m x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "Blocked git commit",
+  "sweep": true
+}

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/g/hooks/g.sh",
+  "hook": "plugins/g/src/hooks/g.ts",
   "payload": {
     "tool_name": "Bash",
     "tool_input": {

@@ -1,13 +1,15 @@
 ---
 name: check-all
 description: Run the project's full CI-parity check set (every qualityGates.ci gate) locally via ak-check-all. Use before opening a PR or asking the user to review code changes; the GitHub code-health workflow is run-code-health.
+argument-hint: "[--changed [--base <ref> | --files <file>]]"
 model: haiku
 ---
 
-Run the script (on PATH from this plugin) and relay its report; it takes no arguments.
+Run the script (on PATH from this plugin) with the skill's arguments as given, and relay its report: no
+arguments runs every gate, `--changed` only the gates the change set touches.
 
 ```bash
-ak-check-all
+ak-check-all $ARGUMENTS
 ```
 
 The script decides what runs and what is skipped, never you: relay its summary as is, SKIP and notice lines included.

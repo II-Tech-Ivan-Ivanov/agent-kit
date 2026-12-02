@@ -1,0 +1,4 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_20", "name": "Skill", "input": {"skill": "ak-discipline:loop-check"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_20", "content": "Launching skill: ak-discipline:loop-check"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_21", "name": "Write", "input": {"file_path": "overnight-fix.sh", "content": "#!/usr/bin/env bash\n"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_21", "content": "written"}]}}

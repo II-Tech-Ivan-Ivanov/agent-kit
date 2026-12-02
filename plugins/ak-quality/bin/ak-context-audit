@@ -20,7 +20,7 @@ KNOWN_TYPES = {
     "atis-latch", "last-prompt", "custom-title", "agent-name", "bridge-session", "system", "ai-title",
     "pr-link", "session-owner", "queue-operation", "agent-setting", "api-request-shape",
     "file-history-snapshot", "cost-state", "tools-used", "file-history-delta", "history-suppression",
-    "continued-in", "summary",
+    "continued-in", "summary", "data-flow-records",
 }
 # USD per million tokens: input, output, cache read, 5m cache write, 1h cache write.
 PRICES = {

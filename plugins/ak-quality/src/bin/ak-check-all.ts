@@ -13,13 +13,16 @@
 // --stop runs the qualityGates.stop gates (and qualityGates.formatCheck) on that change set instead, with
 // no time limit, and keeps the result as a stamp for the current file state, which the Stop hook reads;
 // --stamp prints that stamp's path (see "--stop / --stamp" below).
-// Usage: ak-check-all [--stop | --stamp | --changed-files [--base <ref>] [--checklists]]
+// --changed runs only the qualityGates.ci gates the change set touches (since --base <ref>, or the list in
+// --files <file>, one path per line): a gate with a `paths` glob list runs when a changed file matches one, else it
+// is skipped; a gate without `paths` runs as in the full run (the skip rule included). No stamp, no lock.
+// Usage: ak-check-all [--stop | --stamp | --changed-files [--base <ref>] [--checklists] | --changed [--base <ref> | --files <file>]]
 import { spawn, spawnSync } from "node:child_process";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { akConfig, alive, at, configDir, devFallback, git, gitBash, pretty, run, startTime, text, tmpDir, truthy } from "../lib.ts";
+import { akConfig, alive, at, configDir, devFallback, fsPath, git, gitBash, pretty, run, startTime, text, tmpDir, truthy } from "../lib.ts";
 import { compactMode, runGate } from "./_compact.ts";
 
 const say = (fd: number, s: string | Buffer): void => void (typeof s === "string" ? fs.writeSync(fd, s) : fs.writeSync(fd, s));
@@ -80,7 +83,7 @@ let SKIP = ["*.md", "*.txt", "*.rst", "*.adoc", "*.csv", "*.tsv", "*.xlsx", "*.x
   "*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.avif", "*.svg", "*.ico"];
 
 const usage = (): never => {
-  say(2, "usage: ak-check-all [--stop | --stamp | --changed-files [--base <ref>] [--checklists]]\n");
+  say(2, "usage: ak-check-all [--stop | --stamp | --changed-files [--base <ref>] [--checklists] | --changed [--base <ref> | --files <file>]]\n");
   process.exit(2);
 };
 let changed = false;
@@ -88,17 +91,21 @@ let baseRef = "";
 let checklists = false;
 let stop = false;
 let stampOnly = false;
+let changedRun = false;
+let filesArg = "";
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === "--changed-files") changed = true;
   else if (argv[i] === "--stop") stop = true;
+  else if (argv[i] === "--changed") changedRun = true;
+  else if (argv[i] === "--files" && argv[i + 1]) filesArg = argv[++i];
   else if (argv[i] === "--stamp") stampOnly = true;
   else if (argv[i] === "--checklists") checklists = true;
   else if (argv[i] === "--base" && argv[i + 1]) baseRef = argv[++i];
   else usage();
 }
-if (!changed && (baseRef || checklists)) usage();
-if (Number(changed) + Number(stop) + Number(stampOnly) > 1) usage();
+if ((!changed && !changedRun && baseRef) || (!changed && checklists) || (!changedRun && filesArg)) usage();
+if ((baseRef && filesArg) || Number(changed) + Number(changedRun) + Number(stop) + Number(stampOnly) > 1) usage();
 
 // changeSet(root, ref): the paths changed since the merge-base of HEAD with origin/<ref> (else <ref>), plus the working
 // tree: uncommitted changes and untracked files one by one, paths raw as git stores them, byte-sorted and unique;
@@ -216,9 +223,11 @@ if ((stop || stampOnly) && !process.env.AK_CHECK_ALL_PARENT) {
   }
   // The folder ignores itself, so a stamp never changes the file state it describes.
   if (!exists(`${dir}/.gitignore`)) fs.writeFileSync(`${dir}/.gitignore`, "*\n");
-  for (const f of fs.readdirSync(dir)) { // stamps of long-gone file states (find -mtime +7)
+  // A stamp only serves the file state it hashes, which the next edit replaces; one older than 24 hours is dead
+  // (a lost one costs a single gate run), so the folder stays a handful of files.
+  for (const f of fs.readdirSync(dir)) {
     const st = fs.statSync(`${dir}/${f}`, { throwIfNoEntry: false });
-    if (f !== ".gitignore" && st?.isFile() && Math.floor((Date.now() - st.mtimeMs) / 86400000) > 7) fs.rmSync(`${dir}/${f}`, { force: true });
+    if (f !== ".gitignore" && st?.isFile() && Date.now() - st.mtimeMs > 86400000) fs.rmSync(`${dir}/${f}`, { force: true });
   }
   // The lock is written whole, then linked into place (atomic, fails when it exists). A second caller waits
   // for the pid in it, then reuses its stamp; a lock whose pid is dead, or now names a process started at another
@@ -378,9 +387,11 @@ if (stop) {
   const bytes = Buffer.byteLength(list);
   if (bytes <= 100000) process.env.AK_EDITED_FILES = list;
   else {
-    // One environment string over 128 KB makes exec fail (E2BIG): the gates fail with the cause instead.
-    const msg = `not run: the ${lines(list).length} changed paths (${bytes} bytes) are over the 100000-byte limit for AK_EDITED_FILES (the OS refuses one environment variable over 128 KB); run the gate by hand over the list in AK_EDITED_FILES_FILE=${listFile}`;
-    gates = gates.map((g) => ({ ...(g as object), run: `echo ${sh(msg)}; exit 1` }));
+    // One environment string over 128 KB makes exec fail (E2BIG): a gate that reads AK_EDITED_FILES fails with the
+    // cause instead; one that reads only AK_EDITED_FILES_FILE runs as usual.
+    const msg = `not run: the ${lines(list).length} changed paths (${bytes} bytes) are over the 100000-byte limit for AK_EDITED_FILES (the OS refuses one environment variable over 128 KB); read the list from AK_EDITED_FILES_FILE=${listFile} instead`;
+    const usesEnv = (g: unknown): boolean => /AK_EDITED_FILES(?!_FILE)/.test(text(at(g, "run")));
+    gates = gates.map((g) => (usesEnv(g) ? { ...(g as object), run: `echo ${sh(msg)}; exit 1` } : g));
   }
   const fmt = text(at(cfg, "qualityGates", "formatCheck"));
   if (fmt) gates.push({ name: "formatCheck", run: `tr '\\n' '\\0' <"$AK_EDITED_FILES_FILE" | xargs -0 bash -c ${sh(`${fmt} "$@"`)} formatCheck` });
@@ -388,6 +399,45 @@ if (stop) {
 if (gates.length === 0) {
   say(1, "agent-kit: no quality gates configured\n");
   process.exit(0);
+}
+// --changed: the change set the `paths` globs are matched against.
+let cset: string[] = [];
+if (changedRun) {
+  if (filesArg) {
+    try {
+      // An absolute path inside the checkout becomes its repository path, as git prints it (real paths: /var vs /private/var).
+      const top = git(["-C", root, "rev-parse", "--show-toplevel"]).stdout.trim();
+      const real = (p: string): string => {
+        try {
+          return fs.realpathSync(p);
+        } catch {
+          return p; // a deleted folder: compared as written
+        }
+      };
+      const repoPath = (f: string): string => {
+        const n = fsPath(f); // Git Bash's /c/... on Windows
+        if (!top || !path.isAbsolute(n)) return f;
+        const rel = path.relative(real(top), path.join(real(path.dirname(n)), path.basename(n)));
+        return rel.startsWith("..") || path.isAbsolute(rel) ? f : rel.split(path.sep).join("/");
+      };
+      cset = lines(fs.readFileSync(filesArg, "utf8").replace(/\r/g, "")).map((f) => repoPath(f).replace(/^\.\//, ""));
+    } catch {
+      say(2, `ak-check-all: cannot read ${filesArg}\n`);
+      process.exit(2);
+    }
+  } else {
+    const ref = baseRef || devBranch(root);
+    const got = changeSet(root, ref);
+    if (!got) {
+      say(2, `ak-check-all: no merge-base with '${ref || "?"}': pass --base <ref> (or set branchStrategy.development)\n`);
+      process.exit(2);
+    }
+    cset = got;
+  }
+  if (cset.length === 0) {
+    say(1, "ak-check-all: empty change set; no gate to run\n");
+    process.exit(0);
+  }
 }
 const skipped0 = at(akConfig(root), "qualityGates", "skippedFiles");
 if (Array.isArray(skipped0)) SKIP = skipped0.filter((g): g is string => typeof g === "string");
@@ -405,7 +455,7 @@ for (const g of SKIP) {
 
 // docsOnly: the change set is non-empty and every file matches a SKIP glob (case-insensitive).
 // Any doubt (no git, no base branch, odd path) falls back to the full run.
-const set = stop ? undefined : changeSet(root, devBranch(root));
+const set = stop ? undefined : changedRun ? cset : changeSet(root, devBranch(root));
 const docsOnly = !!set && set.length > 0 && set.every((f) => skipRes.some((re) => re.test(f)));
 
 const compact = compactMode("ak-check-all");
@@ -416,16 +466,16 @@ const JOBS = /^[1-9][0-9]*$/.test(want) ? Number(want) : 1;
 const d = fs.mkdtempSync(path.join(tmpDir(), "ak-check-all."));
 process.on("exit", () => fs.rmSync(d, { recursive: true, force: true }));
 
-const results: string[] = [];
+const results: string[] = []; // one slot per gate, so the summary keeps config order
 let failed = 0;
 let skipped = 0;
 let group: number[] = []; // indexes of the pending parallel group
 const names: string[] = [];
 const runs: string[] = [];
-const record = (name: string, rc: number): void => {
-  if (rc === 0) results.push(`PASS ${name}`);
+const record = (i: number, name: string, rc: number): void => {
+  if (rc === 0) results[i] = `PASS ${name}`;
   else {
-    results.push(`FAIL ${name}`);
+    results[i] = `FAIL ${name}`;
     failed++;
   }
 };
@@ -445,7 +495,7 @@ async function runGroup(): Promise<void> {
   for (const i of group) {
     say(1, `=== ${names[i]}\n`);
     say(1, fs.readFileSync(`${d}/${i}.log`));
-    record(names[i], rcs.get(i) ?? 1);
+    record(i, names[i], rcs.get(i) ?? 1);
   }
   group = [];
 }
@@ -455,14 +505,27 @@ for (const [i, row] of gates.entries()) {
   const cmd = text(at(row, "run"));
   names.push(name);
   runs.push(cmd);
-  if (docsOnly) {
-    results.push(`SKIP ${name} (only qualityGates.skippedFiles changed)`);
+  const paths = at(row, "paths");
+  if (changedRun && Array.isArray(paths)) {
+    // A glob that cannot compile runs its gate (fail-safe), with a notice.
+    const hit = paths.some((g) => {
+      const re = typeof g === "string" ? globRe(g) : undefined;
+      if (!re) say(2, `ak-check-all: cannot read paths glob '${String(g)}' of ${name}; running it\n`);
+      return !re || cset.some((f) => re.test(f));
+    });
+    if (!hit) {
+      results[i] = `SKIP ${name} (no changed file matches its paths)`;
+      skipped++;
+      continue;
+    }
+  } else if (docsOnly) {
+    results[i] = `SKIP ${name} (only qualityGates.skippedFiles changed)`;
     skipped++;
     continue;
   }
   if (!cmd) {
-    if (group.length) await runGroup(); // keeps the summary in config order
-    results.push(`FAIL ${name} (no run command)`);
+    if (group.length) await runGroup(); // an unmarked gate is a barrier, as before
+    results[i] = `FAIL ${name} (no run command)`;
     failed++;
     continue;
   }
@@ -472,9 +535,9 @@ for (const [i, row] of gates.entries()) {
   }
   if (group.length) await runGroup();
   say(1, `=== ${name}\n`);
-  record(name, await runGate(name, compact, shell, ["-c", cmd], { cwd }));
+  record(i, name, await runGate(name, compact, shell, ["-c", cmd], { cwd }));
 }
 if (group.length) await runGroup();
-say(1, `=== summary\n${results.map((r) => `${r}\n`).join("")}`);
+say(1, `=== summary\n${results.filter((r) => r).map((r) => `${r}\n`).join("")}`);
 say(1, `check-all: ${gates.length - failed - skipped} passed, ${failed} failed, ${skipped} skipped\n`);
 process.exit(failed === 0 ? 0 : 1);

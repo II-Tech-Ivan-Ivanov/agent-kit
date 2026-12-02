@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "\"$BASH\" -c: the payload is code. No sweep: swapping the quotes changes what the shell runs.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "\"$BASH\" -c \"git push -f\""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "push --force",
+  "sweep": false
+}

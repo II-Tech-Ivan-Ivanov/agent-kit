@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A shell heredoc inside if … then … fi.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "if true; then bash <<'EOF'\nrm -rf /some/dir\nEOF\nfi"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "ak-forge's merge goes through the PR/MR.",
   "setup": [
     "git init -q -b main {{PROJ}}",
@@ -21,5 +21,6 @@
     },
     "cwd": "{{PROJ}}"
   },
-  "expect": "pass"
+  "expect": "pass",
+  "sweep": true
 }

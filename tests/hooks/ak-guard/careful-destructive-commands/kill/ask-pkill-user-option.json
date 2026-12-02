@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "pkill -U {{UID}}"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "`pkill -U`",
+  "description": "pkill -U selects every process of a user: its options and values go to pgrep unchanged, so the runner's user's processes (none started by this session) are the targets and ask (the value read as a pattern matched nothing). {{UID}}, not root: a CI container may run no root process.",
+  "sweep": true
+}

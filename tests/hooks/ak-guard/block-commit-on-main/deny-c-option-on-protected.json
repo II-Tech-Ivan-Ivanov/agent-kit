@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "git -c <k=v> before commit is still a commit",
   "setup": [
     "git init -q -b main {{PROJ}}",

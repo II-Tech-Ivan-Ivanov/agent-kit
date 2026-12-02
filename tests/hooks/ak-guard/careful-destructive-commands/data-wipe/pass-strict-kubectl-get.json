@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "payload": {
     "tool_name": "Bash",
     "tool_input": {
@@ -11,5 +11,6 @@
   "env": {
     "HOOK_CAREFUL_STRICT": "on"
   },
-  "noContext": true
+  "noContext": true,
+  "sweep": true
 }

@@ -1,0 +1,3 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_13", "name": "Bash", "input": {"command": "claude plugin update ak-guard@agent-kit", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_13", "content": "updated"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Draft issue (not filed): title, steps, expected and actual. Paste it at the kit's issue page."}]}}

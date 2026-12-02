@@ -1,0 +1,3 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_41", "name": "Bash", "input": {"command": "ak-forge workflow run \"code-health.yml\" -f full_scan=true", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_41", "content": "{\"id\":\"4242\",\"url\":\"https://github.com/example-invalid/shop/actions/runs/4242\"}"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Run #4242: https://github.com/example-invalid/shop/actions/runs/4242"}]}}

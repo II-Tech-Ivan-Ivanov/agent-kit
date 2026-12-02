@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A redirect target named batch is a file, not the batch command.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat <<'EOF' > jobs/batch\nrm -rf build\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "sweep": true
+}

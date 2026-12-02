@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A partly quoted tag (\"E\"OF) is EOF once the shell removes the quotes.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat <<\"E\"OF > f\nx\nEOF\nrm -rf /some/dir"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

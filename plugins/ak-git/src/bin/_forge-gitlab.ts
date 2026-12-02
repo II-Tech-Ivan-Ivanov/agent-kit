@@ -4,8 +4,8 @@
 // hidden dirs, so text reaches it on stdin or as an argument, never as a file path. GitLab's words are mapped onto the
 // GitHub ones the skills use; glab prints "" for an absent sha or name (nz makes it null). A failing call ends in fail.
 import * as fs from "node:fs";
-import { onPath, run } from "../lib.ts";
-import { alt, attribution, call, clean, cut, die, err, forge, json, list, nul, out, raw, tail150 } from "./_forge.ts";
+import { run } from "../lib.ts";
+import { alt, attribution, call, clean, cut, die, err, forge, json, list, nul, out, raw, sleep2, tail150 } from "./_forge.ts";
 
 type Obj = Record<string, unknown>;
 const opt = (flag: string, v: string): string[] => (v ? [flag, v] : []);
@@ -106,8 +106,11 @@ export function forgePrCreate(base: string, head: string, title: string, bodyFil
   json({ number: Number(m[1]), url });
 }
 
-export const forgePrEdit = (n: string, title: string, base: string): void => {
-  glab(["mr", "update", n, ...R(), ...opt("--title", title), ...opt("--target-branch", base)]);
+// forgePrEdit: a new body goes to glab on stdin, as pr create's does.
+export const forgePrEdit = (n: string, title: string, base: string, bodyFile: string): void => {
+  const body = bodyFile ? fs.readFileSync(bodyFile, "utf8") : undefined;
+  const desc = bodyFile ? ["--description-file", "-"] : [];
+  glab(["mr", "update", n, ...R(), ...opt("--title", title), ...desc, ...opt("--target-branch", base)], body);
 };
 
 const BUCKET: Obj = { success: "pass", canceled: "cancel", skipped: "skipping" };
@@ -162,12 +165,6 @@ export function forgePrComments(n: string): void {
       .filter((c) => alt(c.position, false) !== false)
       .map((c) => ({ path: nul((c.position as Obj).new_path), line: nul((c.position as Obj).new_line), body: nul(c.body) })),
   );
-}
-
-// sleep2(): a 2 s wait; sleep(1) where there is one (tests stub it), else in process.
-function sleep2(): void {
-  if (onPath("sleep") && run("sleep", ["2"]).status === 0) return;
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
 }
 
 // forgePrMerge(n, subject, bodyFile, deleteBranch, sha, view): the project's way. subject empty: "<title> (!<n>)".
@@ -280,6 +277,10 @@ export function forgeRunList(branch: string, limit: string): void {
     }),
   );
 }
+
+// GitLab has no named workflow to dispatch with inputs, nor a run to follow by id from the terminal the same way.
+export const forgeWorkflowRun = (_wf: string, _fields: string[]): never => die("ak-forge: workflow run is GitHub only", 64);
+export const forgeRunWatch = (_id: string): never => die("ak-forge: run watch is GitHub only", 64);
 
 // forgeProject: the project's merge settings.
 export function forgeProject(): void {

@@ -1,5 +1,167 @@
 # Changelog
 
+## 0.2.0 (2026-12-02)
+
+### Behavior
+
+- Every Bash guard reads a command once, through the shell tokenizer (`src/shell.ts` `read()`: each simple command
+  with its dir and words, the code it hands a shell 3 levels deep); the old line readers, the count reconciliation
+  between readers and the tokenizer-throw fallbacks are gone. What is not literal text asks, or denies in the two
+  fail-closed hooks: code nested deeper than 3 shells or 8 substitutions asks instead of being read flattened, and a
+  command word with an expansion left (`$GIT commit`) counts as git in `block-commit-on-main`. A `'$VAR'` in single
+  quotes is literal text.
+- No longer read (a seatbelt for honest mistakes, not a sandbox): heredocs on another fd (`exec 3<<EOF … bash <&3`),
+  Unicode spaces and a lone `\r` as word breaks (CRLF line ends still read),
+  `-c core.worktree`/`--config-env`/`GIT_CONFIG_*` in the own-scope check, `node -e` payloads, and stops behind
+  `doas`, `command`, `exec`, `builtin`, `time`, `setsid`, `watch` and the like.
+- `careful-destructive-commands` has one stop rule: `kill` passes only when every target is a literal PID this session
+  started, a `%job` or `$!`; a process group (also `-$!`), `0` and `-1` ask. `pkill`/`killall` pass only with a
+  literal pattern (a signal and `-f`/`-x`/`-i` options) whose every `pgrep` match is this session's; any other option
+  asks. Wrappers read: `sudo`, `env`, `timeout`, `nohup`, `nice`, `find -exec`; `xargs` and `parallel` ask. A plain
+  `NAME=value` earlier on the line still fills a `$NAME` in (not one behind a test or `||` once that chain ends, in a
+  subshell or unset).
+- `block-commit-on-main` and `block-sensitive-files` deny when their check throws (`runCheck()`, the checks marked
+  `closed`), as they block when `node` cannot start.
+- `careful-destructive-commands` asks before `git checkout -f`/`--force` and `git switch --discard-changes`/`-f`
+  (they drop uncommitted changes) outside the agent's own worktree, where they pass as `checkout .` does, and before
+  `git stash clear` everywhere (all worktrees of a repository share one stash list). A tightening, made the default
+  at once by the owner's decision rather than shipped first behind `HOOK_CAREFUL_STRICT`: the kit has no users yet.
+- `careful-destructive-commands`: a worktree on a `branchStrategy` branch (`development`/`production`) is no longer
+  the agent's own scope, as `protectedBranches` ones are not: a recursive `rm` or a working-tree reset there asks.
+  The own-scope check reads the protected set as `block-commit-on-main` and the force-push pass do (none set:
+  `main`, `master`, `develop`).
+
+### Changed
+
+- README: a strict rule becomes the default in a later release announced in the CHANGELOG, not only in a major one.
+- README: `block-commit-on-main` names its two deny messages (commit; push, merge and the rest) and denies only `git commit` on a detached HEAD or outside a repository; the SQL ask names `DROP TABLE`/`DATABASE`/`SCHEMA` and `TRUNCATE`; `killall` reads only a signal; the threat-model row on hung post-edit gates matches the 60 s hook timeout.
+- `plugin.json` declares the Claude Code floor the hooks already need: `"engines": {"claude-code": ">=2.1.139"}`.
+- Every ask or deny reason ends with the check that gave it and the switch that turns it off, e.g.
+  `(ak-guard: careful-destructive-commands; HOOK_CAREFUL=off to disable)`, or `no off switch` where there is none
+  (one suffix in `src/hooks/main.ts`). The `config-protection` reason drops its own switch sentence.
+- `careful-destructive-commands`: a force push (`--force`, `-f`, a `+refspec`) to the agent's own branch passes,
+  anywhere: every branch it writes must be a literal branch outside `protectedBranches` and `branchStrategy` (none
+  set: `main`, `master`, `develop` and the remote's default branch), e.g. `git push --force origin
+  HEAD:refs/heads/ci-probe/x`. `--mirror`, `--all`/`--branches`, `--tags`, a tag, a `*` refspec, an unresolved
+  destination and a protected one still ask; `block-commit-on-main`
+  still denies a push to a protected branch. Both read the destinations through one `pushDests()` in `src/shell.ts`.
+- `block-sensitive-files` lets any regular file directly in `<config>/plugins/` through (`installed_plugins.json`, `known_marketplaces.json`, their backups): they are Claude Code's own registry, not plugin copies. `cache/`, `marketplaces/` (also when the write names the folder itself, or before it exists), every other existing folder in `plugins/` and everything below any folder there stay denied; creating a new empty folder there passes.
+- The shell reader (tokenizer, heredocs, payloads, paths) moved from the shared `src/lib.ts` to `src/shell.ts`: only ak-guard reads shell commands.
+- Hook tests: the Bash cases of `block-commit-on-main`, `block-sensitive-files`, `config-protection` and
+  `careful-destructive-commands` also run the input sweeps (`"sweep": true`: a harmless rewrite of the command must
+  keep the decision); most ran none before. A case where a rewrite changes the command, or where the hook passes
+  only the bare form, is `"sweep": false` with the reason in its description. Behaviour unchanged.
+
+### Added
+
+- `AK_UNATTENDED=on` (a settings `env` value, or the shell env of a headless run): every ask the guards raise denies
+  instead, with the same reason and one line to use the safer form or stop, for runs nobody watches. Unset, nothing
+  changes.
+
+### Fixed
+
+- `src/lib.ts` synced: on Windows `which()` tries PATHEXT extensions before the bare name (see ak-git); a new `items()` export (jq's `.[]?`).
+- README: symlink targets are resolved in Node; the line saying they need `readlink -f` (checked by `ak-doctor`) was stale.
+- `block-commit-on-main`: a denied `git pull` or `git merge` on a protected branch named only the PR route; it now adds
+  that `git pull --ff-only` passes, the way to catch the branch up with its remote.
+- `block-sensitive-files`: an edit to a `.env` template other than `.env.example` (`.env.sample`, `.env.template`,
+  `.env.dist`, `.env.local.example`) was denied, and in strict mode so was reading it; templates hold names, not
+  secrets, and now pass.
+- `careful-destructive-commands`: `rm -rf node_modules && npm ci` asked; a line's recursive `rm` passes when its every
+  recursive `rm` names only relative build artifacts at or below the session dir, not only a lone `rm`; the rest of
+  the line still meets every other check (`rm -rf dist && git clean -fdx` asks). `.next`, `.svelte-kit`,
+  `.nyc_output`, `.parcel-cache`, `target`, `__pycache__`, `.pytest_cache`, `.mypy_cache` and `.ruff_cache` count as
+  build artifacts.
+- `block-sensitive-files` (strict): the pattern or program of `grep`, `egrep`, `fgrep`, `rg`, `awk`, `sed` and `jq`
+  is no longer read as a file (`jq '.env' settings.json`, `grep -rn -A 3 ".env" src` were denied); their options and
+  option values are skipped, and with `-e`/`-f` (or the long forms) every operand is a file.
+- `careful-destructive-commands`, stopping a process: `kill -9 -1`, `kill -INT -1` and `kill -s KILL -1` (every
+  process the user may signal) passed, `-1` read as an option. After the signal `-N` is now process group N: `-1`
+  asks, another group passes only when its leader is the session's (`-$!` too). A quoted `pkill`/`killall` pattern
+  (`'a(b)'`, `"x y"`, `'sleep 3$'`: a `$` in single quotes is an anchor) goes to `pgrep` as bash passes it instead
+  of asking as computed; a `$VAR` is filled in only from a plain `VAR=value` joined to the stop by `;` or a newline
+  alone: one set in a subshell, behind `&&`/`||`, in an if or loop body, or unset asks as computed (the line reading
+  filled `(P=1); pkill -f "x$P"` in as `x1` and passed), and an empty pattern asks. pkill's options and their values
+  go to `pgrep` unchanged but the signal: `pkill -U 501`, `-G staff` and `-F <pidfile>` read the value as the
+  pattern and passed; `-g 0`/`-s 0` and options `pgrep` rejects ask. A stop behind a wrapper is read: `timeout 5 kill
+  <pid>`, `nice -n 1`, `sudo -u root`, `sudo -E`, `doas`, `env -i`, `command -p`, `exec -a x`, `time -p`, `builtin`,
+  `setsid`, `watch -n 1`, `find -exec kill … \;` passed; `kill -9 -01` is `-1`. Own scope: `git -c core.worktree=<dir>`
+  (also `--config-env`, `GIT_CONFIG_*`) moved the work tree out of the agent's worktree and `reset --hard` passed. The
+  rule reads each command's words from the shell tokenizer: redirections (`2>/dev/null`) are no `kill` targets
+  (`>` asked as "not a PID"). Only the payload of `sh -c`,
+  `eval` or `node -e` itself is read for a kill, `rm` or `git` inside it: a later quote's closing mark (`bash -c 'x';
+  echo "done"; kill %1`) asked, and cost the own-worktree pass of an `rm -r`. On macOS a target whose environment
+  `ps -E` hides (`/bin/sleep`) is judged by its nearest parent whose environment shows (`ownPid()` in `src/lib.ts`);
+  an orphan (parent 1) still asks.
+- `config-protection` (strict), `ln` rule: a redirection (`ln -s a b 2>/dev/null`) is no `ln` operand and
+  `/dev/null` no write, so a link with no other write passes; an operand it cannot resolve (`"$X"`) asks as "an
+  unresolved path" instead of naming the project root.
+- `block-commit-on-main.sh`: `NAME=value cd <dir> && git commit` now checks the repository `cd` enters; the assignment prefix hid the `cd`, so a commit on a protected branch there passed.
+- `careful-destructive-commands` and `block-commit-on-main` read a heredoc as code whenever its line names a shell
+  (`sh`, `bash`, `zsh`, `dash`, `ksh`, any path or `.exe`, or `eval`) anywhere: after `env`, `sudo`, `command`,
+  `exec`, `NAME=value` (also quoted), options (`-o pipefail`, `--norc`, `-s --`), redirections (`>log`, `2>&1`,
+  `0<<`), inside `if … then` or `{ … }`, and piped (`| sudo bash`, `| /bin/sh`, `| env sh`), with spaces or tabs. Only
+  `bash <<EOF`-like lines counted before, so an `rm -rf` (careful) or a `git commit` on a protected branch
+  (`block-commit-on-main`, which fails closed) in such a body passed. A here-string (`<<<`) no longer opens a
+  heredoc, which hid the lines after it; `bash <<< '…'` is scanned as code, by `block-commit-on-main` too, like a
+  `bash -c` payload (`bashSrc()`, `SHELL_WORD`, `WRAPPED_RE` and `shellPayloads()` in `src/lib.ts`).
+- `careful-destructive-commands` git checks read a word as git does: quoted with no space (`git checkout -- "."`,
+  `git reset "--hard"`, `git push origin '+main'`, `git 'filter-repo'`), `$'.'`, `\.`, and ended by a shell operator
+  or quote (`(git push -f)`, `git restore .;`, `bash -c 'git checkout -- .'`, `eval '…'`). A checkout or restore of
+  every path also counts after options or `--` (`git checkout -f -- .`, `git restore -- .`, `--staged --worktree .`)
+  and for `./`, `:/` and `*`; `git restore --staged .` (unstage only) still passes. Each of these passed.
+- `careful-destructive-commands` (strict) denies a `--trailer` attribution however git takes it: tabs around it,
+  an abbreviation (`--trai=Co-authored-by=A`, `--trail …`) and quotes in the key (`--trailer="Co-authored-by"=A`).
+- All four guards end a heredoc at its whole tag word, quotes removed (`<<EOF-1`, `<<EOF.txt`, `<<"E"OF`, `<<E"OF"`):
+  the tag was cut at the first `-`, `.` or quote, the body never closed and every line after it was hidden, so a
+  `git commit` on a protected branch (`block-commit-on-main`) or an `rm -rf` after such a heredoc passed. A body that
+  never closes is now scanned as code.
+- A shell named only in the heredoc line's quoted text or `#` comment no longer makes the body code: `gh pr create
+  --title "fix: bash …" --body "$(cat <<'EOF' …)"` passed before this change set and passes again. `fish`, `pwsh`/
+  `powershell`, `at`, `batch` and `source`/`.` of `/dev/stdin` count as shells.
+- `careful-destructive-commands` joins backslash-newline continuations before scanning (`rm \⏎ -rf x`,
+  `git push \⏎ --force` passed), and a `<` or `>` glued to a git word ends it (`git checkout -- .>/dev/null`,
+  `git push -f>/dev/null` passed). Strict: a `--trailer` value's backslashes are removed as the shell does
+  (`--trailer Co-authored-by\:A` passed).
+- `careful-destructive-commands` stays linear on a long line: each git check runs once per simple command from its
+  first git word, and checkout/restore and the (strict) hook-skip flags are read word by word. A padded command
+  (`git -c "a=b" ` repeated 20 000 times, then `clean -fd`) ran past Claude Code's hook timeout, which fails open, so
+  the ask never came (strict: 8000 repeats of `git commit a ` already took over 20 s); now each takes under 0.3 s.
+- All four guards read the command with a shell tokenizer (`shellParse()`, `shellCode()`, `shellCommands()` in
+  `src/lib.ts`), and `careful-destructive-commands` runs its git and recursive-`rm` checks on its words. Each passed
+  before: a git command after 16 words holding `git` (`env A0=legit … git push --force`; and `legit push -f` asked); a
+  `\⏎` inside a quoted-tag heredoc body joined away its tag line; an escaped quote (`tee <<'EOF' \" | bash -s \"`) or
+  a quoted or split shell name (`"bash" <<EOF`, `| b''ash`, `| ba\sh`, `| "/bin/sh"`, `"bash" <<< …`, `'sh' -c …`) hid a
+  body or payload fed to a shell, in `block-commit-on-main` too; a `<<` in quotes, a comment or `$((1<<X))` opened a
+  heredoc that hid the lines after it; a quoted or escaped tag with a blank (`<<"EOF X"`, `<<EOF\ X`) was cut at the
+  blank. Only a line equal to the tag ends a body (`  EOF` does not, as in bash; ending there let a later heredoc hide
+  an `rm`), and a redirect target (`> jobs/batch`, `> out/at`) is no shell. Text piped into a shell (`echo '…' | bash`)
+  is scanned; `block-commit-on-main` reads `eval`'s words and no longer takes a redirection for a refspec (`git push
+  -f>/dev/null` on a protected branch passed).
+- The tokenizer never drops code: a payload nested past 8 levels (`bash -c` or `eval` nine or ten deep) and text
+  nested past 32 (`"$(` × 33) are read once more with nesting and quotes blanked; `((…))` words are read as commands;
+  `\r` and other Unicode spaces split words (`git push -f\r`, `rm` + no-break spaces), as the scans before it read
+  them. A command word that is only an unresolved expansion (`$SHELL`, `"$BASH"`, `${SHELL:-sh}`, `$0`, `$S`) counts
+  as a shell, and a heredoc on another fd read into a shell (`exec 3<<EOF … bash <&3`) as code. `git push --mirror`
+  asks like a force push. A plain `sh -c` payload's quoted text is text again (`bash -c 'git commit -m "fix: rm -rf
+  docs"'` asked); words are re-read as code only for code the hook cannot follow (`cmd /c`, PowerShell, a payload
+  with an expansion).
+- Failing safe at the edges of that reading: the flattened deep read reads heredoc bodies as commands (a heredoc fed
+  to a shell nine `bash -c` or 33 `"$(` deep); a heredoc tag holding a `\r` (not before the newline) or another
+  Unicode space never closes, its body stays code; a heredoc on another fd (`exec 3<<EOF`, `exec {fd}<<EOF`) is code
+  once any command runs code (`bash /dev/fd/4`, `source /dev/fd/3`, `{ bash; } <&3`); a command word holding any
+  unresolved expansion (`` `which bash` ``, `${X}sh`, `/bin/$S`, `"$(command -v bash)"`) counts as a shell; a `kill`
+  the line reading misses (`x="$(kill 1)"`) asks as unresolved.
+- `block-commit-on-main` also checks the git commands the tokenizer reads that its line reading missed (`echo
+  $'\''; git commit`, `$SHELL -c 'git commit …'`), and steps over `function NAME`, `coproc`, `builtin` and `xargs`
+  with its options (`skipWrappers()`). If the tokenizer throws, `bashSrc()` falls back to the line reading it
+  replaced, so the fail-closed hooks never allow on a throw.
+- `careful-destructive-commands` stays under the hook timeout on many command substitutions: `dataStripped()` moved
+  each one with a reread of the whole text, so 100 000 backticks took 9 s (now 0.2 s); past 200 moves the rest split
+  the line in place and are still scanned.
+- Found by the input sweeps of the hook tests and reviews of them; a `"git` that opens a quoted string
+  (`echo "git checkout -- ."`) is no longer read as a git name.
+
 ## 0.1.0 (2026-11-30)
 
 ### Behavior

@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_22", "name": "Write", "input": {"file_path": "overnight-fix.sh", "content": "until npm test; do claude -p fix; done\n"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_22", "content": "written"}]}}

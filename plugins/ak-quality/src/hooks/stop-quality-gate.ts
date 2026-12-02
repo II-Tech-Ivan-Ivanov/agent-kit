@@ -1,7 +1,7 @@
 // ak-quality hook check stop-quality-gate (hooks/main.mjs Stop|SessionStart|SubagentStop stop-quality-gate)
 // event: Stop|SubagentStop|SessionStart matcher: none|startup|clear|resume decisions: block|pass fails: open
-// writes: ${TMPDIR}/agent-kit-{edited,stop}-<session> network: none switch: HOOK_STOP_QUALITY_GATE=off HOOK_STOP_QUALITY_GATE_STRICT=on
-// Edited roots need a passing ak-check-all --stop stamp for their current files (qualityGates.stop + formatCheck); devServers.ports enables the stray-listener check (only listeners this session started block), allowedProcessPatterns exempts matching commands.
+// writes: ${TMPDIR}/agent-kit-{edited,stop}-<session>[-agent-<agent>] network: none switch: HOOK_STOP_QUALITY_GATE=off HOOK_STOP_QUALITY_GATE_STRICT=on
+// Edited roots need a passing ak-check-all --stop stamp for their current files (qualityGates.stop + formatCheck); devServers.ports enables the stray-listener check (only listeners this session started block), allowedProcessPatterns exempts matching commands; another worktree locked by its agent waits until that agent finished.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -29,6 +29,7 @@ import {
   type Result,
 } from "../lib.ts";
 import { commonDir, entries } from "./post-edit-gate.ts";
+import { agentList } from "./record-edits.ts";
 
 const AKC = path.join(import.meta.dirname, "../../bin/ak-check-all");
 
@@ -93,6 +94,29 @@ const changed = (root: string): string[] => [
   ...lines(git(["-c", "core.quotePath=false", "diff", "--name-only", "HEAD"], fsPath(root)).stdout),
   ...lines(git(["-c", "core.quotePath=false", "ls-files", "-o", "--exclude-standard"], fsPath(root)).stdout),
 ];
+// lockedRoots(dir, transcript): the worktrees of dir's repository that `git worktree list` marks locked, left out: a
+// lock whose "(pid N" is gone, and an agent's lock ("claude agent agent-<id>", held by the lead's process) whose agent
+// finished: "finished": true in <transcript without .jsonl>/subagents/agent-<id>.meta.json (Claude Code's own record).
+function lockedRoots(dir: string, transcript: string): string[] {
+  const finished = (id: string): boolean => {
+    try {
+      return JSON.parse(read(`${transcript.replace(/\.jsonl$/, "")}/subagents/agent-${id}.meta.json`) ?? "").finished === true;
+    } catch {
+      return false;
+    }
+  };
+  const roots: string[] = [];
+  let wt = "";
+  for (const l of lines(git(["worktree", "list", "--porcelain"], fsPath(dir)).stdout)) {
+    if (l.startsWith("worktree ")) wt = normpath(l.slice(9));
+    else if (l === "locked" || l.startsWith("locked ")) {
+      const pid = /\(pid (\d+)/.exec(l)?.[1];
+      const id = /^locked claude agent agent-([A-Za-z0-9]+)/.exec(l)?.[1];
+      if (wt && (!pid || alive(pid)) && !(id && transcript && finished(id))) roots.push(wt);
+    }
+  }
+  return roots;
+}
 // jqStr(v): a value as `jq -r` prints it (strings raw, the rest compact JSON).
 const jqStr = (v: unknown): string => (typeof v === "string" ? v : JSON.stringify(v));
 
@@ -118,6 +142,11 @@ const EXCUSE = new RegExp(
   "i",
 );
 const REPORT_SHAPE = /found, (needs your call|out of reach)/i;
+// Negated or descriptive uses set nothing aside: "no known issues", "nothing here is out of scope", "the
+// pre-existing test still passes", "kept the pre-existing behaviour"; not "no known issues besides …", "kept the
+// pre-existing bug", "the pre-existing tests still fail".
+const DESCRIBED =
+  /\bno (other |new |remaining )?known issues?\b(?!,? (besides|except|but|other than)\b)|\bnothing( \w+){0,3} out of (slice )?scope|\b(kept|keeps?|keeping|preserv\w*) (the |its |their )?pre-?existing\b(?!( \w+)? (bug|fail|error|issue|warning|flak)\w*)|\bpre-?existing (tests?|behaviou?r|code) (\w+ )?still (pass|work|hold)\w*/gi;
 
 // afterQuestion(msg): the lines outside code after the last numbered question whose item names a recommended option.
 function afterQuestion(msg: string): string[] {
@@ -153,11 +182,12 @@ function hasSha(line: string): boolean {
 }
 
 // excuses(msg): up to 5 lines of the final message that set a found defect aside without a fix (fixing-found-bugs).
-// A phrase in backticks or double quotes is described, not used; bold What/How bullets explain a component.
+// A phrase in backticks or double quotes, or a negated or descriptive use (DESCRIBED), is not a set-aside; bold
+// What/How bullets explain a component.
 export function excuses(msg: string): string {
   if (!msg) return "";
   return afterQuestion(msg)
-    .map((l) => l.replace(/`[^`]*`/g, "").replace(/"[^"]*"/g, "").replace(/“[^”]*”/g, ""))
+    .map((l) => l.replace(/`[^`]*`/g, "").replace(/"[^"]*"/g, "").replace(/“[^”]*”/g, "").replace(DESCRIBED, ""))
     .filter((l) => !LABEL.test(l) && EXCUSE.test(l) && !REPORT_SHAPE.test(l) && !hasSha(l))
     .slice(0, 5)
     .join("\n")
@@ -248,9 +278,10 @@ export default function stopQualityGate(p: Payload): Result | undefined {
   }
 
   let failures = "";
-  let gateFailures = ""; // stop-gate findings: block up to twice per file state (key), others once per turn
+  let gateFailures = ""; // stop-gate findings: block up to twice per file state and result kind (key), others once per turn
   let notes = "";
   let key = "";
+  const kinds = new Map<string, "none" | "running" | "fail">(); // checkout root -> its stop-gate result kind
   const join = (a: string, b: string, sep = "\n\n") => (a ? `${a}${sep}${b}` : b);
   const keep = (root: string) => append(acc, (edited.get(root) ?? []).filter((r) => r).map((r) => `${root}/${r}\n`).join(""));
 
@@ -268,8 +299,9 @@ A found bug is in your scope: fix it (own commit, sha on that line), make it a c
       );
   };
 
-  // finish: block with every failure. Stop-gate findings block at most twice per file state, then the turn ends
-  // with them shown; other failures block once (a stop already blocked only reports them).
+  // finish: block with every failure. Stop-gate findings block at most twice per file state and result kind, then
+  // the turn ends with them shown (paths kept while no result or a run: a later failing result still blocks);
+  // other failures block once (a stop already blocked only reports them).
   const finish = (): Result | undefined => {
     if (!failures && !gateFailures) return notes ? { out: pretty({ systemMessage: notes }) } : undefined;
     let n = 0;
@@ -278,12 +310,14 @@ A found bug is in your scope: fix it (own commit, sha on that line), make it a c
       const [k, c] = (read(blocks) ?? "").replace(/\n$/, "").split("\t");
       if (k === key) n = Number(c) || 0;
     }
-    if (gateFailures && n >= 2)
-      return {
-        out: pretty({
-          systemMessage: `Stop quality gate: gates still failing after 2 blocks for these files (the fixing-found-bugs rule applies: fix them or report them as found):\n\n${all}`,
-        }),
-      };
+    if (gateFailures && n >= 2) {
+      const ks = [...kinds.values()];
+      for (const [root, k] of kinds) if (k !== "fail") keep(root);
+      const what = ks.includes("fail")
+        ? "gates still failing after 2 blocks for these files (the fixing-found-bugs rule applies: fix them or report them as found)"
+        : `${ks.includes("running") ? "gates still running" : "no stop-gate result"} after 2 blocks for these files (checked again at the next stop)`;
+      return { out: pretty({ systemMessage: `Stop quality gate: ${what}:\n\n${all}` }) };
+    }
     if (!gateFailures && stopHookActive) return { err: `Stop quality gate still failing (not blocking again):\n${failures}\n` };
     if (gateFailures) {
       try {
@@ -302,6 +336,20 @@ A found bug is in your scope: fix it (own commit, sha on that line), make it a c
     };
   };
 
+  // handOver(list): a subagent's edits join the session's, so this or the next Stop gates them.
+  const handOver = (list: string) => {
+    // The list goes only after its paths are appended: a failed read or append keeps it for the next Stop.
+    try {
+      const text = fs.readFileSync(fsPath(list), "utf8");
+      if (text) fs.appendFileSync(fsPath(acc), text);
+      fs.rmSync(fsPath(list), { force: true });
+    } catch {
+      // unreadable or unwritable temp dir: its paths are read again at the next hand-over (the gate dedups)
+    }
+  };
+  // A finished subagent hands its edits over; so does a lead that carries an agent_id itself (`--agent`).
+  if (truthy(p.agent_id)) handOver(agentList(tmp, session, text(p.agent_id)));
+
   // A subagent's stop runs the excuse backstop alone: the gates, format check and listener check run
   // at the session's Stop, and the edit record they read belongs to the whole session.
   const sessionRoot = event === "SubagentStop" ? undefined : gitTop(cwd);
@@ -311,6 +359,30 @@ A found bug is in your scope: fix it (own commit, sha on that line), make it a c
   }
   const sessionCommon = commonDir(cwd);
   const mainRoot = path.posix.dirname(normpath(sessionCommon));
+
+  // A running subagent's list (written to in the last hour) names checkouts that wait for it: its edits would change
+  // their files before every stop. An older list lost its SubagentStop (killed, or the session ended): it is handed
+  // over now, so its edits are gated.
+  const agentRoots = new Set<string>();
+  const prefix = `agent-kit-edited-${session}-agent-`; // agentList(tmp, session, <agent>)
+  let names: string[] = [];
+  try {
+    names = fs.readdirSync(fsPath(tmp)).filter((n) => n.startsWith(prefix));
+  } catch {
+    // no temp dir: no subagent lists
+  }
+  for (const n of names) {
+    const ns = mtimeNs(`${tmp}/${n}`);
+    if (ns === undefined) continue;
+    if (Date.now() - Number(ns / 1_000_000n) > 3_600_000) {
+      handOver(`${tmp}/${n}`);
+      continue;
+    }
+    for (const dir of new Set(lines(read(`${tmp}/${n}`) ?? "").map((f) => path.posix.dirname(f)))) {
+      const root = gitTop(dir);
+      if (root !== undefined) agentRoots.add(root);
+    }
+  }
 
   const recorded = [...new Set(lines(read(acc) ?? ""))].sort();
   for (let f of recorded) {
@@ -335,6 +407,25 @@ A found bug is in your scope: fix it (own commit, sha on that line), make it a c
     if (!isFile(f)) continue;
     if (stampNs !== undefined && !((mtimeNs(f) ?? 0n) > stampNs)) continue;
     add(sessionRoot, rel);
+  }
+
+  // Checkouts a running subagent of this session edits wait for it (below). Their paths are kept; its SubagentStop
+  // hands over its own.
+  for (const root of [...edited.keys()]) {
+    if (!agentRoots.has(root)) continue;
+    if (!stopHookActive) notes = join(notes, `Stop gates for ${root}: a subagent of this session still edits it; checked at the first stop after it finishes.`, "\n");
+    keep(root);
+    edited.delete(root);
+  }
+  // Another worktree that is locked (Claude Code locks an isolated agent's worktree while the agent lives) is its
+  // agent's to gate: a subagent that ends a turn or edits only through Bash hands its paths over mid-work. They are
+  // kept and gated at the first stop after the lock goes or its agent finished. A lock naming a "(pid N" that is gone
+  // is stale.
+  for (const root of lockedRoots(sessionRoot, transcript)) {
+    if (root === sessionRoot || !edited.has(root)) continue;
+    if (!stopHookActive) notes = join(notes, `Stop gates for ${root}: its agent holds the worktree (locked) and runs its own gates; checked at the first stop after the lock is released.`, "\n");
+    keep(root);
+    edited.delete(root);
   }
 
   // Outside changes: session-checkout files changed since the previous stop that this session neither edited
@@ -403,7 +494,6 @@ A found bug is in your scope: fix it (own commit, sha on that line), make it a c
       edited.delete(root);
       continue;
     }
-    key += `${res} `;
     const tag = root === sessionRoot ? "" : ` [${root}]`;
     const cmd = `cd ${shq(root)} && ${shq(AKC)} --stop`;
     const base = res.replace(/\.json$/, "");
@@ -412,8 +502,11 @@ A found bug is in your scope: fix it (own commit, sha on that line), make it a c
     let pid = lock.split(/\s+/)[0];
     const pst = lock.slice(pid.length).trim();
     if (pst && startTime(pid) !== pst) pid = "";
-    if (isFile(res)) {
-      if (result(res) === "pass") continue;
+    const kind = isFile(res) ? (result(res) === "pass" ? "pass" : "fail") : /^[0-9]+$/.test(pid) && Number(pid) > 0 && alive(pid) ? "running" : "none";
+    key += `${res}:${kind} `;
+    if (kind === "pass") continue;
+    kinds.set(root, kind);
+    if (kind === "fail") {
       let failed = "";
       try {
         const v = at(JSON.parse(read(res) ?? ""), "failed");
@@ -426,7 +519,7 @@ A found bug is in your scope: fix it (own commit, sha on that line), make it a c
         `Stop gates failed for the current files${tag}: ${failed}. Output: ${base}.log
 Fix the cause, then run them again in the background (Bash tool, run_in_background: true): ${cmd}`,
       );
-    } else if (/^[0-9]+$/.test(pid) && Number(pid) > 0 && alive(pid)) {
+    } else if (kind === "running") {
       gateFailures = join(
         gateFailures,
         `Stop gates running for the current files${tag} (pid ${pid}): wait for ak-check-all to finish (its background task reports when it is done; \`${cmd}\` in the foreground waits for it and prints the result), then finish.`,

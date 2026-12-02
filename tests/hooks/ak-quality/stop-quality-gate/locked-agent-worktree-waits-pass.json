@@ -1,0 +1,32 @@
+{
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
+  "description": "An isolated agent's worktree is locked while the agent lives: its handed-over edits wait (paths kept), the lead's stop is not blocked.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp",
+    "printf '.tmp/\\nwt/\\n.agent-kit/\\n' > {{PROJ}}/.gitignore",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "git -C {{PROJ}} worktree add -q --detach {{PROJ}}/wt",
+    "mkdir -p {{PROJ}}/wt/.agent-kit",
+    "printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"gate\",\"run\":\"exit 1\"}]}}' > {{PROJ}}/wt/.agent-kit/config.json",
+    "mkdir -p {{PROJ}}/.agent-kit",
+    "printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"gate\",\"run\":\"exit 1\"}]}}' > {{PROJ}}/.agent-kit/config.json",
+    "echo x > {{PROJ}}/wt/x.txt",
+    "printf '%s' '{\"session_id\": \"fixture\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"{{PROJ}}/wt/x.txt\"}, \"cwd\": \"{{PROJ}}\", \"agent_id\": \"sub1\"}' | node \"$CLAUDE_PLUGIN_ROOT/hooks/main.mjs\" PostToolUse record-edits",
+    "printf '%s' '{\"session_id\":\"fixture\",\"hook_event_name\":\"SubagentStop\",\"stop_hook_active\":false,\"cwd\":\"{{PROJ}}\",\"agent_id\":\"sub1\",\"agent_type\":\"general-purpose\"}' | node \"$CLAUDE_PLUGIN_ROOT/hooks/main.mjs\" SubagentStop stop-quality-gate >/dev/null",
+    "git -C {{PROJ}} worktree lock --reason 'claude agent agent-sub1' {{PROJ}}/wt",
+    "touch -t 200001010000 {{PROJ}}/wt/x.txt"
+  ],
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "shown": "its agent holds the worktree (locked)"
+}

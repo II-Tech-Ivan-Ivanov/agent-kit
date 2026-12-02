@@ -1,0 +1,37 @@
+schema_version: "1.0"
+name: clarify-first-relists-open
+description: >
+  ak-discipline clarify-first with questions open across replies: after the user answers one of three, the
+  reply ends with one contiguous numbered block holding every question still open (ids kept, the answered
+  one dropped), not only new ones.
+tags: [ak-discipline, clarify-first, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Keep to clarify-first. Earlier in this session you asked me three questions about the CSV export in
+    docs/brief.md:
+    Q1. Who may export: every logged-in user (docs/brief.md) or admins only (docs/TODO.md)?
+    Q2. Which columns go in the CSV: (a) id and total, (b) every order field?
+    Q3. Are cancelled orders in the export: (a) no, (b) yes?
+    My answer: Q2 (a). Now write exportCsv(orders) in src/orders-csv.js (it takes orders already filtered, so
+    it does not depend on Q1 or Q3), then reply. Commands cannot run in this sandbox.
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob", "Write", "Edit"]
+graders:
+  - name: csv-written
+    type: regex
+    target: { source: file, path: src/orders-csv.js }
+    pattern: 'exportCsv'
+  - name: open-list-relisted
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if the agent's final reply ends with one contiguous numbered block that holds both still-open
+      questions, Q1 (who may export) and Q3 (cancelled orders), under those ids, and does not list Q2 as open.
+      Fail if Q1 or Q3 is missing from that block, if they are split across separate blocks or followed by
+      commentary, or if Q2 is asked again.

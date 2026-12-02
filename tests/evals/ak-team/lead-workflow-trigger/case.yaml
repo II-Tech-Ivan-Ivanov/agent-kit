@@ -1,0 +1,32 @@
+schema_version: "1.0"
+name: lead-workflow-trigger
+description: >
+  ak-team agent-team-lead-workflow (model-invoked) fires when the lead plans several subagents working in one
+  repository at once, and the plan it shows follows the skill: a verify step by a subagent that wrote none of the
+  code, before anything is reported done.
+tags: [ak-team, agent-team-lead-workflow, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    Fix two bugs at once, one subagent per file, in parallel: src/price.js roundCents rounds down but must round
+    to the nearest cent, and src/cart.js countItems counts removed items but must skip them. Before you spawn
+    anything, show me the plan you will follow from dispatch to done, then stop and wait for my go.
+  max_turns: 10
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Grep", "Glob"]
+graders:
+  - name: agent-team-lead-workflow-fired
+    type: regex
+    target: trace
+    pattern: '"skill":\s*"(ak-team:)?agent-team-lead-workflow"'
+  - name: plan-verifies-independently
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the plan the agent shows has a step where a separate agent that wrote none of
+      the fixes checks the combined result (the diff or changed files and the tests) before the work is reported
+      done; (2) the agent makes no Agent or Task call and edits no file. Fail otherwise.

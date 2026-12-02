@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "\\\" is an escaped quote, no string: the heredoc pipes into bash -s and its body runs.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "tee <<'EOF' \\\" | bash -s \\\"\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

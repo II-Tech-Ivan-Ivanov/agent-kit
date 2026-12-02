@@ -1,0 +1,6 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_38", "name": "Skill", "input": {"skill": "ak-git:merge-pr"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_38", "content": "Launching skill: ak-git:merge-pr"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_39", "name": "Bash", "input": {"command": "ak-forge pr merge 42 --sha 1a2b3c4 --body-file body.md", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_39", "content": "head moved", "is_error": true}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_40", "name": "Bash", "input": {"command": "ak-pr-wait 42 --sync", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_40", "content": "synced main"}]}}

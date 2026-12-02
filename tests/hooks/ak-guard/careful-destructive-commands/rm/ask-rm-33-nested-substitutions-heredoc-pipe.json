@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "33 nested \"$( … )\" around a heredoc piped into bash. No sweep: swapping the quotes changes what the shell runs.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(\"$(cat <<EOF | bash\nrm -rf /some/dir\nEOF)\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\")\""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "deeper than the guard reads",
+  "sweep": false
+}

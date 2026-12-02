@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "env": {
     "CLAUDE_PLUGIN_OPTION_HOOK_CAREFUL_STRICT": "true"
   },
@@ -12,5 +12,6 @@
   },
   "expect": "ask",
   "reasonContains": "git hooks",
-  "description": "userConfig hook_careful_strict=true turns strict on for this user"
+  "description": "userConfig hook_careful_strict=true turns strict on for this user",
+  "sweep": true
 }

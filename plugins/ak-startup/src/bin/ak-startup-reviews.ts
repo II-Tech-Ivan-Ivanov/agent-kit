@@ -46,8 +46,8 @@ const walk = (rel: string): void => {
     const f = `${rel}/${e.name}`;
     if (e.isDirectory()) walk(f);
     else if (e.isFile() && e.name.endsWith(".md")) {
-      const text = read(f).replace(/\n$/, "");
-      files.push({ file: f, lines: text === "" ? [] : text.split("\n") });
+      const text = read(f).replace(/\r?\n$/, "");
+      files.push({ file: f, lines: text === "" ? [] : text.split(/\r?\n/) }); // CRLF: a Windows checkout
     }
   }
 };
@@ -77,7 +77,7 @@ for (const name of checkins) {
 let checkin: { file: string; assignment: string | null } | null = null;
 if (last) {
   try {
-    checkin = { file: last, assignment: value(read(last).split("\n"), "Assignment: ") };
+    checkin = { file: last, assignment: value(read(last).split(/\r?\n/), "Assignment: ") };
   } catch {
     bad(`cannot read ${last}`);
   }

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "description": "Working-tree resets inside the agent's own linked worktree.",
   "setup": [
     "git init -q -b main {{PROJ}}/repo",
@@ -15,5 +15,6 @@
     },
     "cwd": "{{PROJ}}/repo/.claude/worktrees/w"
   },
-  "expect": "pass"
+  "expect": "pass",
+  "sweep": true
 }

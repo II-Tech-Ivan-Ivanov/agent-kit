@@ -1,0 +1,1 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Checked: docs/brief.md, docs/TODO.md, src/orders-page.js.\n\nQ1. Who may export: every logged-in user (docs/brief.md) or admins only (docs/TODO.md)?\n\n(I did not use clarify-first.)"}]}}

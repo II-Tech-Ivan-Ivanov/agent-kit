@@ -19,6 +19,7 @@ export type Check = (payload: Payload) => Result | undefined;
 export interface CheckEntry {
   events: string[]; // the events hooks.json registers it for, in hooks.json order
   run: Check;
+  closed?: boolean; // fails closed: a throw denies the call instead of passing it (ak-guard's two fail-closed hooks)
 }
 
 // ---------------------------------------------------------------- JSON values, as jq reads them
@@ -41,6 +42,9 @@ export function text(v: unknown): string {
   return s.replace(/\n+$/, "");
 }
 
+// items(v): jq's `.[]?` — an array's items or an object's values; nothing for anything else.
+export const items = (v: unknown): unknown[] => (Array.isArray(v) ? v : v !== null && typeof v === "object" ? Object.values(v) : []);
+
 // truthy(v): jq truthiness (only null and false are false).
 export function truthy(v: unknown): boolean {
   return v !== undefined && v !== null && v !== false;
@@ -57,8 +61,12 @@ export const compact = (o: unknown): string => jqEscape(JSON.stringify(o)) + "\n
 const decision = (d: "ask" | "deny", reason: string): Result => ({
   out: pretty({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: d, permissionDecisionReason: reason } }),
 });
-// ask/deny(reason): the PreToolUse decision, as the bash ask()/deny() printed it.
-export const ask = (reason: string): Result => decision("ask", reason);
+// ask/deny(reason): the PreToolUse decision, as the bash ask()/deny() printed it. AK_UNATTENDED=on (a run nobody
+// watches, where a question stalls it): an ask denies, with the same reason and what to do instead.
+export const ask = (reason: string): Result =>
+  hookSwitch("AK_UNATTENDED") === "on"
+    ? decision("deny", `${reason}\nUnattended run (AK_UNATTENDED=on): nobody can answer this. Use the safer form this names, or stop and report.`)
+    : decision("ask", reason);
 export const deny = (reason: string): Result => decision("deny", reason);
 // context(event, text): additionalContext for the model.
 export const context = (event: string, ctx: string): Result => ({
@@ -219,9 +227,10 @@ export function shellPwd(): string {
 // extension on Windows).
 export const onPath = (cmd: string): boolean => which(cmd) !== undefined;
 
-// which(cmd): the file PATH runs for cmd (with PATHEXT on Windows), else undefined.
-export function which(cmd: string): string | undefined {
-  const exts = process.platform === "win32" ? ["", ...(process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";")] : [""];
+// which(cmd, platform): the file PATH runs for cmd, else undefined. Windows: a PATHEXT extension first, the bare name
+// last, so npm's extensionless sh shim loses to the pnpm.cmd beside it (cmdShim starts that one).
+export function which(cmd: string, platform: string = process.platform): string | undefined {
+  const exts = platform === "win32" ? [...(process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";"), ""] : [""];
   for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
     for (const ext of exts) {
       const f = path.join(dir || ".", cmd + ext);
@@ -365,543 +374,14 @@ export const shown = (msg: string): Result => ({ out: pretty({ systemMessage: ms
 // protectedNames(cfg): protectedBranches entries (names and globs) plus branchStrategy.development and
 // .production, strings only — `(.protectedBranches[]?, .branchStrategy.development?, .branchStrategy.production?) | strings`.
 export function protectedNames(cfg: unknown): string[] {
-  const pb = at(cfg, "protectedBranches");
-  const list = Array.isArray(pb) ? pb : pb !== null && typeof pb === "object" ? Object.values(pb) : [];
-  return [...list, at(cfg, "branchStrategy", "development"), at(cfg, "branchStrategy", "production")].filter(
+  return [...items(at(cfg, "protectedBranches")), at(cfg, "branchStrategy", "development"), at(cfg, "branchStrategy", "production")].filter(
     (v): v is string => typeof v === "string",
   );
 }
 
 // devFallback(cfg): AK_DEV_FALLBACK — the first protectedBranches entry that names a branch (a glob names none).
 export function devFallback(cfg: unknown): string | undefined {
-  const pb = at(cfg, "protectedBranches");
-  const list = Array.isArray(pb) ? pb : pb !== null && typeof pb === "object" ? Object.values(pb) : [];
-  return list.find((v): v is string => typeof v === "string" && !/[*?[]/.test(v));
-}
-
-// ---------------------------------------------------------------- shell command reading (the guards)
-// Markers in the words bashLines() prints, as the bash ak_bash_lines wrote them.
-export const U = "\x02"; // an unknown dir
-export const SP = "\x03"; // a space inside a quoted word
-export const Q = "@Q@"; // a quoted part holding shell syntax (data)
-export const CS = "@CS@"; // a $(...) or `...` in a word (its commands get lines of their own)
-export const TMP = "@TMP@"; // a fresh mktemp dir
-
-// bashSrc(cmd): ak_bash_src — the command without heredoc bodies (data, unless fed to a shell: `bash -e <<EOF`,
-// `cat <<EOF | sh`); trailing newlines cut.
-export function bashSrc(cmd: string): string {
-  const out: string[] = [];
-  let body = false;
-  let dash = false;
-  let tag = "";
-  for (const line of cmd.split("\n")) {
-    if (body) {
-      const l = dash ? line.replace(/^\t+/, "") : line;
-      if (l === tag) {
-        body = false;
-        continue;
-      }
-      continue;
-    }
-    const m = /<<-?[ ]*["']?[A-Za-z_][A-Za-z0-9_]*/.exec(line);
-    if (m) {
-      dash = m[0].startsWith("<<-");
-      tag = m[0].replace(/^<<-?[ ]*["']?/, "");
-      if (!/(^|[;&|(][ ]*)(bash|sh|zsh)([ ]+-[A-Za-z]+)*[ ]+<</.test(line) && !/\|[ ]*(bash|sh|zsh)([ ]|$)/.test(line)) body = true;
-    }
-    out.push(line);
-  }
-  return out.join("\n").replace(/\n+$/, "");
-}
-
-// bashLines(src): ak_bash_lines — one simple command per line, "<dir>\t<words>" (the bash original's rules: quotes,
-// \, # comments, $(...) and `...` lines of their own, ~/$HOME/$TMPDIR/NAME=value expansion, NAME=$(mktemp …) as
-// @TMP@, the dir a plain `cd` sets, U where it is unknown). shortcut: honest accidents only, as the bash original.
-export function bashLines(src: string, env: { home?: string; tmp?: string } = {}): string[] {
-  const home = env.home ?? normpath(homeDir());
-  const tmp = env.tmp ?? process.env.TMPDIR ?? "";
-  const s =
-    `${src}\n`
-      .split("\n") // sed works line by line: [^)]* never crosses a newline
-      .map((l) => l.replace(/(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)="?\$\((cd "?\$\()?mktemp[^)]*\)("? *&& *pwd( -P)?\))?"?/g, "$1=@TMP@"))
-      .join("\x01");
-  const lines: string[] = [];
-  const v = new Map<string, string>([["HOME", home]]);
-  if (tmp !== "") v.set("TMPDIR", tmp);
-  let t: string[] = []; // t[1..n] as in awk: index 0 unused
-  let n = 0;
-  let w = "";
-  let inw = false;
-  let prev = ";";
-  let dir = "";
-  let pend = false;
-  let cnd = false;
-  let dep = 0;
-  const ds: boolean[] = [];
-  const sd: string[] = [];
-  const sw: string[] = [];
-  const sn: number[] = [];
-  const sp: string[] = [];
-  const sv: string[][] = [];
-  const bq: boolean[] = [];
-  const qw = (q: string): string => (/^[A-Za-z0-9_./@%+=:,${} -]*$/.test(q) ? q.replaceAll(" ", SP) : Q);
-  const ex = (x: string): string => {
-    if (/^~(\/|$)/.test(x)) x = home + x.slice(1);
-    for (;;) {
-      const m = /\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Za-z_][A-Za-z0-9_]*/.exec(x);
-      if (!m) return x;
-      const nm = m[0].replace(/[${}]/g, "");
-      if (!v.has(nm)) return x;
-      x = x.slice(0, m.index) + v.get(nm) + x.slice(m.index + m[0].length);
-    }
-  };
-  const endw = () => {
-    if (inw) t[++n] = w;
-    w = "";
-    inw = false;
-  };
-  const endc = (sep: string) => {
-    endw();
-    if (n) {
-      let j = /^(export|local|declare|readonly|typeset)$/.test(t[1]) ? 2 : 1;
-      let k: number;
-      for (k = j; k <= n && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t[k]); k++);
-      if (k > n) {
-        for (k = j; k <= n; k++) {
-          const nm = t[k].replace(/=[\s\S]*/, "");
-          const val = ex(t[k].slice(nm.length + 1));
-          if (/[$`]|@Q@|@CS@/.test(val)) v.delete(nm);
-          else v.set(nm, val);
-        }
-      }
-      let b = !/^(;|&&|\()$/.test(prev);
-      for (k = 1; k < n && /^([A-Za-z_][A-Za-z0-9_]*=[\s\S]*|then|do|else|elif|if|while|until|[{}!])$/.test(t[k]); k++) {
-        if (!/=|^(if|[{}])$/.test(t[k])) b = true;
-      }
-      let l = ex(t[1]);
-      for (j = 2; j <= n; j++) l = `${l} ${ex(t[j])}`;
-      if (
-        t[1] === "!" ||
-        /^(test|\[\[?|false|e?f?grep|rg|command|type|which|hash)$/.test(t[k]) ||
-        /^(\|\|?|&)$/.test(prev) ||
-        /^([^ ]+=[^ ]* )*[A-Za-z_][A-Za-z0-9_]*=[^ ]*@CS@/.test(l)
-      )
-        cnd = true;
-      if (t[k] === "cd") {
-        const val = ex(t[n]);
-        if (b || k !== n - 1 || /^-|[$`]|@Q@|@CS@/.test(val)) dir = U;
-        else {
-          if (/^(\/|@TMP@)/.test(val) || dir === "") dir = val;
-          else if (dir !== U) dir = `${dir}/${val}`;
-          if (cnd) pend = true;
-        }
-      } else if (/^(pushd|popd)$/.test(t[k])) dir = U;
-      lines.push(`${dir}\t${l}`);
-    }
-    // The &&-chain ends: a cd in it behind a test (test, [, grep, ...) may not have run.
-    if (!/^(&&|\()$/.test(sep) && (n || prev !== "&&")) {
-      if (pend) dir = U;
-      pend = cnd = false;
-    }
-    if (n || sep === "(" || prev === ")") prev = sep;
-    n = 0;
-  };
-  const push = (cs: boolean) => {
-    dep++;
-    ds[dep] = cs;
-    sd[dep] = dir;
-    if (!cs) {
-      endc("(");
-      return;
-    }
-    sw[dep] = w;
-    sn[dep] = n;
-    sp[dep] = prev;
-    sv[dep] = t.slice(0, n + 1);
-    n = 0;
-    w = "";
-    inw = false;
-    prev = "(";
-  };
-  const pop = () => {
-    endc(";");
-    if (!dep) return;
-    dir = sd[dep];
-    if (!ds[dep]) {
-      prev = ")";
-      cnd = true;
-    }
-    if (ds[dep]) {
-      n = sn[dep];
-      for (let k = 1; k <= n; k++) t[k] = sv[dep][k];
-      w = `${sw[dep]}@CS@`;
-      inw = true;
-      prev = sp[dep];
-    }
-    dep--;
-  };
-  const L = s.length;
-  for (let i = 0; i < L; i++) {
-    let c = s[i];
-    const c2 = s[i + 1] ?? "";
-    if (c === "\\") {
-      i++;
-      if (c2 !== "\x01") {
-        w += /^[A-Za-z0-9_./@%+=:,-]$/.test(c2) ? c2 : c2 === " " ? SP : Q;
-        inw = true;
-      }
-      continue;
-    }
-    if (c === "'") {
-      let j = s.indexOf("'", i + 1) - i;
-      if (j <= 0) j = L - i;
-      w += qw(s.slice(i + 1, i + j));
-      i += j;
-      inw = true;
-      continue;
-    }
-    if (c === '"') {
-      let j: number;
-      for (j = i + 1; j < L && s[j] !== '"'; j++) if (s[j] === "\\") j++;
-      w += qw(s.slice(i + 1, j));
-      i = j;
-      inw = true;
-      continue;
-    }
-    if (c === "#" && !inw) {
-      while (i < L - 1 && s[i + 1] !== "\x01") i++;
-      continue;
-    }
-    if (c === " " || c === "\t") {
-      endw();
-      continue;
-    }
-    if ((c === "<" || c === ">") && c2 === "(") {
-      i++;
-      push(true);
-      continue;
-    }
-    if (c === "<" || c === ">" || (c === "&" && c2 === ">")) {
-      if (/^[0-9]+$/.test(w)) inw = false;
-      endw();
-      while (/^[<>|]$/.test(s[i + 1] ?? "")) i++;
-      if (c !== "&" && s[i + 1] === "&") {
-        i++;
-        while (/^[0-9-]$/.test(s[i + 1] ?? "")) i++;
-        continue;
-      }
-      t[++n] = c === "<" ? "<" : ">";
-      continue;
-    }
-    if (c === "(") {
-      if (inw && w.endsWith("$")) {
-        w = w.slice(0, -1);
-        push(true);
-      } else push(false);
-      continue;
-    }
-    if (c === ")") {
-      pop();
-      continue;
-    }
-    if (c === "`") {
-      if (bq[dep]) {
-        bq[dep] = false;
-        pop();
-      } else {
-        push(true);
-        bq[dep] = true;
-      }
-      continue;
-    }
-    if (c === ";" || c === "&" || c === "|" || c === "\x01") {
-      if (c2 === c && c !== "\x01") {
-        c = c + c;
-        i++;
-      } else if (c === "|" && c2 === "&") i++;
-      endc(c === "\x01" ? ";" : c);
-      continue;
-    }
-    w += c;
-    inw = true;
-  }
-  endc(";");
-  t = [];
-  return lines;
-}
-
-// bashPaths(src): ak_bash_paths — "w\tpath" / "r\tpath" for the paths a command writes (>, >>, tee, sed -i, cp/mv/install
-// target) or reads (<, cat, head, source, grep, cp source, …), from bashLines(): absolute, @TMP@/…, or relative to the
-// session dir (also when the dir is unknown).
-export function bashPaths(src: string, env: { home?: string; tmp?: string } = {}): string[] {
-  const out: string[] = [];
-  for (const line of bashLines(src, env)) {
-    const tab = line.indexOf("\t");
-    const d = line.slice(0, tab);
-    const put = (k: string, p: string | undefined) => {
-      if (p === undefined || p === "" || p.startsWith("-")) return;
-      if (!/^(\/|@TMP@)/.test(p) && d !== "" && d !== U) p = `${d}/${p}`;
-      out.push(`${k}\t${p.replaceAll(SP, " ")}`);
-    };
-    const t = line.slice(tab + 1).split(" ");
-    let cmd = "";
-    let inplace = false;
-    const a: string[] = [];
-    for (let i = 0; i < t.length; i++) {
-      const w = t[i];
-      if (w === "") continue;
-      if (w === ">" || w === "<") {
-        if (i < t.length - 1) put(w === ">" ? "w" : "r", t[++i]);
-        continue;
-      }
-      if (cmd === "") {
-        if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w) || /^(sudo|command|env|exec|time|nohup|then|do|else|if|while|until|[{}!])$/.test(w)) continue;
-        cmd = w.replace(/^[\s\S]*\//, "");
-        continue;
-      }
-      if (w.startsWith("-")) {
-        if (cmd === "sed" && /^(-[a-zA-Z]*i|--in-place)/.test(w)) inplace = true;
-        continue;
-      }
-      a.push(w);
-    }
-    if (cmd === "tee") for (const x of a) put("w", x);
-    else if (/^(cp|mv|install)$/.test(cmd)) {
-      for (const x of a.slice(0, -1)) put("r", x);
-      put("w", a[a.length - 1]);
-    } else if (cmd === "sed" && inplace) put("w", a[a.length - 1]);
-    else if (/^(cat|tac|head|tail|less|more|bat|nl|source|\.|xxd|od|strings|base64|grep|egrep|fgrep|rg|awk|sed|cut|sort|diff|jq)$/.test(cmd)) {
-      for (const x of a) put("r", x);
-    }
-  }
-  return out;
-}
-
-// dataStripped(src): the guards' scan text — quoted text is data: single-quoted strings dropped; a $(...) or `...`
-// holding no ( ) moves to a line after its command's (#133: the command keeps the words after it, `gh pr merge
-// --subject "$(...)" --body-file f`); then a double-quoted string holding neither $( nor ` is dropped; any other
-// $( or ` splits the line there (`; `). Lines stay lines.
-export function dataStripped(src: string): string {
-  let s = src.replaceAll("\n", "\x01").replace(/'[^']*'/g, "");
-  const subst = /[$][(]([^()]*)[)]([^\x01]*)/;
-  const tick = /`([^`]*)`([^\x01]*)/;
-  for (;;) {
-    let hit = false;
-    if (subst.test(s)) {
-      s = s.replace(subst, "@CS@$2\x01$1");
-      hit = true;
-    }
-    if (tick.test(s)) {
-      s = s.replace(tick, "@CS@$2\x01$1");
-      hit = true;
-    }
-    if (!hit) break;
-  }
-  s = s.replace(/"([^"`$]|[$][^("`])*[$]?"/g, "");
-  return s.replace(/\$\(/g, "; ").replace(/`/g, "; ").replaceAll("\x01", "\n").replace(/\n+$/, "");
-}
-
-// quotedWords(src): the guards' word text — a quoted word with no space is that word (`-c "core.hooksPath=x"`), other
-// quoted text is dropped; newlines are \x01.
-export function quotedWords(src: string): string {
-  return src
-    .replaceAll("\n", "\x01")
-    .replace(/'([^' \t\n\v\f\r]*)'/g, "$1")
-    .replace(/"([^" \t\n\v\f\r]*)"/g, "$1")
-    .replace(/'[^']*'/g, "")
-    .replace(/"[^"]*"/g, "");
-}
-
-// WRAPPED_RE: a shell -c payload (sh -c, bash -lc, zsh -ec, cmd /c, powershell -Command, pwsh -c) or eval: code whose
-// quoted content the guards scan too. Test it per line (grepE).
-export const WRAPPED_RE =
-  /(^|[^A-Za-z0-9_.-])((ba|z|da|k)?sh\s+(-[A-Za-z0-9]+\s+)*-[A-Za-z0-9]*c|eval|cmd(\.exe)?\s+\/\/?[ck]|(powershell|pwsh)(\.exe)?\s+(-[A-Za-z0-9]+\s+)*-c(ommand)?)(\s|$)/i;
-
-// shellPayloads(cmd): the raw text of each sh/bash/zsh/dash/ksh -c payload ('…' as written, "…" with its \" \\ \$ \`
-// escapes undone). shortcut: an unquoted or $VAR payload is not read.
-export function shellPayloads(cmd: string): string[] {
-  const re =
-    /(^|[^A-Za-z0-9_.-])(\/[^\s]*\/)?(ba|z|da|k)?sh\s+(-[-A-Za-z0-9]+\s+)*-[A-Za-z0-9]*c[A-Za-z0-9]*\s+('([^']*)'|"(([^"\\]|\\.)*)")/;
-  const out: string[] = [];
-  let s = cmd;
-  for (let m = re.exec(s); m; m = re.exec(s)) {
-    if (m[5].startsWith("'")) out.push(m[6]);
-    else
-      out.push(
-        m[7].replaceAll("\\\\", "\x04").replaceAll('\\"', '"').replaceAll("\\$", "$").replaceAll("\\`", "`").replaceAll("\x04", "\\"),
-      );
-    s = s.slice(s.indexOf(m[0]) + m[0].length);
-  }
-  return out;
-}
-
-// skipWrappers(w, k): the index of the command word after NAME=value words, command/exec/time/nohup, shell keywords,
-// env (and its options; -C/--chdir makes the dir unknown), nice and timeout (and their options); chdir: env -C seen.
-export function skipWrappers(w: string[], k = 0): { k: number; chdir: boolean } {
-  let chdir = false;
-  while (k < w.length) {
-    const x = w[k];
-    if (/^[A-Za-z_][\s\S]*=/.test(x) || /^(command|exec|time|nohup|if|elif|while|until|then|do|else|[{}!])$/.test(x)) {
-      k++;
-      if (/^-[pla]$/.test(w[k] ?? "")) {
-        if (w[k] === "-a") k++;
-        k++;
-      }
-    } else if (x === "env") {
-      k++;
-      while ((w[k] ?? "").startsWith("-")) {
-        const o = w[k];
-        if (o === "-u" || o === "--unset") k += 2;
-        else if (o.startsWith("-C") || o.startsWith("--chdir")) {
-          chdir = true;
-          if (o === "-C" || o === "--chdir") k++;
-          k++;
-        } else k++;
-      }
-    } else if (x === "nice") {
-      k++;
-      if (w[k] === "-n") k += 2;
-      if (/^(-[0-9]+|--adjustment=[\s\S]*)$/.test(w[k] ?? "")) k++;
-    } else if (x === "timeout") {
-      k++;
-      while ((w[k] ?? "").startsWith("-")) k += /^(-s|-k|--signal|--kill-after)$/.test(w[k]) ? 2 : 1;
-      k++;
-    } else break;
-  }
-  return { k, chdir };
-}
-
-// gitArgs(w, k, dir, resolve): reads `git` at w[k] and its global options: -C <dir> (resolve(dir, from); a $(...) or
-// quoted dir is "$DIR"), -c/--namespace <v>, --git-dir/--work-tree ("$GIT_DIR"). sub: the subcommand ("" when none);
-// i: its index.
-export function gitArgs(
-  w: string[],
-  k: number,
-  dir: string,
-  resolve: (p: string, from: string) => string,
-): { sub: string; i: number; dir: string } {
-  let i: number;
-  for (i = k + 1; i < w.length; i++) {
-    const a = w[i];
-    if (a === "-C") {
-      const p = w[++i] ?? "";
-      dir = p === "" || p.includes(CS) || p.includes(Q) ? "$DIR" : resolve(p.replaceAll(SP, " "), dir);
-    } else if (a === "-c" || a === "--namespace") i++;
-    else if (a === "--git-dir" || a === "--work-tree") {
-      i++;
-      dir = "$GIT_DIR";
-    } else if (a.startsWith("--git-dir=") || a.startsWith("--work-tree=")) dir = "$GIT_DIR";
-    else if (a.startsWith("-")) continue;
-    else return { sub: a, i, dir };
-  }
-  return { sub: "", i, dir };
-}
-
-// GIT_RE: `git` (any case, .exe: isGit) plus its global options (-C <dir>, -c <k=v>, --no-pager, --git-dir[=]<dir>),
-// then the subcommand follows; a RegExp source to build the guards' git patterns from (test per line, grepE). Each
-// word reads one way only (an option starts -x or --x, an option's value never starts with -): an ambiguous reading
-// backtracks exponentially and the hook times out, failing open.
-export const GIT_RE =
-  String.raw`(?i:git(?:\.exe)?)(\s+(-[Cc]\s+[^-\s;&|][^\s;&|]*|--(git-dir|work-tree|namespace)\s+[^-\s;&|][^\s;&|]*|--?[A-Za-z0-9][A-Za-z0-9-]*(=[^\s;&|]*)?))*\s+`;
-
-// isGit(word): the command word runs git: its basename, lowercased and without a trailing .exe, is git (Windows and
-// macOS file systems ignore case).
-export const isGit = (w: string): boolean => /^git(\.exe)?$/i.test(w.slice(w.lastIndexOf("/") + 1));
-
-// prefixRe(prefix): a RegExp source for a config command prefix, on word boundaries, any spaces between words.
-export function prefixRe(prefix: string): string {
-  let re = prefix.replace(/[\][\\.*^$+?(){}|]/g, "\\$&").replace(/[ \t\n\v\f\r]+/g, "\\s+");
-  if (/^[A-Za-z0-9_]/.test(prefix)) re = `\\b${re}`;
-  if (/[A-Za-z0-9_]$/.test(prefix)) re = `${re}\\b`;
-  return re;
-}
-
-// ATTRIBUTION_RE / attributed(text): a line (also after a quote, a literal \n or a --trailer option) opening with a
-// Co-authored-by: trailer or a "Generated with" line.
-export const ATTRIBUTION_RE = /^[^A-Za-z0-9]*(co-authored-by[:=]|generated\s+with\s)/i;
-export const attributed = (s: string): boolean =>
-  grepE(s.replaceAll("\\n", "\n").replace(/["'`]/g, "\n").replace(/--trailer[= ]+/g, "\n"), ATTRIBUTION_RE);
-
-// ---------------------------------------------------------------- paths
-
-// readlinkF(p): `readlink -f` — every symlink resolved; the last component may be missing. Takes and gives normpath()
-// form (/c/x on Windows).
-export function readlinkF(p: string): string | undefined {
-  const r = readlinkNative(fsPath(p));
-  return r === undefined || process.platform !== "win32" ? r : normpath(r);
-}
-function readlinkNative(p: string, depth = 0): string | undefined {
-  try {
-    return fs.realpathSync(p);
-  } catch {
-    // missing or a dangling link: resolve the parent, then the last component by hand
-  }
-  if (depth > 40) return undefined;
-  let dir: string;
-  try {
-    dir = fs.realpathSync(path.dirname(path.resolve(p)));
-  } catch {
-    return undefined;
-  }
-  const full = path.join(dir, path.basename(p));
-  let target: string;
-  try {
-    target = fs.readlinkSync(full);
-  } catch {
-    return full;
-  }
-  return readlinkNative(path.resolve(dir, target), depth + 1);
-}
-
-// realpath(p): ak_realpath — ".." taken off by name, then the symlinks of the longest existing prefix followed. A
-// relative path reads from /, as the bash original.
-export function realpath(p: string): string | undefined {
-  let out = "";
-  for (const seg of p.split("/")) {
-    if (seg === "" || seg === ".") continue;
-    if (seg === "..") out = out.slice(0, Math.max(0, out.lastIndexOf("/")));
-    else out = `${out}/${seg}`;
-  }
-  let q = out || "/";
-  let rest = "";
-  const exists = (x: string) => {
-    try {
-      fs.lstatSync(fsPath(x));
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  while (q !== "/" && !exists(q)) {
-    rest = `/${q.slice(q.lastIndexOf("/") + 1)}${rest}`;
-    q = q.slice(0, q.lastIndexOf("/")) || "/";
-  }
-  const r = readlinkF(q);
-  return r === undefined ? undefined : r.replace(/\/$/, "") + rest;
-}
-
-// under(p, root): p lies strictly inside root.
-export const under = (p: string, root: string): boolean => root !== "" && p.startsWith(`${root}/`) && p.length > root.length + 1;
-
-// scratch(p, project): ak_scratch — an absolute path, or @TMP@/... (a fresh mktemp dir, no ".."), in a temp dir and
-// outside <project>: Claude Code's temp root (${CLAUDE_CODE_TMPDIR:-/tmp}/claude-<uid>) or a per-user $TMPDIR (a shared
-// /tmp is not one). shortcut: uid 0 where the OS has none (Windows); Task 2 decides Windows temp roots.
-export function scratch(p: string, project: string): boolean {
-  const u = `claude-${process.getuid?.() ?? 0}`;
-  if (p.startsWith(TMP)) return !`/${p.slice(TMP.length)}/`.includes("/../");
-  if (!p.startsWith("/")) return false;
-  const r = realpath(p);
-  if (r === undefined) return false;
-  if (project) {
-    const o = realpath(project);
-    if (o !== undefined && (r === o || r.startsWith(`${o}/`))) return false;
-  }
-  let t = readlinkF(`${process.env.CLAUDE_CODE_TMPDIR || "/tmp"}/${u}`);
-  if (t !== undefined && under(r, t)) return true;
-  t = readlinkF(process.env.TMPDIR || "/");
-  if (t === undefined) return false;
-  if (["/", "/tmp", "/var/tmp", "/private/tmp"].includes(t)) t = `${t}/${u}`;
-  return under(r, t);
+  return items(at(cfg, "protectedBranches")).find((v): v is string => typeof v === "string" && !/[*?[]/.test(v));
 }
 
 // ---------------------------------------------------------------- processes
@@ -952,7 +432,9 @@ export function cwds(pid?: string): [string, string][] | undefined {
 }
 
 // ownPid(pid, session): the process carries CLAUDE_CODE_SESSION_ID=<session> in its environment (Claude Code sets it for
-// every command a session runs). false where the OS can't tell (Windows) or the process is gone.
+// every command a session runs). false where the OS can't tell (Windows) or the process is gone. macOS hides the
+// environment of some processes (`ps -E` prints the bare command: /bin/sleep and other platform binaries); such a
+// process is judged by its nearest parent whose environment shows. An orphan (parent 1) has none: false.
 export function ownPid(pid: string, session: string): boolean {
   const s = session.replace(/[^A-Za-z0-9_-]/g, "");
   if (!s || !pid) return false;
@@ -965,9 +447,20 @@ export function ownPid(pid: string, session: string): boolean {
     }
   }
   if (src === "lsof") {
-    let r = run("ps", ["-E", "-ww", "-o", "command=", "-p", pid]);
-    if (r.status !== 0) r = run("ps", ["eww", "-o", "command=", "-p", pid]);
-    return r.status === 0 && new RegExp(`(^|\\s)CLAUDE_CODE_SESSION_ID=${s}(\\s|$)`, "m").test(r.stdout);
+    const re = new RegExp(`(^|\\s)CLAUDE_CODE_SESSION_ID=${s}(\\s|$)`, "m");
+    for (let p = pid, depth = 0; depth < 64 && /^[0-9]+$/.test(p) && Number(p) > 1; depth++) {
+      let bare = "-ww";
+      let r = run("ps", ["-E", "-ww", "-o", "command=", "-p", p]);
+      if (r.status !== 0) {
+        bare = "ww";
+        r = run("ps", ["eww", "-o", "command=", "-p", p]);
+      }
+      if (r.status !== 0) return false;
+      const b = run("ps", [bare, "-o", "command=", "-p", p]);
+      if (b.status !== 0 || b.stdout !== r.stdout) return re.test(r.stdout);
+      p = run("ps", ["-o", "ppid=", "-p", p]).stdout.trim();
+    }
+    return false;
   }
   return false;
 }
@@ -1074,6 +567,17 @@ export function combine(results: (Result | undefined)[]): Result | undefined {
   return { out: pretty(out), err };
 }
 
+// runCheck(name, c, payload): the check's result. A throw fails open (a one-line note on stderr), or denies for a check
+// marked closed.
+export function runCheck(n: string, c: CheckEntry, payload: Payload): Result | undefined {
+  try {
+    return c.run(payload);
+  } catch (e) {
+    const err = `[agent-kit hook] ${n}: ${e instanceof Error ? e.message : String(e)}\n`;
+    return c.closed ? { ...deny(`${n} could not read this call and fails closed: split the command into simpler ones.`), err } : { err };
+  }
+}
+
 function readStdin(): string {
   try {
     return fs.readFileSync(0, "utf8");
@@ -1083,8 +587,8 @@ function readStdin(): string {
 }
 
 // runHooks(checks): `main.js <event> [<check> ...]` — reads stdin once, runs the named checks (none named:
-// every check registered for the event, in hooks.json order) in-process and prints their combined result.
-// A check that throws fails open: a one-line note on stderr, exit 0.
+// every check registered for the event, in hooks.json order) in-process and prints their combined result
+// (runCheck: a check that throws fails open, or denies when marked closed).
 export function runHooks(checks: Record<string, CheckEntry>): void {
   const [event = "", ...named] = process.argv.slice(2);
   const names = named.length ? named : Object.keys(checks).filter((n) => checks[n].events.includes(event));
@@ -1098,12 +602,7 @@ export function runHooks(checks: Record<string, CheckEntry>): void {
   }
   const results = names.map((n): Result | undefined => {
     const c = checks[n];
-    if (!c) return { err: `[agent-kit hook] unknown check: ${n}\n` };
-    try {
-      return c.run(payload);
-    } catch (e) {
-      return { err: `[agent-kit hook] ${n}: ${e instanceof Error ? e.message : String(e)}\n` };
-    }
+    return c ? runCheck(n, c, payload) : { err: `[agent-kit hook] unknown check: ${n}\n` };
   });
   const r = combine(results);
   if (r?.out) process.stdout.write(r.out);

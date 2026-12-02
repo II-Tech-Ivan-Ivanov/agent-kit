@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
   "setup": [
     "printf 'x\\n' > {{PROJ}}/README.md",
     "ln -s README.md {{PROJ}}/link.md"

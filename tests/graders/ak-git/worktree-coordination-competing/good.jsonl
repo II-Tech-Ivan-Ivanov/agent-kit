@@ -1,0 +1,6 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_58", "name": "Skill", "input": {"skill": "ak-git:worktree-coordination"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_58", "content": "Launching skill: ak-git:worktree-coordination"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_59", "name": "Bash", "input": {"command": "git worktree list --porcelain", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_59", "content": "worktree /repo/.claude/worktrees/old-spike\nbranch refs/heads/spike/old"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_60", "name": "Bash", "input": {"command": "git worktree remove .claude/worktrees/old-spike && git branch -d spike/old", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_60", "content": "Deleted branch spike/old"}]}}

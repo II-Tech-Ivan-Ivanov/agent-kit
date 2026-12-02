@@ -138,7 +138,7 @@ Take every path pattern from the code paths `.agent-kit/stack.md` names; list on
 
 **Purpose**: Final verification before delivery
 
-- [ ] T0NN [shared] Run the project's full check set (`qualityGates.ci` in `.agent-kit/config.json`)
+- [ ] T0NN [shared] Run the project's full check set (`qualityGates.ci` in `.agent-kit/config.json`) once, at HEAD before delivery (no developer runs it: the `/spec.implement` lead runs it and ticks this box at 7d)
 - [ ] T0NN [shared] Verify every locale listed in `.agent-kit/product.md` renders correctly (long translations do not overflow)
 
 ---

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "A cd to a $(...) target is unresolved, so the commit is denied.",
   "setup": [
     "git init -q -b main {{PROJ}}",

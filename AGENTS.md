@@ -20,5 +20,6 @@ the product: change them there.
   `plugin.json` versions; the maintainers' publish step sets versions.
 - Conventional Commits; no AI or tool attribution in commits or PRs: no `Co-authored-by` or
   `Generated with` lines, whatever your agent adds by default.
-- Run `scripts/ci-local.sh` (all CI gates) before opening a PR; `scripts/ci-local.sh <gate>` runs one.
-- `plugins/ak-discipline/bin/ak-doctor --tools` verifies the tools the checks need.
+- A human writes the PR summary: what changed and why, in your own words, even when an agent wrote the code.
+- Run `node scripts/ci-local.ts` (all CI gates) before opening a PR; `node scripts/ci-local.ts <gate>` runs one.
+- `plugins/ak-discipline/bin/ak-doctor --tools` verifies the required tools and gitleaks.

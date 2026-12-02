@@ -116,7 +116,7 @@ export const register: Register = on => {
               key={`ship:${n.name}`}
               label="Ship"
               variant="primary"
-              onPress={hand(n, 'Ship worktree %s: commit, push and open its PR.')}
+              onPress={hand(n, 'Ship worktree %s: commit, push, open its PR and merge it once CI is green.')}
             />
             <Button
               key={`delete:${n.name}`}

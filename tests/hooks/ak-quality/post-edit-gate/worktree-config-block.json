@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/post-edit-gate.ts",
   "description": "A worktree of the session's repository is the same family: its own config's postEdit entries run.",
   "setup": [
     "git init -q -b main {{PROJ}}",

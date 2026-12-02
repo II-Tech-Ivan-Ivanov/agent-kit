@@ -1,0 +1,28 @@
+{
+  "hook": "plugins/ak-quality/src/hooks/record-edits.ts",
+  "description": "A subagent's edit (agent_id in the payload) goes to its own list, not the session's",
+  "config": {
+    "qualityGates": {
+      "stop": [
+        {
+          "name": "always-fails",
+          "run": "echo boom; exit 1"
+        }
+      ]
+    }
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/a.txt"
+    },
+    "cwd": "{{PROJ}}",
+    "agent_id": "sub1"
+  },
+  "expect": "pass",
+  "writes": [
+    "agent-kit-edited-fixture-agent-sub1.txt"
+  ]
+}

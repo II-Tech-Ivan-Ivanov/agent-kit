@@ -1,5 +1,66 @@
 # Changelog
 
+## 0.2.0 (2026-12-02)
+
+### Behavior
+
+- `agent-team-lead-workflow`: work that changes code, plain parallel subagents included, runs all five steps however
+  small the change, and the lead never takes over a check itself (eval runs showed the lead skipping verify and the
+  security review for a two-file fix and checking the code itself).
+- `agent-team-lead-workflow` step 4: one new subagent on Opus that wrote none of the code runs the security and
+  performance review (it said only "run", read as the lead reviewing the diff itself); its findings go to the dev or a
+  fixer, and verify runs again when a fix moves HEAD.
+- The `verifier` role checks uncommitted work: a brief with `Branch: uncommitted` skips the commits check and takes the
+  worktree's changes against the base plus untracked files, so the lead workflow's verify step passes outside a
+  pipeline, where nothing is committed without the user's word. ak-spec's seats never send it and keep their checks.
+- The `developer` and `verifier` roles run the change's checks (`ak-check-all --changed --base <base>`, else the
+  `stack.md` quick checks, plus each task's `VALIDATE:` command), never the full check set; the verifier re-runs a
+  gate red at the tip at the base on the files that exist there. The lead workflow's verify step does the same, and
+  the full check set runs once, right before the PR (`/commit-pr`'s `check-all`, or the pipeline's own step); the
+  `architect` role's quality gate says the same.
+
+### Fixed
+
+- The `verifier` role says `ak-check-all --changed --files` takes a file of paths, one per line (it read `--files <list>`).
+- `src/lib.ts` synced: on Windows `which()` tries PATHEXT extensions before the bare name (see ak-git); a new `items()` export (jq's `.[]?`).
+- `ak-resolve-team` refuses a Codex seat whose model is a Claude one (`opus`, `sonnet`, `haiku`, `fable`): a seat
+  switched to `runtime: "codex"` without its own `model` inherited the kit's `opus` and failed only at Orca's
+  `worker-start`. Resolver fixture `codex-model-effort`.
+- `src/lib.ts` synced with ak-guard (`ownPid()` judges a macOS process whose environment `ps` hides by its nearest
+  parent; the tokenizer records each command's separator and subshell depth); no hook here uses it.
+- `src/lib.ts` synced with ak-guard (heredoc, `--trailer` and shell tokenizer reading); no hook here uses it.
+
+### Added
+
+- `ak-check-citations [--root <dir>] <findings.md>...`: every architect finding's `path:line` exists and lies inside the file, and its Evidence snippet is found there (Node). Paths may hold `[ ] ( ) $` (`pages/jobs/[id].vue:5`, `app/(auth)/page.tsx:2`); a Markdown link, parenthesis or bold around a cite is dropped; a line holding a backtick goes in double backticks; headings inside a code fence do not count (a 3-backtick line does not close a 4-backtick fence), and an unclosed fence or `### Finding` headings in a file with no `## Findings` section fail; `teams/architect-team/base.md` runs it first in its output validation, each failure going to the agent's one retry. The findings shape (`architect-findings.md`) gains the `path:line` form and an Evidence line. Tested in `tests/citations/citations.test.ts` (`node scripts/ci-local.ts citations`).
+
+### Changed
+
+- `runtimes/claude.md` and the README cite the fresh seat's 30-turn cap as tested on Claude Code 2.1.332 (they
+  named a retired research doc).
+- `plugin.json` declares the Claude Code floor the hooks already need: `"engines": {"claude-code": ">=2.1.139"}`.
+- `agent-team-lead-workflow`: the contract rules that each said what a brief says are one "Every brief carries" list
+  (same rules); first eval cases `lead-workflow-trigger` and `lead-workflow-briefs`.
+- `agent-team-lead-workflow`: while an agent still runs the lead ends its turn and waits for the completion notice
+  (the old "never end a turn" read as a ban on that, against the Codex flow); step 2 points advisory seats at their
+  reply format; step 3 leaves what the verifier checks to `verifier.md`; the closing BLOCKED line, which repeated the
+  fix loop's stop rules, is gone.
+- `agent-team-lead-workflow`: the shell-habits brief says `kill $!` or its literal PID; a process group now asks (ak-guard's one stop rule).
+- `src/lib.ts` no longer carries ak-guard's shell reader (moved to ak-guard's `src/shell.ts`); it gains `runCheck()`
+  (a check marked `closed` denies when it throws) and the `AK_UNATTENDED` switch in `ask()`. No hook here uses them.
+- `agent-team-lead-workflow` (its brief list) and the `developer` role carry the shell habits that run without a
+  guard's question: stop only what you started, in the same call (never a `pkill -f` sweep), scratch under
+  `$TMPDIR`/`mktemp -d`, `ln` and `rm -r` in separate calls, config edits through the Edit tool, never a hand-set
+  `CLAUDE_CODE_SESSION_ID`.
+- `ak-resolve-team`: the comment above `WORKFLOWS` names `scripts/test-resolver.ts`, the Node port of the resolver test runner.
+- `agent-team-lead-workflow` also fires when the lead dispatches several subagents that work in the same repository at
+  once (plain parallel Agent calls). Big work is split from the first dispatch into one agent per independent unit;
+  before dispatching the lead lists the units and their files, and a file in two units gets one owner (shared files now
+  name SPEC and spec docs, CHANGELOGs, shared test scripts and READMEs). Briefs carry the user's rules word for word
+  with no invented exception; one background wait per PR or CI run, never `sleep N`; a slow test round (remote CI of
+  15–30 minutes) gets all fixes first, then one combined round, and an extra diagnostic round needs the user's yes; a
+  one-shot helper stays an unnamed subagent.
+
 ## 0.1.0 (2026-11-30)
 
 ### Behavior

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (2026-12-02)
+
+### Changed
+
+- `plugin.json` declares the Claude Code floor the hooks already need: `"engines": {"claude-code": ">=2.1.139"}`.
+
 ## 0.1.0 (2026-11-30)
 
 ### Changed

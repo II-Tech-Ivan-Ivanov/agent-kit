@@ -1,0 +1,26 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
+  "description": "A redirection is no refspec: `git push -f>/dev/null` pushes the protected branch.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.o.git",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} remote add origin {{PROJ}}/.o.git",
+    "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} push -q -u origin main"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git push -f>/dev/null"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "changes only through a PR/MR",
+  "sweep": true
+}

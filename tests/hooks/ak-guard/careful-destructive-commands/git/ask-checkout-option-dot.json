@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "An option before the path (checkout -f -- .).",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git checkout -f -- ."
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "uncommitted",
+  "sweep": true
+}

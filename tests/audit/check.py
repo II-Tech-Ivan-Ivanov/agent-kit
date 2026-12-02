@@ -51,6 +51,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     assert d["schema"] == 2 and "2.9 chars/token" in d["estimate_note"]
     assert d["coverage"]["bad_lines"] == 1, d["coverage"]  # the malformed attachment, not a failed report
+    assert d["coverage"]["unknown_types"] == {}, d["coverage"]  # data-flow-records (2.1.33x) carry no usage
     b = d["boot"]
     assert b["sessions"] == 20, b["sessions"]  # the transcript starting with a compaction is no boot
     assert b["median_boot_tokens"] == 5100, b["median_boot_tokens"]  # anchored after the listing, not msg_0

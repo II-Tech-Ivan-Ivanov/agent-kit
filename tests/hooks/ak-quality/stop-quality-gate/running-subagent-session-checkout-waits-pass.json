@@ -1,0 +1,27 @@
+{
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
+  "description": "A subagent still running edits the session's own checkout, its files settled before the stop: the checkout waits for it instead of asking the lead for a stop-gate result turn after turn.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp",
+    "printf '.tmp/\\nwt/\\n.agent-kit/\\n' > {{PROJ}}/.gitignore",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "mkdir -p {{PROJ}}/.agent-kit",
+    "printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"gate\",\"run\":\"exit 1\"}]}}' > {{PROJ}}/.agent-kit/config.json",
+    "echo x > {{PROJ}}/x.txt",
+    "printf '%s' '{\"session_id\": \"fixture\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"{{PROJ}}/x.txt\"}, \"cwd\": \"{{PROJ}}\", \"agent_id\": \"sub1\"}' | node \"$CLAUDE_PLUGIN_ROOT/hooks/main.mjs\" PostToolUse record-edits",
+    "printf '%s' '{\"session_id\":\"fixture\",\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"cwd\":\"{{PROJ}}\"}' | node \"$CLAUDE_PLUGIN_ROOT/hooks/main.mjs\" Stop stop-quality-gate >/dev/null",
+    "touch -t 200001010000 {{PROJ}}/x.txt"
+  ],
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

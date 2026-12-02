@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "A glob entry protects every branch it matches; its * crosses / (release/1.2/rc).",
   "setup": [
     "git init -q -b main {{PROJ}}",
@@ -20,5 +20,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "deny",
-  "reasonContains": "'release/1.2/rc'"
+  "reasonContains": "'release/1.2/rc'",
+  "sweep": true
 }

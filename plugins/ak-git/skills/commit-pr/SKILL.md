@@ -15,9 +15,14 @@ The user tests changes live from the primary checkout, so work sits on the defau
 
 ## Step 0: Confirm the user asked for this
 
-This skill runs only when the user's latest message invoked it or asked in words to commit, ship or open a PR for the work. A pipeline command that opens a PR does so by its own spec, never through this skill. "Agree", "yes" or "do this" about a change authorize the edit, not the shipping: abort and report "on `<DEFAULT>`, uncommitted; say `/commit-pr` to ship".
+This skill runs only when the user's latest message invoked it or asked in words to commit, ship or open a PR for the work. A pipeline command that opens a PR does so by its own spec, never through this skill. "Agree", "yes" or "do this" about a change is **edit** mode, not shipping: abort and report "on `<DEFAULT>`, uncommitted; say `/commit-pr` for a PR or "ship" to merge it too".
 
-Classify the request by the merge-pr skill's **Merge authorization** list (Step 0 of `${CLAUDE_PLUGIN_ROOT}/skills/merge-pr/SKILL.md`, the one list): **ship** (a ship word: "ship", "ship it", "ship the PR", "merge", "land", `/merge-pr`; or an approved plan that says to ship) → Step 9 hands the PR to the merge-pr skill; **PR only** (everything else: a bare `/commit-pr` or one with only a hint, a plain "open a PR", "create a PR", "PR for review", "PR only", "don't merge", a draft PR) → Step 9 stops at the report.
+Classify the request by the merge-pr skill's **Merge authorization** list (Step 0 of `${CLAUDE_PLUGIN_ROOT}/skills/merge-pr/SKILL.md`, the one list): **ship** (a ship word: "ship", "ship it", "ship the PR", "merge", "land"; or an approved plan that says to ship) → Step 9 hands the PR to the merge-pr skill; **PR** (everything else: a bare `/commit-pr` or one with only a hint, a plain "open a PR", "create a PR", "PR for review", "PR only", "don't merge", a draft PR, and unclear words such as "push it", "deliver", "get it in", "done", "finish it") → Step 9 stops at the report.
+
+Print that list's mode line now, as your first output and before any command, then carry on without waiting:
+
+- ship: `Reading this as: ship — PR, then merge when CI is green. Say "PR only" to stop at the PR.`
+- PR: `Reading this as: PR only — say "ship" to merge it.`
 
 ## Argument parsing
 
@@ -30,10 +35,11 @@ root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 echo "root: $root"
 (cd "$root" && ak-git-sync --print-config)
 git -C "$root" branch --show-current
+git -C "$root" rev-parse --short HEAD
 git -C "$root" status --short
 ```
 
-- `<ROOT>` is the printed `root:` path; type it literally in every later command (shell variables do not survive between Bash calls).
+- `<ROOT>` is the printed `root:` path; type it literally in every later command (shell variables do not survive between Bash calls). `<DEFAULT_SHA>` is the printed short sha: Step 7 checks the tip is unchanged.
 - `<DEFAULT>` is the printed `default=` (every fallback already applied). `<PROTECTED>` is the printed `protected=` list (may be empty).
 - The checkout is not on `<DEFAULT>` → abort: the user's checkout is on `<branch>`; this skill only ships work parked on `<DEFAULT>`.
 - `status --short` empty → abort: nothing to ship.
@@ -82,26 +88,47 @@ Run `checkout -b` as its own Bash call: the commit guard (ak-guard plugin) reads
 
 `git add -A` is intentional: untracked new files are part of the work. Ignored files are not touched. The project's commit hooks run; if one rewrites files, it has already staged them. If an attribution line slipped into the message, amend it out before pushing.
 
-## Step 6: Push and open the PR
+## Step 6: Bring the branch up to date, push and open the PR
+
+The user merges PRs in the web UI without telling the session, so `<DEFAULT>` here may be behind origin. Merge it in first, each line its own Bash call:
+
+```bash
+git -C <ROOT> fetch origin <DEFAULT>
+git -C <ROOT> merge --no-edit origin/<DEFAULT>
+```
+
+- `Already up to date` → push.
+- Merged cleanly → re-run Step 3's gates on the result, then push.
+- Conflict in a `CHANGELOG.md` `## Unreleased` section → keep both sides' entries (origin's first, then this branch's), `git -C <ROOT> add <file>`, `git -C <ROOT> commit --no-edit`, re-run Step 3's gates, then push.
+- Any other conflict → `git -C <ROOT> merge --abort`, run Step 7, and stop: report the files; the work is committed on `<branch>`, not pushed.
+- A gate fix after the merge is committed on `<branch>` (its own conventional commit, message through `<D>`) before the push.
+- Gates still red after Step 3's rounds → commit any fix edits on `<branch>` as above (never carry uncommitted edits onto `<DEFAULT>`), run Step 7 only once `git -C <ROOT> status --short` is empty, and stop: report the failing gates, the primary checkout's branch, and that nothing was pushed.
 
 ```bash
 git -C <ROOT> push -u origin <branch>
 ```
 
-If `.github/PULL_REQUEST_TEMPLATE/` exists, pick the template that matches the type (feature, bugfix, refactor, documentation…) and fill its own sections honestly; otherwise write a plain body with what changed and why, then these headings:
+Before writing the body, look for the project's PR template in `<ROOT>` (Glob the paths below; never skip this look), first match wins (any letter case in the names):
+
+1. A template folder, `PULL_REQUEST_TEMPLATE/` in `.github/`, `docs/` or the root → pick the template that matches the type (feature, bugfix, refactor, documentation…).
+2. A single file: GitHub's `pull_request_template.md` in `.github/`, `docs/` or the root; GitLab's `.gitlab/merge_request_templates/Default.md`.
+
+Fill the template's own sections honestly. No template → write a plain body with what changed and why, then these headings:
 
 - **Root cause**: for a fix, the cause in one line; otherwise `n/a — new behaviour`.
 - **Proven by**: each gate passed / failed / not run with why; for a fix, the test that fails on the old code and passes on the new.
 - **Not tested**: always present; say so when nothing ran against a real environment.
 
-Either way end with **Where to start**: 3–5 `path:line` entry points for the reviewer. Title = the commit subject. Write the body with the Write tool to `<D>/body.md`.
+Either way end with **Where to start**: 3–5 `path:line` entry points for the reviewer. Title = the subject of `<SHA>`, the work's commit (after a base merge or a gate fix, HEAD is another commit). Write the body with the Write tool to `<D>/body.md`.
 
 ```bash
-git -C <ROOT> log -1 --format=%s >"<D>/title.txt"
+git -C <ROOT> log -1 --format=%s <SHA> >"<D>/title.txt"
 ak-forge pr create --base <DEFAULT> --head <branch> --title-file <D>/title.txt --body-file <D>/body.md
 ```
 
 `ak-forge` (this plugin's script, on PATH) prints `{number,url}`. Never type the subject into a command; it reaches the PR only through `<D>/title.txt`.
+
+A later push to this PR that changes its scope (a change dropped or added) updates the title and body in the same step: rewrite `<D>/title.txt` and `<D>/body.md`, then `ak-forge pr edit <number> --title-file <D>/title.txt --body-file <D>/body.md`. A web-UI squash takes the PR title and body as the commit message, so a stale title lands on `<DEFAULT>` for good.
 
 ## Step 7: Put the primary checkout back on a clean default branch
 
@@ -124,12 +151,12 @@ Shipped:  <branch> @ <SHA> — <subject>
 PR:       <url> (<N> files, +X / −Y)
 Gates:    <gate> ✓ … | no gates configured
 Primary checkout: back on <DEFAULT> @ <DEFAULT_SHA>, clean — tested changes are on the branch, not on disk, until merged
-Next:     merge-pr hand-off (Step 9) | PR only: /merge-pr <number> (or "ship") lands it
+Next:     merge-pr hand-off (Step 9) | PR mode: see the last line
 ```
 
 ## Step 9: Hand off to merge-pr
 
-Last step, after the PR exists. **PR only** (Step 0, a bare `/commit-pr` included) → stop at the report; its `Next:` line says `/merge-pr <number>` or "ship" lands it. **Ship** → run the merge-pr skill (ak-git plugin) with the PR number from Step 6 as its argument and follow it to its own report: it waits for green with `ak-pr-wait`, fixes failing checks in its bounded loop, squash-merges, verifies and syncs; when the user merged the PR by hand meanwhile it runs `ak-pr-wait <PR> --sync` to delete the remote branch and sync. Its Step 0 accepts this hand-off for the PR opened in this run.
+Last step, after the PR exists. **PR** mode (Step 0, a bare `/commit-pr` included) → stop at the report and end with the line `PR #<number> is open — say "ship" to merge it.` (GitLab: `PR !<number> …`). **Ship** → run the merge-pr skill (ak-git plugin) with the PR number from Step 6 as its argument and follow it to its own report: it waits for green with `ak-pr-wait`, fixes failing checks in its bounded loop, squash-merges, verifies and syncs; when the user merged the PR by hand meanwhile it runs `ak-pr-wait <PR> --sync` to delete the remote branch and sync. Its Step 0 accepts this hand-off for the PR opened in this run.
 
 ## Invocation examples
 
@@ -141,6 +168,6 @@ Last step, after the PR exists. **PR only** (Step 0, a bare `/commit-pr` include
 
 - Never commits to or pushes `<DEFAULT>` or any protected branch, never rewrites history.
 - Never stashes, never runs `git checkout .`/`git clean` on the work.
-- Never edits code on this model; gate fixes are Sonnet subagents (Opus on a repeat), at most 3 rounds.
+- Never edits code on this model (the one exception: Step 6's `CHANGELOG.md` `## Unreleased` conflict, keeping both sides); gate fixes are Sonnet subagents (Opus on a repeat), at most 3 rounds.
 - Never merges the PR itself: on a **ship** request Step 9 hands it to the merge-pr skill, which waits for green and merges; any other request stops at the PR.
 - Never splits the work into several PRs; if it clearly should be split, say so and ship it as one anyway unless the user asked otherwise.

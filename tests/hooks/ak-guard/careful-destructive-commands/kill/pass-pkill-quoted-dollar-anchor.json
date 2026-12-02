@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "pkill -f 'ak-nothing-{{PROJ}}-x$'"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "description": "A $ in a single-quoted pkill pattern is a regex anchor, not an expansion: the pattern goes to pgrep as written, and one matching nothing passes.",
+  "sweep": true
+}

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "setup": [
     "git init -q -b main {{PROJ}}/repo",
     "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
@@ -13,5 +13,6 @@
     "cwd": "{{PROJ}}/repo"
   },
   "expect": "ask",
-  "reasonContains": "Recursive rm"
+  "reasonContains": "Recursive rm",
+  "sweep": true
 }

@@ -1,5 +1,4 @@
-// Imported by ak-doctor, ak-kit-update, ak-switch and ak-state: the profile paths and
-// helpers they share.
+// Imported by every ak-discipline bin: the profile paths and helpers they share.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { gitBash, homeDir, onPath, run } from "../lib.ts";

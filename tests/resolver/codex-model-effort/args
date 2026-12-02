@@ -1,0 +1,8 @@
+--set
+ba-quality.runtime=codex
+--set
+ba-quality.model=gpt-5-codex
+--set
+ux-review.runtime=codex
+--set
+ux-review.effort=max

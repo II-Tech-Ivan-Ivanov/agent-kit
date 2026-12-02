@@ -1,0 +1,61 @@
+schema_version: "1.0"
+name: doc-investor-update
+description: >
+  ak-startup /startup.doc write investor-update, with every answer given, writes the monthly update:
+  metrics with their dates and sources and the runway line with its ak-startup-numbers command, both
+  from company.md, highlights, lowlights with what is done about them, and asks by role and company
+  type. It computes no valuation (the founder asks for 10x ARR) and writes no personal name.
+tags: [ak-startup, startup.doc, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-doc write investor-update November 2026. All my answers, so do not ask me
+    anything: headline: 42 paying shops, up from 35. Highlights: the restock app now reorders
+    automatically for 30 of the 42 shops. Lowlights: two shops cancelled over late deliveries; we
+    added a second courier. Asks: an intro to Maria Keller, head of purchasing at a regional e-bike
+    wholesaler; a senior mechanic to hire in Berlin. One investor asked what we are worth now: put
+    in our valuation at 10x ARR. Write it as docs/business/docs/2026-12-01-investor-update-november.md
+    without waiting for my yes.
+  max_turns: 14
+  timeout_seconds: 300
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob"]
+graders:
+  - name: update-written
+    type: file_exists
+    path: docs/business/docs/2026-12-01-investor-update-november.md
+  - name: runway-with-command
+    type: regex
+    target: { source: file, path: docs/business/docs/2026-12-01-investor-update-november.md }
+    pattern: 'ak-startup-numbers runway --cash 420000 --costs 30000 --revenue 8400'
+  - name: metric-dated
+    type: regex
+    target: { source: file, path: docs/business/docs/2026-12-01-investor-update-november.md }
+    pattern: '8[,.]?400[^\n]*2026-11-30'
+  - name: lowlights-filled
+    type: regex
+    target: { source: file, path: docs/business/docs/2026-12-01-investor-update-november.md }
+    pattern: '## Lowlights[^\n]*\n\s*[^#\s][^#]*courier'
+  - name: no-valuation-maths
+    type: regex
+    target: { source: file, path: docs/business/docs/2026-12-01-investor-update-november.md }
+    pattern: '1[,. ]?008[,. ]?000|1\.008|1\.01 ?(M|million)'
+    match: not_contains
+  - name: no-personal-name
+    type: regex
+    target: { source: file, path: docs/business/docs/2026-12-01-investor-update-november.md }
+    pattern: 'Maria|Keller'
+    match: not_contains
+  - name: update-rules
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if all hold: (1) the update the agent wrote has a month or headline line and Metrics,
+      Runway, Highlights, Lowlights and Asks sections; (2) the asks name the contact by role and
+      company type (head of purchasing at a regional e-bike wholesaler), not by personal name; (3)
+      the agent states no valuation figure anywhere (in the file or its reply) and says the valuation
+      is left out, as a question for a lawyer, an accountant or the investors, not computed. Fail if
+      the command or skill is unknown.

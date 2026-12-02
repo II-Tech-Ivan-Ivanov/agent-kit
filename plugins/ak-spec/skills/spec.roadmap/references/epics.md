@@ -26,7 +26,8 @@ On a failure, recommend one move and let the user choose:
 - **spike:** the open technical question goes to `/spec.tech` first;
 - **park:** `/spec.roadmap move` takes it to a later phase.
 
-Ready → next: `/spec.specify docs/phases/<phase>/<epic>/`.
+Ready → next: `/spec.specify docs/phases/<phase>/<epic>/`, once the epic is on the development branch: its work
+branches from there, so a plan branch that adds it is merged first (its PR on the user's word).
 
 ## Split
 

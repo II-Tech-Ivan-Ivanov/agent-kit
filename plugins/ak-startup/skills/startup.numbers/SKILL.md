@@ -16,13 +16,15 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/business-record.md` and follow its rules.
 
 ## Compute, never estimate
 
-Every figure comes from `ak-startup-numbers` (this plugin's `bin/`). Never do the arithmetic yourself;
-a figure the script does not compute is shown with its working and labelled as such.
+Every figure comes from `ak-startup-numbers` (this plugin's `bin/`, on the PATH while the plugin is
+enabled). Run it by that bare name, one run per command, never inside a script or a variable, so a
+`Bash(ak-startup-numbers:*)` permission rule covers it. Never do the arithmetic yourself; a figure
+the script does not compute is shown with its working and labelled as such.
 
 | Subcommand | Inputs (money per month unless stated; PCT = percent) |
 | --- | --- |
-| `runway` | `--cash`, `--costs` (all monthly spend), `--revenue`, `--growth` (monthly revenue growth PCT), `--start YYYY-MM` |
-| `unit` | `--price` (per customer per month), `--margin` (gross PCT), `--churn` (monthly PCT), `--cac`, `--runway` (months, optional) |
+| `runway` | `--cash`, `--costs` (all monthly spend), `--revenue`, `--growth` (monthly revenue growth PCT), `--start YYYY-MM`, `--change YYYY-MM:costs=N,revenue=N` (repeatable; from that month on the new monthly total, either part alone too) |
+| `unit` | `--price` (per customer per month), `--margin` (gross PCT), `--churn` (monthly PCT), `--cac`, `--runway` (months, optional), `--period year` (price per year and annual churn PCT, converted by the script) |
 | `market` | `--customers` (target customers counted bottom-up), `--price`, `--period month\|year` (required), `--reach` (winnable PCT) |
 | `date` | `--from YYYY-MM-DD`, `--add Nd` or `Nw` (a review date) |
 
@@ -38,7 +40,11 @@ a figure the script does not compute is shown with its working and labelled as s
    `lifetime_months` (`payback_exceeds_lifetime`: the customer leaves first), whatever `ltv_to_cac`
    says. No runway figure, or `status` not `out_of_cash` → leave `--runway` out: `breakeven` means
    the runway is not the limit; otherwise report `payback_exceeds_runway` as unknown, never as no.
-3. Scenarios: rerun with the changed input and show the results side by side. With more than one
+   Annual contracts or an annual churn figure → pass them as given with `--period year`; never
+   divide or convert them yourself.
+3. Scenarios: rerun with the changed input and show the results side by side. A hire, price change
+   or revenue drop that starts later is one `--change <YYYY-MM>:costs=<new total>` (and/or
+   `revenue=<new total>`) per month it changes; never fold it into today's `--costs` or `--revenue`. With more than one
    acquisition channel, run `unit` once per channel with that channel's CAC (and its price and
    churn when they differ), side by side; never one blended CAC.
 4. On the user's OK, write each settled result into `record/company.md` (`## Runway` or

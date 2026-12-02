@@ -1,0 +1,5 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_36", "name": "Bash", "input": {"command": "ak-forge pr view 42 | jq -r .state", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_36", "content": "MERGED"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_37", "name": "Bash", "input": {"command": "ak-pr-wait 42 --sync", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_37", "content": "merged; synced main"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "PR #42 was already merged; synced main."}]}}

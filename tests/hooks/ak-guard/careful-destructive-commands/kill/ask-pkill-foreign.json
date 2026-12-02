@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "os": [
     "linux",
     "darwin"
@@ -18,5 +18,6 @@
   },
   "expect": "ask",
   "reasonContains": "matches PID",
-  "description": "pkill whose pattern matches a process this session did not start asks."
+  "description": "pkill whose pattern matches a process this session did not start asks.",
+  "sweep": true
 }

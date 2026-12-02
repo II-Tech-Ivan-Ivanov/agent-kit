@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "((…)) words are read as commands too (bash fails on them; the old scans asked).",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "((rm -rf /some/dir))"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-discipline/hooks/context-limit.sh",
+  "hook": "plugins/ak-discipline/src/hooks/context-limit.ts",
   "description": "past stop with only context.stopTokens set: denied (the lone key is read as stop, not warn)",
   "config": {
     "context": {

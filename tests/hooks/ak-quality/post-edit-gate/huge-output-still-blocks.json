@@ -1,6 +1,6 @@
 {
   "description": "a 200 KB gate output line (over the 128 KB argv-string limit) still blocks",
-  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/post-edit-gate.ts",
   "config": {
     "qualityGates": {
       "postEdit": [

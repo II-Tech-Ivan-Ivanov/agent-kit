@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/confirm-prod-database.sh",
+  "hook": "plugins/ak-guard/src/hooks/confirm-prod-database.ts",
   "description": "toolPattern is a grep -E pattern: POSIX bracket classes ([[:alnum:]_]) match as they did in the bash hook",
   "config": {
     "guardrails": {

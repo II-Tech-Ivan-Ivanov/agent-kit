@@ -1,6 +1,42 @@
 # Changelog
 
 
+## 0.2.0 (2026-12-02)
+
+### Changed
+
+- README: `startup.checkin` reads `ak-roadmap status` only when ak-spec is enabled.
+- `plugin.json` declares the Claude Code floor the hooks already need: `"engines": {"claude-code": ">=2.1.139"}`.
+- `/startup.numbers` runs `ak-startup-numbers` by its bare name, one run per command (never inside a script or a
+  variable), so a `Bash(ak-startup-numbers:*)` permission rule covers every run.
+- `src/lib.ts` no longer carries ak-guard's shell reader (moved to ak-guard's `src/shell.ts`); it gains `runCheck()`
+  (a check marked `closed` denies when it throws) and the `AK_UNATTENDED` switch in `ask()`. No hook here uses them.
+- The README says that `ak-startup-numbers` with no or an unknown subcommand prints its usage and exits 64 (bad
+  input to a known one exits 2).
+- The README names the Node test suites (`tests/startup-numbers/startup-numbers.test.ts`, `tests/startup-reviews/startup-reviews.test.ts`) as the tests of `ak-startup-numbers` and `ak-startup-reviews`.
+
+### Fixed
+
+- `src/lib.ts` synced: on Windows `which()` tries PATHEXT extensions before the bare name (see ak-git); a new `items()` export (jq's `.[]?`).
+- `ak-startup-reviews` reads CRLF files (a Windows checkout) as it reads LF ones: a launch's side-effect checks are no
+  longer dropped, and titles, kill criteria and the last assignment carry no trailing `\r`.
+- `src/lib.ts` synced with ak-guard (`ownPid()` judges a macOS process whose environment `ps` hides by its nearest
+  parent; the tokenizer records each command's separator and subshell depth); no hook here uses it.
+- `src/lib.ts` synced with ak-guard (heredoc, `--trailer` and shell tokenizer reading); no hook here uses it.
+
+### Added
+
+- `/startup.doc write investor-update`: a sixth template, the monthly investor update (metrics with their dates and
+  sources from `company.md`, the runway line with its `ak-startup-numbers runway` command, highlights, lowlights, asks;
+  no valuation, dilution or round terms).
+- `ak-startup-numbers runway --change YYYY-MM:costs=N,revenue=N` (repeatable, either part alone): a step change from
+  that month on, such as a hire or a revenue drop; revenue growth restarts from the new level, and break-even counts only
+  once no later change undoes it. `/startup.numbers` and the board's CFO seat put a change that starts later there,
+  never into today's costs.
+- `ak-startup-numbers unit --period month|year`: with `year`, the price is per year and the churn annual; the script
+  converts both to monthly (churn `1 - (1 - c)^(1/12)`, not `c / 12`). Default `month`, as before. `/startup.numbers`
+  passes annual figures as given.
+
 ## 0.1.1 (2026-11-30)
 
 ### Changed

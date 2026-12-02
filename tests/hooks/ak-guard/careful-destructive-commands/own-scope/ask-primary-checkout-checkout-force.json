@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "setup": [
+    "git init -q -b main {{PROJ}}/repo",
+    "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
+    "mkdir -p {{PROJ}}/repo/src {{PROJ}}/repo/.claude"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git checkout -f feat/x"
+    },
+    "cwd": "{{PROJ}}/repo"
+  },
+  "expect": "ask",
+  "reasonContains": "checkout -f",
+  "description": "checkout -f in the primary (shared) checkout discards its uncommitted changes: ask.",
+  "sweep": true
+}

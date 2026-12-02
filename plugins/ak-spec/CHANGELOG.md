@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.2.0 (2026-12-02)
+
+### Fixed
+
+- `ak-roadmap status` reads the change folders of every `feat/*` branch in one `git grep` per 200 branches, not one
+  `git ls-tree` each: hundreds of stale branches no longer cost seconds per call.
+- `ak-create-feature-branch` falls back to the local development branch only when there is no `origin` or `origin`
+  lacks that branch; any other fetch failure (offline, auth) stops with the fetch error instead of branching from a
+  possibly stale local branch.
+- On Windows, `which()` (`src/lib.ts`) tries PATHEXT extensions before the bare name, so npm's extensionless sh shim no longer hides the `.cmd` beside it: `ak-create-feature-branch` runs an npm-installed `pnpm install` again. `src/lib.ts` also gains `items()` (jq's `.[]?`).
+- `ak-resolve-change-dir docs/changes/<slug>` typed in the primary checkout resolves to the change's `baux-*`
+  worktree copy, as an epic folder already did; it failed with "Change folder not found", since a change folder
+  exists only on its branch.
+- `ak-phase0-drift` reports an epic `touched` when a file its `evidence.md` cites was renamed or moved since
+  `read-at:`; git's rename detection listed only the new path, so the epic read `holds` and `/spec.from-code
+  refresh` skipped it.
+- `/spec.roadmap epics` names the next step only once the epic is on the development branch (its plan branch merged
+  first), and `ak-create-feature-branch --epic` for an epic not there says to merge the plan branch that adds it;
+  `/spec.specify <epic folder>` right after the ready check failed with "add the epic first".
+- `/spec.implement` Phase 5 says `ak-check-all --changed --files` takes a file of paths, one per line (it read
+  `--files <list>`).
+- `/spec.tech <CHANGE_DIR>`, the next step `/spec.specify` names, has a topic: the feature `scope.md` names (else
+  the `.change.yaml` description); the hint was `<topic> [<CHANGE_DIR>]`. `/spec.align` names `/spec.implement
+  <CHANGE_DIR>` as the next command, as its saved state already did.
+- `src/lib.ts` synced with ak-guard (`ownPid()` judges a macOS process whose environment `ps` hides by its nearest
+  parent; the tokenizer records each command's separator and subshell depth); no hook here uses it.
+- `src/lib.ts` synced with ak-guard (heredoc, `--trailer` and shell tokenizer reading); no hook here uses it.
+
+### Behavior
+
+- `/spec.implement` prints before the push how it reads the request: `Reading this as: ship — PR, then merge when CI
+  is green. Say "PR only" to stop at the PR.` or `Reading this as: PR only — say "ship" to merge it.`, and goes on
+  without waiting; unclear words ("push it", "deliver", "done", "finish it") read as PR only, and a PR-only run ends
+  `PR #<n> is open — say "ship" to merge it.`
+- `/spec.implement` and `/spec.verify` write gate-run logs to `<CHANGE_DIR>/6-verification/logs/` (a `.gitignore` of
+  `*`, never committed) and name each by its path from the worktree root; the `## Gate runs` lines and review files
+  committed a session-scratchpad path (the user's account name in project history, the log gone after the session).
+- The startup phase-0 reminder shows only with `spec.fromCodeReminder: true`; with the key absent it is silent
+  (a missing key means the asset does nothing). Was on unless the key was `false`.
+- `/spec.implement` runs the full check set once per change, at 7d (always, HEAD before delivery), and again in
+  Phase 8 only when HEAD moved since; the baseline runs the `stack.md` quick checks only, and developers, the verifier
+  (each branch tip and the merged HEAD) and the simplify pass run the change's checks: `ak-check-all --changed --base
+  <baseline>` with ak-quality on (else the quick checks on the changed files) plus each task's `VALIDATE:` command.
+  Was the full set at each of those steps (about 7–9 runs). Each `## Gate runs` line is tagged `full` or `changed`;
+  `ak-stale-verdicts` judges the newest `full` line and prints `missing <file>:<line> full` when there is none, so
+  the PR never opens without a full run at HEAD. In 7a the lead no longer runs a check set for `spec-verify`.
+
+### Added
+
+- `ak-roadmap status` lists a change folder still only on a `feat/*` branch (local or `origin`) or in its worktree,
+  uncommitted too, as `in progress (branch …)`, under its epic when the epic lists it; in the primary checkout
+  `/spec.roadmap` right after `/spec.roadmap change` showed nothing. `status --tsv` is unchanged.
+- `ak-create-feature-branch` (every mode) starts from the local development branch, with a warning, when there is no
+  `origin` or it lacks that branch; a local-only repository can run the planning commands. It failed before.
+- `ak-check-tasks <change dir>`: a free plan and change-folder gate (no model tokens) that reports and never fixes. It keeps the folder's `ak-roadmap check --cover` findings except open work (unknown and duplicate ids, orphans, an AC or EC without a test case, an open AC or EC no task covers: `uncovered`) and adds: an edge-case group with no entry and no `- none: <reason>`, template placeholders left in the spec files (an epic's own `requirements.md` too), and per task a `guardrails.protectedConfigs` file or a commit, push or merge on a `protectedBranches` branch (read as ak-guard reads them, `config.local.json` merged over `config.json`; absent keys skip those rules), a `plugin.json` or `marketplace.json` edit, a file shared with another `[P]` task of the same `##` phase (across its `###` subsections), no `Create`/`Modify`/`Delete` line (a struck task needs none), "for now"/stub/TODO outside file paths and backticked commands, `HOOK_*=off`, `--no-verify`, `commit -n` or `core.hooksPath`. Exit 1 on a finding. `/spec.specify` and `/spec.align` run it last and show its findings to the user; `/spec.implement` runs it after every `tasks.md` edit. Tested in `tests/spec-bins/check-tasks.test.ts`.
+- `ak-unplanned-files [-C <dir>] [--task <ids>] [--scope <glob>]... <tasks.md> <base> [<head>]`: the changed files (untracked ones too when `<head>` is left out) that no task's `Create`/`Modify`/`Delete` line names and no scope glob matches, the change folder itself excepted; exit 1 when it lists any. It reads `tasks.md` with the task-line parser of `ak-check-tasks` (`src/bin/_spec-common.ts`), handles non-ASCII paths, and refuses a `<base>` or `<head>` that is an option or no commit (exit 2). Tested in `tests/spec-bins/unplanned-files.test.ts`.
+- `src/bin/_spec-common.ts`: `change_key`, one `.change.yaml` reader for the bins (quotes, a space-led comment, CR and trailing spaces stripped, so a CRLF checkout reads like an LF one); `TASKS_LIB` holds the `closed()` rule `ak-roadmap` and `ak-task-sides` share.
+- `ak-create-feature-branch` links the primary checkout's gitignored `.claude/settings.local.json` and `.agent-kit/config.local.json` into every worktree it creates (a symlink; never over a file or link already there, never a path the worktree does not ignore), so local permissions and config apply there too; `/spec.implement` developers link their seat worktrees the same way. Helper `link_local_config` in `src/bin/_spec-common.ts`; tested in `tests/spec-bins/create-feature-branch.test.ts`.
+
+### Changed
+
+- README: the deprecated `align` and `baux.specify` stubs are listed.
+- `plugin.json` declares the Claude Code floor the hooks already need: `"engines": {"claude-code": ">=2.1.139"}`.
+- `src/lib.ts` no longer carries ak-guard's shell reader (moved to ak-guard's `src/shell.ts`); it gains `runCheck()`
+  (a check marked `closed` denies when it throws) and the `AK_UNATTENDED` switch in `ask()`. No hook here uses them.
+- A source comment in `ak-archive` names the test seam the spec-bins suite uses for its clock (wording only).
+- `src/bin/_spec-common.ts` reads the kit config as `ak_config` does: `config.local.json` merges over `config.json` (objects deep-merge, arrays and scalars replace), so a local empty `protectedConfigs` turns that rule off as it does for ak-guard.
+
 ## 0.1.1 (2026-11-30)
 
 ### Changed

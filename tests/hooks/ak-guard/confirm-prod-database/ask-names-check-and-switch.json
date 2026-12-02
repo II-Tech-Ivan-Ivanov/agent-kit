@@ -1,0 +1,26 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/confirm-prod-database.ts",
+  "description": "The reason ends with the check that gave it and the switch that turns it off.",
+  "config": {
+    "guardrails": {
+      "productionDatabases": [
+        {
+          "toolPattern": "^mcp__db__execute_sql$",
+          "projectRefs": [
+            "prodref123"
+          ]
+        }
+      ]
+    }
+  },
+  "payload": {
+    "tool_name": "mcp__db__execute_sql",
+    "tool_input": {
+      "project_id": "prodref123",
+      "query": "UPDATE x SET y = 1"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "(ak-guard: confirm-prod-database; no off switch)"
+}

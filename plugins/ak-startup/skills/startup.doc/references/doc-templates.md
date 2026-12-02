@@ -1,6 +1,6 @@
 # Business document templates
 
-Read by `startup.doc`. Five templates, each one page. A section the record cannot fill is written
+Read by `startup.doc`. Six templates, each one page. A section the record cannot fill is written
 `unknown` or as `Assumption: <claim> — validate via <method>` (business-record rule 2), never left
 out and never filled with a guess. Early-stage claims carry the label **Hypothesis**.
 
@@ -56,6 +56,22 @@ out and never filled with a guess. Early-stage claims carry the label **Hypothes
   hardest questions: cost, what would make it fail, what it does not do).
 - **Done when:** the headline is a benefit a customer would repeat back, and the FAQ answers the
   hardest question plainly. A release that cannot be written convincingly is the finding: say so.
+
+## investor-update
+
+- **Purpose:** the monthly note to the people who already invested: what moved, what went wrong,
+  what you need from them.
+- **Not for:** raising a round (a pitch), anything published, or valuation, dilution or round terms
+  (business-record rule 6: list those as questions for a lawyer or accountant).
+- **Sections:** Month (`YYYY-MM`) and the one-line headline · Metrics (each line from
+  `record/company.md` `## Metrics` with its date and source, and the change since the last update when
+  the record holds it) · Runway (the `## Runway` line: months, zero-cash month and its exact
+  `ak-startup-numbers runway` command line; missing or older than the month → `unknown`, run
+  `/startup.numbers runway` first) · Highlights · Lowlights (what missed or went wrong, and what you do
+  about it) · Asks (each one thing a reader can do this month: an intro by role and company type, a
+  hire, one question).
+- **Done when:** every metric and the runway carry a date and a source, at least one lowlight is
+  named, and every ask says who could help with what.
 
 ## Grading (check)
 

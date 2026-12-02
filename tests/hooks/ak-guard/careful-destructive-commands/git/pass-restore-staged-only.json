@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "restore --staged . only unstages: the working tree stays.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git restore --staged ."
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "sweep": true
+}

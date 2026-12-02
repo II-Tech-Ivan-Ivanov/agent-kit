@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "checkout -- . after sixteen words holding `legit`.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "env A0=legit A1=legit A2=legit A3=legit A4=legit A5=legit A6=legit A7=legit A8=legit A9=legit A10=legit A11=legit A12=legit A13=legit A14=legit A15=legit git checkout -- ."
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Discarding ALL",
+  "sweep": true
+}

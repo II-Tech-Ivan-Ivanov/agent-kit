@@ -1,0 +1,15 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "pkill -g 0"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "`pkill -g`",
+  "description": "pkill -g 0 is the process group of pkill itself (the session's shell, Claude's helpers): pgrep would read its own group, so ask.",
+  "sweep": true
+}

@@ -1,17 +1,21 @@
 // ak-forge: the one entry point for forge calls; skills and bins run it instead of gh or glab.
 // Usage: ak-forge which [--offline] | auth | me | project
 //   ak-forge pr view [<ref>] | pr list [--head b] [--base b] [--state open|merged|closed|all] [--limit n]
-//   ak-forge pr create --base b --head h --title-file f --body-file f [--no-squash] | pr edit <ref> [--title-file f] [--base b]
+//   ak-forge pr create --base b --head h --title-file f --body-file f [--no-squash] | pr edit <ref> [--title-file f] [--body-file f] [--base b]
 //   ak-forge pr checks|comments|checkout <ref> | pr diff <ref> [--name-only]
 //   ak-forge pr merge <ref> --sha s --body-file f [--subject-file f] [--delete-branch] | pr rebase <ref> (GitLab)
-//   ak-forge run rerun <id> [--failed] | run log <id> | run list --branch b [--limit n]
+//   ak-forge run rerun <id> [--failed] | run log <id> | run list --branch b [--limit n] | run watch <id> (GitHub)
+//   ak-forge workflow run <wf> [-f k=v]... (GitHub)
 // The forge (backend _forge-github.ts or _forge-gitlab.ts): git.forge, else the origin host (github.com[-*],
 // ssh.github.com, gitlab.com[-*]; no origin or no host: github), else gitlab when glab is logged in to that host, else
 // github (gh resolves SSH aliases and GHE hosts itself); none only for an invalid git.forge. git.forgeHost replaces the
-// host. which prints "<github|gitlab|none> <host> <path or ->" (--offline: no glab probe).
+// host. which prints "<github|gitlab|none> <host> <path or ->" (--offline: no glab probe). GitHub, every verb but
+// which and project, unless GH_TOKEN or GITHUB_TOKEN is set: gh runs as the repo's account (git config github.user,
+// else the login GitHub's ssh greeting names for an SSH origin, cached 24 h under $TMPDIR, a miss 1 h) through its
+// gh auth token --user as GH_TOKEN; an account gh has no token for: one stderr line, the active account.
 // <ref>: n, #n, https://github.com/<o>/<r>/pull/<n>; GitLab: !n, https://<host>/<path>/-/merge_requests/<n> of this
 // project (a trailing /…, ?… or #… is fine). project: the merge settings (GitHub: {path}). pr view without <ref>: the
-// current branch's PR. JSON on stdout (pr view, list, create, checks, comments, run list), one-line errors on stderr.
+// current branch's PR. JSON on stdout (pr view, list, create, checks, comments, run list, workflow run), one-line errors on stderr.
 // pr merge: only the head --sha names merges (the one its checks passed on: ak-pr-wait's "green … at <sha>"); another
 // head is exit 6 before the merge, and the forge refuses one that moves after (gh --match-head-commit, glab --sha).
 // The backend picks the merge method and the default subject (GitHub: squash, "<title> (#<n>)" without
@@ -29,19 +33,20 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { akConfig, at, onPath, run, runBin, text } from "../lib.ts";
-import { clean, cut, die, forge, json, out } from "./_forge.ts";
+import { akConfig, at, onPath, run, runBin, text, tmpDir } from "../lib.ts";
+import { clean, cut, die, err, forge, json, out } from "./_forge.ts";
 
 const USAGE = ` Usage: ak-forge which [--offline] | auth | me | project
    ak-forge pr view [<ref>] | pr list [--head b] [--base b] [--state open|merged|closed|all] [--limit n]
-   ak-forge pr create --base b --head h --title-file f --body-file f [--no-squash] | pr edit <ref> [--title-file f] [--base b]
+   ak-forge pr create --base b --head h --title-file f --body-file f [--no-squash] | pr edit <ref> [--title-file f] [--body-file f] [--base b]
    ak-forge pr checks|comments|checkout <ref> | pr diff <ref> [--name-only]
    ak-forge pr merge <ref> --sha s --body-file f [--subject-file f] [--delete-branch] | pr rebase <ref> (GitLab)
-   ak-forge run rerun <id> [--failed] | run log <id> | run list --branch b [--limit n]`;
+   ak-forge run rerun <id> [--failed] | run log <id> | run list --branch b [--limit n] | run watch <id> (GitHub)
+   ak-forge workflow run <wf> [-f k=v]... (GitHub)`;
 const usage = (): never => die(USAGE, 64);
 
-// resolve(probe): the forge, its host and path, and bad (an invalid git.forge).
-function resolve(probe: boolean): { name: string; host: string; path: string; bad: string } {
+// resolve(probe): the forge, its host and path, bad (an invalid git.forge) and ssh (the SSH origin as ssh arguments).
+function resolve(probe: boolean): { name: string; host: string; path: string; bad: string; ssh: string[]; repo: string } {
   const r = run("git", ["remote", "get-url", "origin"]);
   const url = r.status === 0 ? cut(r.stdout) : "";
   let host = "";
@@ -62,12 +67,45 @@ function resolve(probe: boolean): { name: string; host: string; path: string; ba
   let bad = "";
   if (want === "github" || want === "gitlab") name = want;
   else if (want) [name, bad] = ["none", want];
-  host = text(at(cfg, "git", "forgeHost")) || host || (name === "gitlab" ? "gitlab.com" : "github.com");
+  const fh = text(at(cfg, "git", "forgeHost"));
+  host = fh || host || (name === "gitlab" ? "gitlab.com" : "github.com");
   if (unknown && !want && probe && onPath("glab")) {
     const env = { ...process.env, GLAB_NO_PROMPT: "1", GLAB_CHECK_UPDATE: "false" };
     if (run("glab", ["auth", "status", "--hostname", host], { env }).status === 0) name = "gitlab";
   }
-  return { name, host, path: p || "-", bad };
+  // ssh: the ssh arguments that reach an SSH origin (scp-like or ssh://; host as written, so an alias), else []
+  const ssh = m && (!url.includes("://") || /^ssh:\/\//i.test(url)) ? [...((m[3] ?? "").length > 1 ? ["-p", m[3].slice(1)] : []), `${m[1] ?? ""}${m[2]}`] : [];
+  // repo: <host>/<path> when the host is known (GitHub's or git.forgeHost), else "" (an SSH alias: gh resolves it)
+  return { name, host, path: p || "-", bad, ssh, repo: p && (!unknown || fh) ? `${host}/${p}` : "" };
+}
+
+// account(ssh): the repo's gh login and where it came from: git's github.user (an includeIf can set it per folder),
+// else for an SSH origin the login in GitHub's ssh greeting, cached 24 h under the temp dir (a miss, stored as `-`, 1 h); none: ["", ""], silently.
+function account(ssh: string[]): [string, string] {
+  const u = cut(run("git", ["config", "--get", "github.user"]).stdout);
+  if (u) return [u, "github.user"];
+  const target = ssh.at(-1);
+  if (!target) return ["", ""];
+  const from = `ssh ${target.replace(/^.*@/, "")}`;
+  const cache = path.join(tmpDir(), `ak-forge-ssh-${process.getuid?.() ?? 0}-${ssh.join("_").replace(/[^A-Za-z0-9._-]/g, "_")}`);
+  const LOGIN = /^[A-Za-z0-9-]+$/;
+  try {
+    const hit = fs.readFileSync(cache, "utf8").trim();
+    const age = Date.now() - fs.statSync(cache).mtimeMs;
+    if (hit === "-") {
+      if (age < 36e5) return ["", from]; // a remembered miss
+    } else if (age < 864e5 && LOGIN.test(hit)) return [hit, from];
+  } catch {
+    // no cache yet
+  }
+  const r = run("ssh", ["-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", ...ssh], { timeoutMs: 10000 }); // GitHub exits 1
+  const login = /Hi ([A-Za-z0-9-]+)! You've successfully authenticated/.exec(`${r.stderr}${r.stdout}`)?.[1] ?? "";
+  try {
+    fs.writeFileSync(cache, `${login || "-"}\n`); // a miss is kept too, so a dead host costs one lookup an hour
+  } catch {
+    // best effort: the next run asks ssh again
+  }
+  return [login, from];
 }
 
 const argv = process.argv.slice(2);
@@ -85,6 +123,17 @@ Object.assign(forge, { host: f.host, path: f.path });
 const be = f.name === "gitlab" ? await import("./_forge-gitlab.ts") : await import("./_forge-github.ts");
 if (!onPath(be.cli)) die(`ak-forge: ${be.cli} not found; ak-doctor requirement '${be.cli} present'`, 3);
 if (f.name === "gitlab" && f.path === "-") die("ak-forge: no origin remote; cannot name the GitLab project", 5);
+// GitHub: GH_REPO is gh's -R for every call (gh api too, which has no -R; pr view without a ref still reads the branch),
+// only when origin is the only remote: beside another (a fork's upstream) gh's own choice stands (set-default, else upstream first).
+if (f.name === "github" && f.repo && cut(run("git", ["remote"]).stdout) === "origin") process.env.GH_REPO = f.repo;
+// GitHub: gh runs as the repo's account unless a token is already set (project on GitHub makes no gh call).
+if (f.name === "github" && argv[0] !== "project" && !process.env.GH_TOKEN && !process.env.GITHUB_TOKEN) {
+  const [login, from] = account(f.ssh);
+  const t = login ? run("gh", ["auth", "token", "--user", login]) : undefined;
+  const tok = t?.status === 0 ? t.stdout.trim() : "";
+  if (tok) process.env.GH_TOKEN = tok; // every later gh call inherits it
+  else if (login) err(`ak-forge: gh account "${login}" (from ${from}) is not logged in to gh (gh auth login); using the active account\n`); // sync: a later exit loses nothing
+}
 
 // opts(val, bare, args): the flags with a value and the bare flags given (o), and the other arguments (pos).
 const o: Record<string, string> = {};
@@ -116,7 +165,7 @@ const num = (v: string | undefined): void => void (/^[0-9]+$/.test(v ?? "") || u
 
 let verb = argv[0];
 let args = argv.slice(1);
-if (verb === "pr" || verb === "run") {
+if (verb === "pr" || verb === "run" || verb === "workflow") {
   if (args.length < 1) usage();
   verb = `${verb} ${args[0]}`;
   args = args.slice(1);
@@ -157,7 +206,7 @@ switch (verb) {
     break;
   }
   case "pr edit": {
-    opts(["--title-file", "--base"], [], args);
+    opts(["--title-file", "--body-file", "--base"], [], args);
     count(1);
     const n = ref(pos[0]);
     let title = "";
@@ -166,8 +215,13 @@ switch (verb) {
       if (!title) usage();
       clean(title);
     }
-    if (!title && !o["--base"]) usage();
-    be.forgePrEdit(n, title, o["--base"] ?? "");
+    if (o["--body-file"]) {
+      const body = file(o["--body-file"]);
+      if (!body) usage(); // an empty body would wipe the PR description
+      clean(body);
+    }
+    if (!title && !o["--body-file"] && !o["--base"]) usage();
+    be.forgePrEdit(n, title, o["--base"] ?? "", o["--body-file"] ?? "");
     break;
   }
   case "pr checks":
@@ -229,6 +283,25 @@ switch (verb) {
     num(o["--limit"] ?? "20");
     be.forgeRunList(o["--branch"], o["--limit"] ?? "20");
     break;
+  case "run watch":
+    opts([], [], args);
+    count(1);
+    num(pos[0]);
+    be.forgeRunWatch(pos[0]);
+    break;
+  case "workflow run": {
+    // -f repeats, so not through opts
+    const fields: string[] = [];
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] !== "-f") pos.push(args[i]);
+      else if (/^[A-Za-z0-9_.-]+=/.test(args[i + 1] ?? "")) fields.push(args[++i]);
+      else usage();
+    }
+    count(1);
+    if (!pos[0] || pos[0].startsWith("-")) usage();
+    be.forgeWorkflowRun(pos[0], fields);
+    break;
+  }
   default:
     usage();
 }

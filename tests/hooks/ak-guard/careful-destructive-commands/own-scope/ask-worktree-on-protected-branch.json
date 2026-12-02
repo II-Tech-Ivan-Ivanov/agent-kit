@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "description": "A worktree that has a protected branch checked out is shared state.",
   "setup": [
     "git init -q -b main {{PROJ}}/repo",
@@ -22,5 +22,6 @@
     "cwd": "{{PROJ}}/repo/.claude/worktrees/w"
   },
   "expect": "ask",
-  "reasonContains": "reset --hard"
+  "reasonContains": "reset --hard",
+  "sweep": true
 }

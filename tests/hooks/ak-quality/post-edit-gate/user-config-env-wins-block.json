@@ -1,6 +1,6 @@
 {
   "description": "an explicit HOOK_POST_EDIT_GATE in the settings env wins over the userConfig option",
-  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/post-edit-gate.ts",
   "env": {
     "HOOK_POST_EDIT_GATE": "on",
     "CLAUDE_PLUGIN_OPTION_HOOK_POST_EDIT_GATE": "false"

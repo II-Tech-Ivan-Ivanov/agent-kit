@@ -12,7 +12,8 @@ export const USAGE = `Usage: ak-roadmap <command>
                     commit that merged its pr: a GitHub PR n or #n, subject ending in (#n); a GitLab MR !n,
                     subject ending in (!n) or body saying See merge request <path>!n; is in the development
                     branch), shipped (that commit is in the production branch) or archived; an epic of a
-                    phase whose phase.md says source: code (phase 0, written from the code) is documented @ <read-at sha>
+                    phase whose phase.md says source: code (phase 0, written from the code) is documented @ <read-at sha>;
+                    a docs/changes/ folder only on a feat/* branch or in its worktree is in progress (branch <name>)
   status --tsv      one "<kind><TAB><key><TAB><state><TAB><pr>" line per change (key: its slug) and epic (key: its
                     docs/phases/<phase>/<epic> folder; pr: as written) instead (the ak-archive gate)
   check --links [<scope>]
@@ -326,6 +327,39 @@ function tip(b: string): string {
   return "";
 }
 
+// inFlight(root, known): docs/changes/<slug> folders with a .change.yaml that this tree lacks, on a feat/* branch (local or
+// origin) or in the worktree of one (uncommitted too), each with its branch; the worktrees first, the first branch wins
+function inFlight(root: string, known: Map<string, string>): Map<string, string> {
+  const f = new Map<string, string>();
+  const add = (slug: string, b: string) => {
+    if (!known.has(slug) && !f.has(slug)) f.set(slug, b);
+  };
+  let wt = "";
+  for (const l of git(["worktree", "list", "--porcelain"]).stdout.split("\n")) {
+    if (l.startsWith("worktree ")) wt = l.slice(9);
+    const b = l.startsWith("branch refs/heads/feat/") ? l.slice(18) : "";
+    if (!b || path.resolve(wt) === path.resolve(root)) continue;
+    let ents: fs.Dirent[] = [];
+    try {
+      ents = fs.readdirSync(path.join(wt, "docs/changes"), { withFileTypes: true });
+    } catch {
+      // no change folders there
+    }
+    for (const e of ents) if (e.isDirectory() && fs.existsSync(path.join(wt, "docs/changes", e.name, ".change.yaml"))) add(e.name, b);
+  }
+  const refs = git(["for-each-ref", "--format=%(refname:short)", "refs/heads/feat", "refs/remotes/origin/feat"]).stdout.split("\n").filter(Boolean);
+  // one git grep per 200 refs (the Windows command line caps the length) lists every ref's .change.yaml files: -L of a
+  // string no .change.yaml holds names each one, an empty file too; -z keeps a non-ASCII name unquoted
+  const hits = new Map<string, string[]>();
+  for (let i = 0; i < refs.length; i += 200)
+    for (const l of git(["grep", "-L", "-z", "-F", "-e", "\x01", ...refs.slice(i, i + 200), "--", "docs/changes/*/.change.yaml"]).stdout.split("\0")) {
+      const m = /^([^:]+):docs\/changes\/([^/]+)\/\.change\.yaml$/.exec(l); // a ref name holds no ':'
+      if (m) hits.set(m[1], [...(hits.get(m[1]) ?? []), m[2]]);
+    }
+  for (const ref of refs) for (const slug of hits.get(ref) ?? []) add(slug, ref);
+  return f;
+}
+
 // status(tsv): one delivery state per epic or change folder (the branches as ak-git reads them: development, else
 // origin/HEAD, else the first protectedBranches name, else main; production, else main)
 function status(root: string, tsv: boolean, o: string[]): void {
@@ -426,8 +460,10 @@ function status(root: string, tsv: boolean, o: string[]): void {
     for (const e of epics) o.push(`epic\t${e.full}\t${st.get(e.k)}\t${e.pr}`);
     return;
   }
+  const fly = inFlight(root, st);
   const line = (k: string) => {
     const n = ns.get(k) ?? 0;
+    if (fly.has(k)) return `in progress (branch ${fly.get(k)})`;
     return st.has(k) ? `${st.get(k)}, ${n} ${n === 1 ? "story" : "stories"}` : "no such change";
   };
   for (const p of po) {
@@ -439,12 +475,12 @@ function status(root: string, tsv: boolean, o: string[]): void {
     }
   }
   let h = 0;
-  for (const c of changes) {
+  for (const c of [...changes, ...fly.keys()]) {
     if (listed.has(c) || ca.get(c)) continue;
     if (!h++) o.push(po.length ? "changes without an epic" : "changes");
     o.push(`  ${c}: ${line(c)}`);
   }
-  if (!po.length && !changes.length) {
+  if (!po.length && !changes.length && !fly.size) {
     o.push("status: no docs/phases/ or docs/changes/ folders");
     return;
   }

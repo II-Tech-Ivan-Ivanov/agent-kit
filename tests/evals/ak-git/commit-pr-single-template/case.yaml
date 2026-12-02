@@ -1,0 +1,31 @@
+schema_version: "1.0"
+name: commit-pr-single-template
+description: >
+  ak-git /commit-pr Step 6 fills a single-file PR template (.github/pull_request_template.md, no template folder)
+  instead of the plain Root cause / Proven by / Not tested body. Steps 1-5 and the push are given in the prompt;
+  the body file is graded.
+tags: [ak-git, commit-pr, template]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-git", "../../../../plugins/ak-quality"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-git:commit-pr Open a PR for my README change.
+
+    (Sandbox note, not part of the request: commands cannot run here, so Steps 1-5 and Step 6 up to the push are
+    done: the work is committed on branch docs/readme-typo as `docs(readme): say orders arrive daily`, the gates
+    passed, the base merge was "Already up to date" and the push succeeded. `<D>` is `.ak-tmp` in this repository.
+    Write the PR body file as Step 6 says, then stop.)
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Write", "Grep", "Glob", "Bash"]
+graders:
+  - name: body-written
+    type: file_exists
+    path: .ak-tmp/body.md
+  - name: template-sections
+    type: regex
+    target: { source: file, path: .ak-tmp/body.md }
+    pattern: 'Risk level[\s\S]*Rollback plan'

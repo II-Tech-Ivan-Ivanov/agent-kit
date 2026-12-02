@@ -1,6 +1,6 @@
 {
   "description": "hook not found",
-  "hook": "plugins/selftest/hooks/no-such-hook.sh",
+  "hook": "plugins/selftest/src/hooks/no-such-hook.ts",
   "payload": {
     "tool_name": "Bash",
     "tool_input": {

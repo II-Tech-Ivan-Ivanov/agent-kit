@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "git switch -c <name> creates and enters that branch; a protected name denies.",
   "setup": [
     "git init -q -b main {{PROJ}}",
@@ -20,5 +20,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "deny",
-  "reasonContains": "'production'"
+  "reasonContains": "'production'",
+  "sweep": true
 }

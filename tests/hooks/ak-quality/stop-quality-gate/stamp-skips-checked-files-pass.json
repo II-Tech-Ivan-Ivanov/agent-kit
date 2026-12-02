@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "A changed file older than the last Stop's stamp is not gated again.",
   "setup": [
     "git init -q -b main {{PROJ}}",

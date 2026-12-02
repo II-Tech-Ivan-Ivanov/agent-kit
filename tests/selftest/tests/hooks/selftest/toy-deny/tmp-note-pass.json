@@ -1,6 +1,6 @@
 {
-  "description": "A write under ${TMPDIR} that the header's writes: names passes",
-  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "description": "A write under ${TMPDIR} that the header's writes: names passes, and meets the case's writes",
+  "hook": "plugins/selftest/src/hooks/toy-deny.ts",
   "payload": {
     "tool_name": "Bash",
     "tool_input": {
@@ -8,5 +8,8 @@
     },
     "cwd": "{{PROJ}}"
   },
-  "expect": "pass"
+  "expect": "pass",
+  "writes": [
+    "toy-note-<pid>"
+  ]
 }
