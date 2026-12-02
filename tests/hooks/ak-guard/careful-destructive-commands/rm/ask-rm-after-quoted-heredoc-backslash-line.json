@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A quoted-tag heredoc body joins no \\⏎: its tag line ends it and the rm after it runs.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat <<'EOF' > f\nline\\\nEOF\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

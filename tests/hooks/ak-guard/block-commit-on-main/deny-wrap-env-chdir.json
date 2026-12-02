@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "setup": [
     "git init -q -b main {{PROJ}}",
     "git -c user.name=t -c user.email=t@example.invalid -C {{PROJ}} commit -q --allow-empty -m init",
@@ -19,5 +19,6 @@
   },
   "expect": "deny",
   "reasonContains": "cannot resolve",
-  "description": "env -C moves git to a dir the hook does not follow: denied as unresolved"
+  "description": "env -C moves git to a dir the hook does not follow: denied as unresolved",
+  "sweep": true
 }

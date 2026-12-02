@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "A file changed after the previous stop that this session neither edited nor wrote in one of its Bash calls (another agent or an editor in this checkout): one report, no block.",
   "setup": [
     "git init -q -b main {{PROJ}}",

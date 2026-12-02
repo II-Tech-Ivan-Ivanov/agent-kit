@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "An Edit recorded under this session id but not in the lead's transcript (a subagent in the lead's checkout) counts as outside: report, no block.",
   "setup": [
     "git init -q -b main {{PROJ}}",

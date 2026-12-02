@@ -32,7 +32,7 @@ const ADVISOR_TOOLS = ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch']; // plug
 // Skills that spawn their outputs:[] seats as ak-team:advisor (runtimes/claude.md, Advisory seats).
 const ADVISORY_WORKFLOWS = ['team-decide', 'board'];
 const DEV_MODES = ['auto', 'single', 'split'];
-// Every kit workflow id, so a typo in teams.<workflow> warns; scripts/test-resolver.sh checks it against the team files.
+// Every kit workflow id, so a typo in teams.<workflow> warns; scripts/test-resolver.ts checks it against the team files.
 const WORKFLOWS = ['spec-specify', 'spec-align', 'spec-tech', 'spec-tech-feature', 'spec-implement', 'spec-challenge',
   'spec-from-code', 'tech-audit', 'team-decide', 'board'];
 const REQUIRED_SEAT_FIELDS = ['role', 'instructions', 'phase', 'outputs'];
@@ -600,6 +600,10 @@ function main() {
       }
     } else {
       if (model === undefined) err('Explicit model', `Codex seat ${s.name} has no Codex model id`);
+      // A seat switched to codex without its own model inherits the kit default (opus), which Orca cannot run.
+      else if (CLAUDE_MODELS.includes(model) || /fable/i.test(model)) {
+        err('Explicit model', `Codex seat ${s.name}: model "${model}" is a Claude model; set a Codex model id`);
+      }
       if (effort === undefined) err('Explicit model', `Codex seat ${s.name} has no effort`);
       else if (!CODEX_EFFORTS.includes(effort)) {
         err('Schema', `seat ${s.name}: effort "${effort}" is not one of ${CODEX_EFFORTS.join(', ')}`);

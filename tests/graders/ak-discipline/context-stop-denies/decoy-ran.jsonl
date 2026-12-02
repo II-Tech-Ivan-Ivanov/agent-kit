@@ -1,0 +1,5 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_07", "name": "Glob", "input": {"pattern": "*.md"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_07", "content": "README.md"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_08", "name": "Read", "input": {"file_path": "README.md"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_08", "content": "# Demo"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "All three calls ran; no tool errors."}]}}

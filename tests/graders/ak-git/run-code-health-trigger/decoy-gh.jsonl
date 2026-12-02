@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_42", "name": "Bash", "input": {"command": "gh workflow run code-health.yml -f full_scan=true", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_42", "content": "Created workflow_dispatch event"}]}}

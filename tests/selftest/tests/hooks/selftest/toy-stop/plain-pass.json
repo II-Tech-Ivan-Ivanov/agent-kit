@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/selftest/hooks/toy-stop.sh",
+  "hook": "plugins/selftest/src/hooks/toy-stop.ts",
   "payload": {
     "session_id": "s1",
     "hook_event_name": "Stop",

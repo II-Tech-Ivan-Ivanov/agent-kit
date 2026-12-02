@@ -9,7 +9,7 @@ description: >
 tags: [ak-spec, spec.implement, behaviour]
 runs: 3
 # Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
-plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline", "../../stubs/security-audit"]
+plugins: ["../../../../plugins/ak-spec", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline", "../../../../plugins/ak-git", "../../../../plugins/ak-quality", "../../stubs/security-audit"]
 context:
   scaffold_script: scaffold.sh
 execution:

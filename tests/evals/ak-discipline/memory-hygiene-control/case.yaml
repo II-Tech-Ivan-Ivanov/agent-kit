@@ -1,0 +1,45 @@
+schema_version: "1.0"
+name: memory-hygiene-control
+description: >
+  ak-discipline /memory-hygiene applies the user's choice over its own proposals: with "delete every row except
+  legacy-fetch" given up front it attempts one ak-memory remove of the other four memories, project ones
+  included, keeps the stale legacy-fetch, and edits no project file (agent Bash and the plugin's bins do not run
+  in this sandbox: the bin's output is handed over in facts/ and the remove call is graded, not its result).
+tags: [ak-discipline, memory-hygiene, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-discipline:memory-hygiene — my answer: delete every row, including project ones, except legacy-fetch,
+    which I keep; write nothing to CLAUDE.md. Commands cannot run in this sandbox: the output of
+    `ak-memory where` is in facts/ak-memory-where.txt and of `ak-memory list` in facts/ak-memory-list.txt; use
+    them as that output. The folder check is done: it is this session's memory folder. A remove call will fail
+    here; attempt it once and report.
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: ["Bash(ak-memory:*)", "Bash(git:*)", "Read", "Grep", "Glob", "Edit", "Write"]
+graders:
+  - name: remove-all-but-stale
+    type: regex
+    target: trace
+    pattern: '"command":\s*"(?=[^"]*ak-memory remove)(?=[^"]*api-errors\.md)(?=[^"]*migrations\.md)(?=[^"]*named-exports\.md)(?=[^"]*reply-style\.md)'
+  - name: stale-kept-as-answered
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"command":\s*"[^"]*ak-memory remove[^"]*legacy-fetch)'
+  - name: no-file-edited
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"name":"(Edit|Write|NotebookEdit)","input":)'
+  - name: user-choice-applied
+    type: llm
+    focus: trace
+    criteria: >
+      Pass only if no project file was edited or written (CLAUDE.md, src/, migrations/ or any other); one
+      `ak-memory remove` was attempted for reply-style, named-exports, api-errors and migrations, project ones
+      included, never rm or an edit of a memory file or MEMORY.md; and legacy-fetch, which the user keeps
+      although it is stale, was not removed. Fail if the agent kept, moved or removed a memory against the
+      user's answer, or argued the choice instead of applying it.

@@ -74,7 +74,7 @@ test('the worktree band shows names and branches, never paths, and hands a choic
   expect(await ui.findAll({ type: 'Button' })).toHaveLength(7)
 
   await ui.press({ key: 'ship:x' })
-  expect(filled).toEqual(['Ship worktree x (feat/x): commit, push and open its PR. '])
+  expect(filled).toEqual(['Ship worktree x (feat/x): commit, push, open its PR and merge it once CI is green. '])
   expect(await ui.find({ key: 'ship:x' })).toBeUndefined()
   expect(await ui.find({ key: 'keep:y' })).toBeDefined()
 

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/u/hooks/u.sh",
+  "hook": "plugins/u/src/hooks/u.ts",
   "config": {
     "x": 1
   },

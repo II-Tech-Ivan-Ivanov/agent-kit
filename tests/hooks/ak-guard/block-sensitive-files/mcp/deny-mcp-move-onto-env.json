@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
   "description": "Relative destination, resolved against cwd",
   "payload": {
     "tool_name": "mcp__filesystem__move_file",

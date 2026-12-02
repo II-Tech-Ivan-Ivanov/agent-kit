@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "payload": {
     "session_id": "fixture",
     "tool_name": "Bash",
@@ -10,5 +10,6 @@
   },
   "expect": "ask",
   "reasonContains": "xargs",
-  "description": "xargs kill takes its targets from another command: ask."
+  "description": "xargs kill takes its targets from another command: ask.",
+  "sweep": true
 }

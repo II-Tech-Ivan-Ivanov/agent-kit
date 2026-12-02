@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "description": "A build-artifact name in an absolute, ~ or $VAR path is not a project build dir.",
   "payload": {
     "tool_name": "Bash",
@@ -9,5 +9,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "ask",
-  "reasonContains": "Recursive rm"
+  "reasonContains": "Recursive rm",
+  "sweep": true
 }

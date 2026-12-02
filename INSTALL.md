@@ -13,7 +13,7 @@ agent-kit installs two ways:
 | OS | Status |
 |---|---|
 | Linux | Proven: the full test suite runs in CI on every change. |
-| macOS | Expected to work; the CI run on macOS is not green yet (process-detection tests in the hook suites). Report problems as issues. |
+| macOS | The full test suite passes on macOS (Apple Silicon), run locally; the macOS CI job runs on demand, not on every change. Report problems as issues. |
 | Windows (Git Bash) | Not yet verified: the Windows CI run fails in most suites. Use it at your own risk and report what you find; contributions that make the Windows jobs green are welcome. |
 
 ## Requirements
@@ -83,12 +83,11 @@ bash on its own PATH, which can differ from your terminal's.
 
 Install at user scope, the default. Never pass `--scope project`: a project-scope install is recorded
 against the project's folder path, so a git worktree of the same project (another folder) loads the wrong
-entry and hides the user-scope install. If you have one, `/kit-doctor` prints the exact fix:
-
-```sh
-claude plugin uninstall <plugin>@agent-kit --scope project   # inside the project it names
-claude plugin install <plugin>@agent-kit
-```
+entry and hides the user-scope install. `/kit-doctor` names each project-scope row that shadows the user-scope install.
+Delete that row from `~/.claude/plugins/installed_plugins.json`, and run
+`claude plugin install <plugin>@agent-kit --scope user` if there is no user-scope row. Do not run
+`claude plugin uninstall --scope project`: it also removes the plugin from that folder's committed
+`.claude/settings.json`.
 
 ### Optional plugins
 
@@ -109,7 +108,7 @@ ones you pick):
 ```
 
 The same file turns a default plugin off for one project: `"ak-git@agent-kit": false`. Teams with teammate
-panes (`/tech.audit`, `/spec.align`, `/startup.board`) also need Claude Code started inside tmux and
+panes (`/tech.audit`, `/spec.align`, `/spec.specify`) also need Claude Code started inside tmux and
 `"env": { "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1" }` in that file; `/ak-init` adds the setting when you
 pick `ak-team`. `/spec.implement` needs the third-party `security-audit` plugin; `/kit-doctor` names it with
 the other recommended companions and their install commands.
@@ -133,6 +132,32 @@ machine gets the same rules; [CONFIGURATION.md](CONFIGURATION.md) explains each 
 `/kit-doctor` prints one line per check: `ok`, `warn` or `missing`, each with its fix. No `missing` line
 means the machine and the project are ready.
 
+### You should now see
+
+Hooks fail open, so a kit that loaded no hooks looks the same as a working one until you check. Two checks:
+
+1. The doctor. In a session, `/kit-doctor`; from your own terminal, call it by its installed path (the `ak-*`
+   commands are on the PATH of Claude Code's Bash tool only):
+
+   ```sh
+   "$(claude plugin list --json | jq -r '.[] | select(.id == "ak-discipline@agent-kit" and .scope == "user") | .installPath')/bin/ak-doctor"
+   ```
+
+   It prints lines such as:
+
+   ```text
+   ok  Node.js >= 24 — v24.19.0
+   ok  Claude Code >= 2.1.139 — Claude Code 2.1.334
+   ok  hooks load — ak-guard's hooks/main.mjs ran its careful check: git reset --hard -> ask (<ak-guard install path>)
+   ```
+
+   with no `missing` line.
+
+2. One guard ask. In a scratch repository (`git init scratch && cd scratch && git commit --allow-empty -m x`),
+   start Claude Code and ask it to run `git reset --hard`. Claude Code asks you first, with the reason
+   `[careful] git reset --hard discards local changes irrecoverably. …`. If the command runs without asking,
+   the hooks did not load: run the doctor.
+
 ### Update
 
 Nothing updates on its own. In a session:
@@ -140,6 +165,7 @@ Nothing updates on its own. In a session:
 ```text
 /kit-update          # updates every enabled kit plugin that is behind, shows each CHANGELOG range, runs the doctor
 /kit-update check    # only reports what is behind
+/kit-update all      # updates every user-scope plugin, from every marketplace, then runs the doctor
 ```
 
 Or from a shell:
@@ -161,7 +187,7 @@ and many other agents:
 npx skills add II-Tech-Ivan-Ivanov/agent-kit
 ```
 
-It finds all 48 kit skills (`plugins/*/skills/*/SKILL.md`); without flags it asks which ones to install and
+It finds every kit skill (`plugins/*/skills/*/SKILL.md`); without flags it asks which ones to install and
 for which agents.
 `--list` shows them without installing, `--skill <name>` picks one (repeat it for more), `--agent <agent>`
 picks the agent, and `--global` installs for your user instead of the current project. Each skill's whole
@@ -184,7 +210,7 @@ alone; the `standalone-skills` gate copies each one by itself, with no kit comma
 Every other skill needs its plugin: they run kit commands (`ak-forge`, `ak-check-all`, `ak-doctor`, `ak-state`,
 `ak-resolve-team`, ...) or read files from the plugin folder. That includes the rest of ak-git, ak-spec and
 ak-startup, all of ak-team, and `/ak-init`, `/kit-doctor`, `/kit-update`, `/kit-issue`, `/ak-save`, `/ak-resume`,
-`/ak-status`, `/reflect`, `/check-all` and `/context-audit`.
+`/ak-status`, `/reflect`, `/memory-hygiene`, `/check-all` and `/context-audit`.
 
 `aside` and the `startup.*` skills are written for Claude Code: they read their argument from `$ARGUMENTS` and are
 marked to run only when you type them. `vet-external-agent-content` and the `startup.*` skills name their own files
@@ -203,7 +229,7 @@ Do not add these copies to a project that also has the kit plugins enabled: a pr
 | One plugin | `claude plugin uninstall <plugin>@agent-kit`, then `claude plugin prune` for dependencies nothing else needs |
 | One project only | `"<plugin>@agent-kit": false` under `enabledPlugins` in the project's `.claude/settings.json` |
 | The marketplace | `claude plugin marketplace remove agent-kit`, after uninstalling its plugins |
-| A wrong project-scope install | `claude plugin uninstall <plugin>@agent-kit --scope project`, inside that project |
+| A wrong project-scope install | delete its row from `~/.claude/plugins/installed_plugins.json` |
 | Skills CLI copies | `npx skills remove <skill> ...` with the same `--agent` / `--global` flags as the install |
 
 Inside a session, `/plugin` opens the same actions in a menu.
@@ -228,5 +254,5 @@ until you delete them:
   `.agent-kit/config.local.json`.
 
 Outside the projects, the hooks keep small per-session files in the temp folder (`$TMPDIR`):
-`agent-kit-edited-<session>.txt`, `agent-kit-stop-<session>.*` and `agent-kit-context-warned-<session>*`.
-Uninstalling does not remove them; the system's temp cleanup does, or delete them by hand.
+`agent-kit-edited-<session>*.txt`, `agent-kit-stop-<session>.*` and `agent-kit-context-warned-<session>*`, and
+`ak-forge` caches the GitHub login of an SSH `origin` in `ak-forge-ssh-*`. Uninstalling does not remove them; the system's temp cleanup does, or delete them by hand.

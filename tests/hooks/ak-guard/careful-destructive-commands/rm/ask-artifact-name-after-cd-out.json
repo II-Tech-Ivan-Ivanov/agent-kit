@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A build-artifact name after a cd out of the session dir (~/.cache) is not a project build dir.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cd ~ && rm -rf .cache"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

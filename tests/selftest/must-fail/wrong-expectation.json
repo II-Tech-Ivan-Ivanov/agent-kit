@@ -1,6 +1,6 @@
 {
   "description": "expected pass, got deny",
-  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "hook": "plugins/selftest/src/hooks/toy-deny.ts",
   "payload": {
     "tool_name": "Bash",
     "tool_input": {

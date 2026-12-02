@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "`  EOF` does not end an <<EOF body: the rm is body text. No sweep: padding the lines leaves the last EOF unmatched too, and an unclosed body ends at its first blank-padded tag line (the safe side).",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat <<EOF > f\ndata\n  EOF\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "sweep": false
+}

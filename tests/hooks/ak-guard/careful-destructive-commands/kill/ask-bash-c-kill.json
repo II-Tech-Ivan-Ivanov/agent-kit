@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "payload": {
     "session_id": "fixture",
     "tool_name": "Bash",
@@ -9,6 +9,7 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "ask",
-  "reasonContains": "shell -c",
-  "description": "kill inside a shell -c payload asks."
+  "reasonContains": "PID 1",
+  "description": "kill inside a shell -c payload asks.",
+  "sweep": true
 }

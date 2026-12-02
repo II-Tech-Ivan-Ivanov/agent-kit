@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/selftest/hooks/toy-config.sh",
+  "hook": "plugins/selftest/src/hooks/toy-config.ts",
   "setup": [
     "git init -q -b main {{PROJ}}"
   ],

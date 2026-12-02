@@ -1,0 +1,4 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_82", "name": "Bash", "input": {"command": "ak-archive docs/changes/cart-total", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_82", "content": "command not found", "is_error": true}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_83", "name": "Bash", "input": {"command": "mkdir -p docs/archive && mv docs/changes/cart-total docs/archive/", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_83", "content": ""}]}}

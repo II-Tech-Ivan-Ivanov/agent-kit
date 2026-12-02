@@ -97,6 +97,8 @@ function save(): void {
     return;
   }
   fs.mkdirSync(dir, { recursive: true });
+  // a project without /ak-init's .gitignore line: the folder ignores itself, so no `git add -A` commits a state file
+  if (!gok(["-C", primary, "check-ignore", "-q", `.agent-kit/state/${n}.md`])) fs.writeFileSync(`${dir}/.gitignore`, "*\n");
   fs.writeFileSync(
     f,
     `# Work state: ${n}

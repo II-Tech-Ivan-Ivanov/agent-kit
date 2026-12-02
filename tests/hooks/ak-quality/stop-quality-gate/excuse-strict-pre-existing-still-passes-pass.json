@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
+  "description": "A pre-existing test that still passes is described, not set aside.",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "Done: the parser accepts tabs. The pre-existing test still passes."
+  },
+  "expect": "pass"
+}

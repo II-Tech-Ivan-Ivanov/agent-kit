@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "A file written during one of the session's own Bash calls still blocks as before.",
   "setup": [
     "git init -q -b main {{PROJ}}",

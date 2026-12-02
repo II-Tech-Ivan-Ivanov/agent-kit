@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "hook": "plugins/ak-guard/src/hooks/config-protection.ts",
   "description": "strict: a shell heredoc creating .agent-kit/config.json asks (why /ak-init writes it with the Write tool)",
   "env": {
     "HOOK_CONFIG_PROTECTION_STRICT": "on"
@@ -12,5 +12,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "ask",
-  "reasonContains": "config.json"
+  "reasonContains": "config.json",
+  "sweep": true
 }

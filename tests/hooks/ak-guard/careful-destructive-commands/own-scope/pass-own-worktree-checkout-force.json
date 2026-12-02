@@ -1,0 +1,20 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "setup": [
+    "git init -q -b main {{PROJ}}/repo",
+    "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
+    "mkdir -p {{PROJ}}/repo/src {{PROJ}}/repo/.claude",
+    "git -C {{PROJ}}/repo worktree add -q -b feat/x {{PROJ}}/repo/.claude/worktrees/w",
+    "mkdir -p {{PROJ}}/repo/.claude/worktrees/w/src {{PROJ}}/repo/.claude/worktrees/w/build-out"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git checkout -f feat/x && git switch --discard-changes feat/x && git switch -f feat/x && git checkout --force feat/x"
+    },
+    "cwd": "{{PROJ}}/repo/.claude/worktrees/w"
+  },
+  "expect": "pass",
+  "description": "checkout -f and switch --discard-changes (-f) throw away uncommitted changes: inside the agent's own worktree they pass, as checkout . does.",
+  "sweep": true
+}

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "Outside changes on a later stop of the same turn: no block and no repeated report (the block loop of a shared checkout is gone).",
   "setup": [
     "git init -q -b main {{PROJ}}",

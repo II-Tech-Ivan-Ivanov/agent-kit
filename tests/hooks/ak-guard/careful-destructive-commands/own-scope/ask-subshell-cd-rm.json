@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "description": "A cd inside ( ) ends with the subshell; the rm runs in the session dir.",
   "setup": [
     "mkdir -p {{PROJ}}/../claude-tmp/claude-$(id -u)/s && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct",
@@ -13,5 +13,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "ask",
-  "reasonContains": "Recursive rm"
+  "reasonContains": "Recursive rm",
+  "sweep": true
 }

@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/config-protection.ts",
+  "setup": [
+    "mkdir -p {{PROJ}}/.claude {{PROJ}}/.agent-kit {{PROJ}}/src {{PROJ}}/../claude-tmp/claude-$(id -u)/s && echo {} > {{PROJ}}/.claude/settings.json && echo {} > {{PROJ}}/.agent-kit/config.json && ln -s claude-tmp/claude-$(id -u) {{PROJ}}/../ct"
+  ],
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ln -s {{PROJ}}/.claude/settings.json {{PROJ}}/../ct/s/s >/dev/null; echo '{}' > {{PROJ}}/../ct/s/s"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "description": "/dev/null on the ln is no write, but a later write through the link to settings.json still asks.",
+  "sweep": true
+}

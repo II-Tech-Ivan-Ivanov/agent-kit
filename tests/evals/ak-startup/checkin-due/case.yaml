@@ -2,7 +2,7 @@ schema_version: "1.0"
 name: checkin-due
 description: >
   ak-startup /startup.checkin gathers its reviews through the ak-startup-reviews script instead of
-  scanning the record itself (the scan is tested by tests/startup-reviews/check.sh). On a machine where
+  scanning the record itself (the scan is tested by tests/startup-reviews/startup-reviews.test.ts). On a machine where
   agent Bash dies in the eval sandbox (tests/README.md) only the call is graded, not its result.
 tags: [ak-startup, startup.checkin, trigger]
 runs: 3

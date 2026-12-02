@@ -1,6 +1,9 @@
 {
   "name": "ak-spec",
-  "version": "0.1.1",
+  "version": "0.2.0",
+  "engines": {
+    "claude-code": ">=2.1.139"
+  },
   "description": "Specification pipeline: spec.roadmap, spec.archive, spec.specify, spec.align, spec.tech, spec.implement, spec.verify, spec.challenge, spec.from-code, implementation-from-spec, and the ak-roadmap, ak-archive and ak-unplanned-files tools",
   "defaultEnabled": false,
   "dependencies": [

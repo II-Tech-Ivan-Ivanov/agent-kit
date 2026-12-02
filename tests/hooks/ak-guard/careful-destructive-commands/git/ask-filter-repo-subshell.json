@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A ) glued to filter-repo.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "(git filter-repo)"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "filter-repo",
+  "sweep": true
+}

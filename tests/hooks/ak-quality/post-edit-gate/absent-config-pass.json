@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/post-edit-gate.ts",
   "payload": {
     "tool_name": "Edit",
     "tool_input": {

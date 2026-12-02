@@ -20,8 +20,8 @@ User scope only; enabling it in a project is in the kit's `docs/setup.md` §6.
 | `startup.research` | user (`/startup.research`) | `market`, `competitors`, `investors` or `vendors`: sub-questions first, every finding labelled and sourced; `docs/business/research/` |
 | `startup.record`   | user (`/startup.record`)   | One fact in one place in `docs/business/record/company.md`; `intake` files raw material; `customers` counts interview evidence |
 | `startup.numbers`  | user (`/startup.numbers`)  | Runway, unit economics, bottom-up market size, all from `ak-startup-numbers`; results back to `company.md` |
-| `startup.checkin`  | user (`/startup.checkin`)  | Decision, idea-test and launch reviews past due (`docs/decisions/`, `docs/business/ideas/`, `docs/business/launches/`, found by `ak-startup-reviews`), roadmap movement (`ak-roadmap status`, read only), the last assignment, one dated assignment |
-| `startup.doc`      | user (`/startup.doc`)      | `write` one document from a kit template (one-pager, problem brief, product strategy, value proposition, press-release test) or `check` one: sections graded strong / adequate / thin / missing; `docs/business/docs/` |
+| `startup.checkin`  | user (`/startup.checkin`)  | Decision, idea-test and launch reviews past due (`docs/decisions/`, `docs/business/ideas/`, `docs/business/launches/`, found by `ak-startup-reviews`), roadmap movement (`ak-roadmap status` when ak-spec is enabled, read only), the last assignment, one dated assignment |
+| `startup.doc`      | user (`/startup.doc`)      | `write` one document from a kit template (one-pager, problem brief, product strategy, value proposition, press-release test, monthly investor update) or `check` one: sections graded strong / adequate / thin / missing; `docs/business/docs/` |
 | `startup.brand`    | user (`/startup.brand`)    | Resumable positioning and voice interview; lines that would fit a rival unchanged are rejected; brandbook in `docs/business/brand/`, a `## Voice` link in `product.md` on your yes |
 | `startup.launch`   | user (`/startup.launch`)   | Launch plan: one success metric, at most 3 side-effect checks, one stop threshold, a retention check judged at + 90 days, claims checked against what shipped, two `Review on:` lines; copy drafts only on request, never sent; `docs/business/launches/` |
 
@@ -38,7 +38,7 @@ source, one fact lives in one place, no named competitor and no personal profile
 repository, no legal or tax maths, nothing is sent outside. How to run the cheapest test
 (interviews, surveys, experiments, probes; pass, fail and sample fixed first) is in
 `references/evidence-methods.md`, read by `startup.validate` on NEEDS EVIDENCE and by
-`startup.record customers`. The five document templates, each with its purpose, what it is not for
+`startup.record customers`. The six document templates, each with its purpose, what it is not for
 and a Done-when line, and the check grades are in `skills/startup.doc/references/doc-templates.md`.
 `startup.doc`, `startup.record` and `startup.brand` carry copies of the reference files they read in their own
 `references/`, so each works alone from a Skills CLI install; `references/` stays the one source and the
@@ -47,19 +47,22 @@ and a Done-when line, and the check grades are in `skills/startup.doc/references
 ## Executables
 
 `bin/ak-startup-numbers` (on the PATH while the plugin is enabled), Node.js, one JSON object out,
-exit 2 with one reason line on bad input:
+exit 2 with one reason line on bad input (no or an unknown subcommand prints the usage and exits 64):
 
 ```
-ak-startup-numbers runway --cash N --costs N [--revenue N] [--growth PCT] [--start YYYY-MM]
-ak-startup-numbers unit   --price N --margin PCT --churn PCT --cac N [--runway MONTHS]
+ak-startup-numbers runway --cash N --costs N [--revenue N] [--growth PCT] [--start YYYY-MM] [--change YYYY-MM:costs=N,revenue=N ...]
+ak-startup-numbers unit   --price N --margin PCT --churn PCT --cac N [--runway MONTHS] [--period month|year]
 ak-startup-numbers market --customers N --price N --period month|year [--reach PCT]
 ak-startup-numbers date   --from YYYY-MM-DD --add Nd|Nw
 ```
 
 `runway` simulates month by month for at most 120 months: `status` (`out_of_cash`, `breakeven` or
-`beyond_horizon`), `runway_months`, `zero_cash_month`, `breakeven_month`. `unit` also says whether the CAC payback exceeds the customer
-lifetime and, given `--runway`, the runway (null without it: unknown, never false). `date` adds days or weeks to a date (review
-dates). Tested by `tests/startup-numbers/check.sh`.
+`beyond_horizon`), `runway_months`, `zero_cash_month`, `breakeven_month`. Each `--change` (repeatable, a month after
+`--start`, `costs=` and/or `revenue=`) sets the new monthly figure from that month on, revenue growth restarting from it;
+break-even counts only once no later change undoes it. `unit` also says whether the CAC payback exceeds the customer
+lifetime and, given `--runway`, the runway (null without it: unknown, never false); `--period year` takes the price per
+year and the annual churn and converts them to monthly inside the script (churn `1 - (1 - c)^(1/12)`; default `month`). `date` adds days or weeks to a date (review
+dates). Tested by `tests/startup-numbers/startup-numbers.test.ts`.
 
 `bin/ak-startup-reviews [--today YYYY-MM-DD] [--root DIR]` (Node.js, read only) is `/startup.checkin`'s scan:
 `{today, due[], unknown[], last_checkin, today_checkin}`. `due` holds every `Review on: <date> · open` line dated today or earlier
@@ -69,7 +72,7 @@ under `docs/decisions/`, `docs/business/ideas/` and `docs/business/launches/` (f
 with a real date, and every file without one (launches, NEEDS EVIDENCE ideas, and decisions named `*-board-*` / `*-decide-*` or holding a
 `Kill criteria:` line; an engineering ADR is skipped); `last_checkin` the newest
 check-in before today with its `Assignment:` text; `today_checkin` today's check-in file or null. Exit 2 with one reason line on a bad `--today` or `--root`. Tested by
-`tests/startup-reviews/check.sh`.
+`tests/startup-reviews/startup-reviews.test.ts`.
 
 ## Team files
 

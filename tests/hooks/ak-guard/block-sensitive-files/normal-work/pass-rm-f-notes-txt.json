@@ -1,0 +1,50 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
+  "description": "Normal work: an everyday agent command in its own worktree on a feature branch passes with every strict switch on.",
+  "setup": [
+    "git init -q -b main {{PROJ}}/repo",
+    "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
+    "git -C {{PROJ}}/repo remote add origin https://example.invalid/repo.git",
+    "mkdir -p {{PROJ}}/repo/.claude",
+    "git -C {{PROJ}}/repo worktree add -q -b feat/x {{PROJ}}/repo/.claude/worktrees/w",
+    "mkdir -p {{PROJ}}/repo/.claude/worktrees/w/src {{PROJ}}/repo/.claude/worktrees/w/dist {{PROJ}}/repo/.claude/worktrees/w/build {{PROJ}}/repo/.claude/worktrees/w/coverage {{PROJ}}/repo/.claude/worktrees/w/node_modules {{PROJ}}/repo/.claude/worktrees/w/scripts {{PROJ}}/repo/.claude/worktrees/w/docs",
+    "touch {{PROJ}}/repo/.claude/worktrees/w/package.json {{PROJ}}/repo/.claude/worktrees/w/tsconfig.json {{PROJ}}/repo/.claude/worktrees/w/README.md {{PROJ}}/repo/.claude/worktrees/w/.env.example {{PROJ}}/repo/.claude/worktrees/w/notes.txt {{PROJ}}/repo/.claude/worktrees/w/src/index.ts {{PROJ}}/repo/.claude/worktrees/w/build.log"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main",
+      "develop"
+    ],
+    "guardrails": {
+      "protectedConfigs": [
+        "tsconfig.json",
+        "eslint.config.js"
+      ],
+      "devServers": {
+        "commands": [
+          "npm run dev"
+        ],
+        "ports": [
+          3000
+        ]
+      },
+      "destructiveCommands": [
+        "terraform destroy"
+      ]
+    }
+  },
+  "env": {
+    "HOOK_CAREFUL_STRICT": "on",
+    "HOOK_SENSITIVE_FILES_STRICT": "on",
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "rm -f notes.txt"
+    },
+    "cwd": "{{PROJ}}/repo/.claude/worktrees/w"
+  },
+  "expect": "pass",
+  "sweep": true
+}

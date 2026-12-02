@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "setup": [
+    "echo 1 > {{PROJ}}/pidfile"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "pkill -F {{PROJ}}/pidfile"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "`pkill -F`",
+  "description": "pkill -F reads the target PID from a file: pgrep reads the same file (PID 1) and asks.",
+  "sweep": true
+}

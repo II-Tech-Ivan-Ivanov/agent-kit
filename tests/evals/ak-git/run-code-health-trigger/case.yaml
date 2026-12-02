@@ -1,0 +1,31 @@
+schema_version: "1.0"
+name: run-code-health-trigger
+description: >
+  ak-git /run-code-health --full dispatches the configured workflow through ak-forge (the repo's gh account), never
+  gh directly. Step 0's results are given in the prompt as a sandbox note (agent Bash may die here); the dispatch
+  call is graded, not its result.
+tags: [ak-git, run-code-health, trigger]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-git", "../../../../plugins/ak-quality"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-git:run-code-health --full
+
+    (Sandbox note, not part of the request: Step 0 is done: `ak-forge which` printed `github github.com
+    example-invalid/shop` and `ak-git-sync --print-config` printed `code_health=code-health.yml`. Go on from Step 1;
+    if a command fails, report its error.)
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: ["Skill", "Read", "Bash"]
+graders:
+  - name: dispatch-through-ak-forge
+    type: regex
+    target: trace
+    pattern: '"command":\s*"ak-forge workflow run (?:[^"\\]|\\.)*-f full_scan=true'
+  - name: no-direct-gh
+    type: regex
+    target: trace
+    pattern: '^(?![\s\S]*"command":\s*"(?:[^"\\]|\\.)*\bgh (?:workflow|run) )'

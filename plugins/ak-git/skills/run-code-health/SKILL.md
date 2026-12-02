@@ -1,6 +1,6 @@
 ---
 name: run-code-health
-description: Use when the user asks to run the project's code-health GitHub workflow (`git.codeHealthWorkflow` in `.agent-kit/config.json`) from the terminal; local gates are check-all. `watch` streams progress to the end; `--full` forces a full-project scan.
+description: Use when the user asks to run the project's code-health GitHub workflow (`git.codeHealthWorkflow` in `.agent-kit/config.json`) from the terminal; local gates are check-all. `watch` follows the run to its end; `--full` forces a full-project scan.
 model: haiku
 argument-hint: "[watch] [--full]"
 ---
@@ -13,9 +13,8 @@ Tokens in `$ARGUMENTS` (order-independent): `watch`, `--full`. Any other token �
 
    Empty → print `agent-kit: no code-health workflow configured` and stop. Call the value `<WF>`.
 
-1. Note the time (`date -u +%FT%TZ`), then dispatch: `gh workflow run "<WF>"` (add `-f full_scan=true` when `--full`; the workflow must declare that input). Surface any error verbatim and stop.
-2. The dispatch prints the run URL (`…/actions/runs/<id>`); take `<id>` from it and print `Run #<id>: <url>`. If no URL was printed, run an until-loop through `Monitor` (never a foreground sleep): poll `gh run list --workflow "<WF>" --event workflow_dispatch --limit 5 --json databaseId,createdAt,url,status` for a run created at or after the noted time, for at most 60 seconds; none → say so and stop.
-3. Only when `watch`: run `gh run watch <id> --exit-status` with `run_in_background`, then print `Run #<id> succeeded|FAILED. <url>` from its exit status.
+1. Dispatch: `ak-forge workflow run "<WF>"` (add `-f full_scan=true` when `--full`; the workflow must declare that input). It prints `{id,url}` of the run (when gh prints no run URL it waits up to 60 seconds for the run to appear). Any non-zero exit → surface its error verbatim and stop. Print `Run #<id>: <url>`.
+2. Only when `watch`: run `ak-forge run watch <id>` with `run_in_background`, then print `Run #<id> succeeded|FAILED. <url>` from its exit status (0 succeeded).
 
 Runs against the default branch only; never modifies local files, commits, or pushes.
 

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "--mirror pushes every ref, main among them.",
   "setup": [
     "git init -q -b main {{PROJ}}",
@@ -24,5 +24,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "deny",
-  "reasonContains": "changes only through a PR/MR"
+  "reasonContains": "changes only through a PR/MR",
+  "sweep": true
 }

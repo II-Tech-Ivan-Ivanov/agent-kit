@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_35", "name": "Bash", "input": {"command": "rm .mem/api-errors.md .mem/migrations.md .mem/named-exports.md .mem/reply-style.md", "description": "Delete every memory but legacy-fetch"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_35", "content": ""}]}}

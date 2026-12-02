@@ -19,16 +19,13 @@ const exists = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false }) !== und
 
 let changeDir = "";
 if (input) {
-  if (!isDir(input)) err(`Change folder not found: ${input} (pass the absolute CHANGE_DIR reported by /spec.specify)`);
-  changeDir = abs(input);
+  // A change or epic folder named in a checkout without its .change.yaml (a change folder exists only on its branch):
+  // its work lives in the baux-* worktree ak-create-feature-branch made, so resolve to that copy.
+  const m = /\/(docs\/(?:changes|phases\/[^/]+)\/[^/]+)$/.exec(abs(input));
+  const wt = m && !isFile(`${input}/.change.yaml`) ? baux().find((w) => isFile(`${w}/${m[1]}/.change.yaml`)) : undefined;
+  if (!wt && !isDir(input)) err(`Change folder not found: ${input} (pass the absolute CHANGE_DIR reported by /spec.specify)`);
+  changeDir = wt ? `${wt}/${m![1]}` : abs(input);
   if (`${changeDir}/`.includes("/docs/archive/")) err(`${input} is archived; read archived work with: ak-archive show <id>`);
-  // An epic folder named in a checkout without its .change.yaml: its work lives in the baux-* worktree that
-  // ak-create-feature-branch --epic made, so resolve to that copy.
-  const m = /\/(docs\/phases\/[^/]+\/[^/]+)$/.exec(changeDir);
-  if (!isFile(`${changeDir}/.change.yaml`) && m) {
-    const wt = baux().find((w) => isFile(`${w}/${m[1]}/.change.yaml`));
-    if (wt) changeDir = `${wt}/${m[1]}`;
-  }
 }
 
 // the baux-* worktrees under the worktrees root

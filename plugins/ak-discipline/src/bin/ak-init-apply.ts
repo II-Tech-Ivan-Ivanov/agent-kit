@@ -216,31 +216,37 @@ if (has("ak-spec")) {
 // --- CLAUDE.md context imports: every agent that loads CLAUDE.md (main session, subagents, workflow agents)
 // gets the product, stack and constitution; a line already in CLAUDE.md or .claude/CLAUDE.md is never repeated ---
 const head = "## agent-kit context imports"; // the block's marker: a visible heading, since Claude Code drops HTML comments
-const fileLines = (p: string): string[] => (isFile(p) ? lines(fs.readFileSync(p, "utf8")) : []);
+const fileLines = (p: string): string[] => (isFile(p) ? lines(fs.readFileSync(p, "utf8")).map((l) => l.replace(/\r$/, "")) : []);
+// a CRLF CLAUDE.md (Git for Windows' core.autocrlf) gets its new lines in CRLF too
+const eol = isFile("CLAUDE.md") && fs.readFileSync("CLAUDE.md", "utf8").includes("\r\n") ? "\r\n" : "\n";
 const imports = ["@.agent-kit/product.md", "@.agent-kit/stack.md", ...(isFile("docs/constitution.md") ? ["@docs/constitution.md"] : [])];
 const known = new Set([...fileLines("CLAUDE.md"), ...fileLines(".claude/CLAUDE.md")]);
+const rule = "Memory: every memory written while working on this project goes into this project's memory folder, even from a session started elsewhere; never point autoMemoryDirectory at a folder shared by several projects.";
+const addRule = ![...known].some((l) => l.trim().replace(/^[-*+] /, "") === rule); // any bullet marker, any indent
 const add = imports.filter((l) => !known.has(l));
-if (!add.length) out("skipped CLAUDE.md context imports (present)\n");
+const shown = `+${[...(addRule ? ["rule"] : []), ...add].join(" ")}`;
+const body = [...(addRule ? [rule, ""] : []), ...add]; // the rule sits between the heading and the imports
+if (!body.length) out("skipped CLAUDE.md context imports (present)\n");
 else if (fileLines("CLAUDE.md").includes(head)) { // the block is there: the new lines go above its first import
   let blk = false, done = false;
   const o: string[] = [];
   for (const l of fileLines("CLAUDE.md")) {
     if (l === head) blk = true;
-    if (blk && l.startsWith("@") && !done) o.push(...add), (done = true);
+    if (blk && l.startsWith("@") && !done) o.push(...body), (done = true);
     o.push(l);
   }
-  if (!done) o.push(...add);
+  if (!done) o.push(...body);
   try {
-    fs.writeFileSync("CLAUDE.md", o.map((l) => `${l}\n`).join("")); // in place: the file keeps its mode
-    out(`merged CLAUDE.md context imports +${add.join(" ")}\n`);
+    fs.writeFileSync("CLAUDE.md", o.map((l) => `${l}${eol}`).join("")); // in place: the file keeps its mode
+    out(`merged CLAUDE.md context imports ${shown}\n`);
   } catch {
     out("stopped CLAUDE.md context imports: write failed\n");
     rc = 2;
   }
 } else {
   const verb = isFile("CLAUDE.md") ? "merged" : "created";
-  const gap = nonEmpty("CLAUDE.md") ? (endsOpen("CLAUDE.md") ? "\n\n" : "\n") : "";
-  fs.appendFileSync("CLAUDE.md", `${gap}${[head, "", ...add].map((l) => `${l}\n`).join("")}`);
-  out(`${verb} CLAUDE.md context imports +${add.join(" ")}\n`);
+  const gap = nonEmpty("CLAUDE.md") ? (endsOpen("CLAUDE.md") ? eol + eol : eol) : "";
+  fs.appendFileSync("CLAUDE.md", `${gap}${[head, "", ...body].map((l) => `${l}${eol}`).join("")}`);
+  out(`${verb} CLAUDE.md context imports ${shown}\n`);
 }
 process.exitCode = rc;

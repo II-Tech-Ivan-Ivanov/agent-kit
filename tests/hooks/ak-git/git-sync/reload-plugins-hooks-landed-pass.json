@@ -1,0 +1,25 @@
+{
+  "hook": "plugins/ak-git/bin/ak-git-sync",
+  "description": "A landed commit that changes a plugin's hooks/ tells the user to run /reload-plugins (the plugins load in place from the primary checkout)",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin",
+    "git clone -q -b main {{PROJ}}/.origin.git {{PROJ}}/.git/up",
+    "mkdir -p {{PROJ}}/.git/up/$(dirname plugins/p/hooks/hooks.json) && echo x > {{PROJ}}/.git/up/plugins/p/hooks/hooks.json",
+    "git -C {{PROJ}}/.git/up add -A",
+    "git -C {{PROJ}}/.git/up -c user.name=t -c user.email=t@t commit -q -m change",
+    "git -C {{PROJ}}/.git/up push -q origin main"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "plugins changed: run /reload-plugins"
+}

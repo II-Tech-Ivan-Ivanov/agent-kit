@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "description": "A glob entry that does not match the worktree's branch leaves it the agent's own.",
   "setup": [
     "git init -q -b main {{PROJ}}/repo",
@@ -20,5 +20,6 @@
     },
     "cwd": "{{PROJ}}/repo/.claude/worktrees/w"
   },
-  "expect": "pass"
+  "expect": "pass",
+  "sweep": true
 }

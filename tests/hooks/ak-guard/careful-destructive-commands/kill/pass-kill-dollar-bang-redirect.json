@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "sleep 5 & kill $! 2>/dev/null; wait $! 2>&1 >/dev/null"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "description": "A redirection (2>/dev/null, >&N) is no kill argument.",
+  "sweep": true
+}

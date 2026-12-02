@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "description": "The primary checkout never counts as the agent's own worktree.",
   "setup": [
     "git init -q -b main {{PROJ}}/repo",
@@ -14,5 +14,6 @@
     "cwd": "{{PROJ}}/repo"
   },
   "expect": "ask",
-  "reasonContains": "Recursive rm"
+  "reasonContains": "Recursive rm",
+  "sweep": true
 }

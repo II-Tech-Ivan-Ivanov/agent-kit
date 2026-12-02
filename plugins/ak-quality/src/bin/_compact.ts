@@ -1,4 +1,4 @@
-// Imported by ak-check-all (the twin of the kit's scripts/_compact.sh, which scripts/ci-local.sh sources): compact gate
+// Imported by ak-check-all (the twin of the kit's scripts/ci-local.ts): compact gate
 // output for agents.
 import * as fs from "node:fs";
 import * as os from "node:os";

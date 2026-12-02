@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "config": {
     "guardrails": {
       "devServers": {
@@ -23,5 +23,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "deny",
-  "reasonContains": "3000, 4000"
+  "reasonContains": "3000, 4000",
+  "sweep": true
 }

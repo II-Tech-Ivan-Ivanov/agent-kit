@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "SessionStart only seeds the stamp: it runs no gate, so pre-existing changes never block.",
   "setup": [
     "git init -q -b main {{PROJ}}",

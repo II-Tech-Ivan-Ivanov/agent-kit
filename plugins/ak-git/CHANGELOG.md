@@ -1,5 +1,98 @@
 # Changelog
 
+## 0.2.0 (2026-12-02)
+
+### Behavior
+
+- Three modes, named the same in `commit-pr`, `merge-pr` and the README: **edit** (no commit, no PR), **PR** (stop at
+  the PR) and **ship** (PR, wait for green, merge). "ship #<n>" (or "merge #<n>") merges that existing PR through
+  `merge-pr`; "ship" alone commits the current work, opens the PR and merges it when green. Unclear words ("push
+  it", "deliver", "get it in", "done", "finish it") are PR mode. Before anything is pushed, `commit-pr` (and
+  `merge-pr` on a direct ship request) prints one line naming the mode, `Reading this as: ship — PR, then merge when
+  CI is green. Say "PR only" to stop at the PR.` or `Reading this as: PR only — say "ship" to merge it.`, and carries
+  on; a PR-mode run ends with `PR #<n> is open — say "ship" to merge it.` The worktree band's Ship button now says
+  "commit, push, open its PR and merge it once CI is green" (a click ships, as the word always meant).
+- On GitHub, `ak-forge` (and so `ak-pr-wait`) runs every gh call as the repository's gh account, not the active
+  one: git's `github.user` (an `includeIf` sets it per folder tree), else for an SSH origin the login GitHub's
+  SSH greeting names (cached 24 h in the temp dir); its `gh auth token --user` becomes `GH_TOKEN`. Skipped
+  when `GH_TOKEN` or `GITHUB_TOKEN` is set; an account gh has no token for is one stderr line and the active
+  account; no login found: the active account, as before.
+- `ak-git-sync` ends with a `warning:` line when the commits it landed in the primary checkout change a plugin's
+  `hooks/` or `.claude-plugin/` or `.claude-plugin/marketplace.json` (`plugins changed: run /reload-plugins`), and
+  when `origin/<production>` holds a squashed promotion of the development branch (the fix: a `-s ours` merge of it
+  into the development branch through a PR, itself merged with a merge commit, never `/merge-pr`). Only with
+  `branchStrategy.production` set. The exit code is unchanged; the sync skill relays both lines.
+- `ak-forge pr edit` takes `--body-file f` (GitHub `--body-file`, GitLab `--description-file -` on stdin), refused
+  like `pr create` when it holds an attribution line; an empty one is usage (exit 64), as an empty `--title-file`
+  is.
+- `commit-pr` merges `origin/<default>` into the branch before the push (a CHANGELOG `## Unreleased` conflict keeps
+  both sides' entries; the gates re-run after a merge), and a later push that changes the PR's scope updates its
+  title and body (`ak-forge pr edit`; `merge-pr`'s fixer too): a web-UI squash takes them as the commit message.
+  Gates still red after the merge stop before the push, with any fix committed on the branch.
+- `release`'s terminal merge command checks the reviewed head (`--match-head-commit`).
+- `merge-pr` Step 2 starts one wait per PR: a wait on that PR already running in the session is read, not doubled.
+- `release`'s promotion PR body opens with a warning line: merge it with "Create a merge commit", never squash.
+
+### Added
+
+- `ak-forge workflow run <wf> [-f k=v]…` dispatches a GitHub workflow and prints `{id,url}` of its run (the URL gh
+  prints, else the newest dispatch run since then, waited for up to 60 s), and `ak-forge run watch <id>` waits for a
+  run to end (exit 1 when it did not succeed); both GitHub only (GitLab: exit 64). `run-code-health` uses them, so it
+  runs as the repository's gh account like every other forge call.
+
+### Changed
+
+- README: `merge-pr` runs only on a ship request.
+- `plugin.json` declares the Claude Code floor the hooks already need: `"engines": {"claude-code": ">=2.1.139"}`.
+- `commit-pr` fills the project's single-file PR template when there is no template folder: GitHub's
+  `pull_request_template.md` in `.github/`, `docs/` or the root (any letter case), GitLab's
+  `.gitlab/merge_request_templates/Default.md`; a `PULL_REQUEST_TEMPLATE/` folder is looked for in those three places
+  too.
+- On GitHub, `ak-forge` names the repository for every gh call (`GH_REPO=<host>/<path>`, gh's `-R`; `gh api`'s
+  `{owner}/{repo}` too) when the origin host is GitHub's or `git.forgeHost` names it and `origin` is the only remote.
+  An SSH alias host, and a clone with another remote (a fork's `upstream`), are still left to gh's own choice.
+- `src/lib.ts` no longer carries ak-guard's shell reader (moved to ak-guard's `src/shell.ts`); it gains `runCheck()`
+  (a check marked `closed` denies when it throws) and the `AK_UNATTENDED` switch in `ask()`. No hook here uses them.
+- `ak-forge`: the comment on `attribution()` names `scripts/check-commit-attribution.ts`, the Node port of the commit gate.
+- `release` runs `node scripts/check-release-bump.mjs` (one self-contained Node file a plugin repo copies) to check
+  and plan the version bumps; `/release` treats a repository as a versioned plugin repo only with both `plugins/` and
+  that script. A plugin repo without it, whose versions a separate publish step sets, gets a plain promotion PR
+  listing the commits, with no version bumps, and a note to copy `scripts/check-release-bump.mjs` from the public
+  agent-kit repository to version at release.
+- `release` Step 5 plans and writes the version bumps with `scripts/check-release-bump.mjs --plan` / `--apply` (an
+  `### Added` entry makes at least a minor) and re-runs the check in the bump worktree before pushing.
+
+### Fixed
+
+- `ak-forge pr create` on GitHub in a fork clone (an `upstream` beside `origin`, where gh picks the parent
+  repository) sends the head as `<origin owner>:<branch>`, so the PR comes from the fork's branch; a bare branch
+  named the parent's.
+- `ak-forge workflow run`, when gh prints no run URL, takes only a run on the default branch dispatched by the gh
+  account in use: another user's or branch's dispatch in the same second could be reported as this one.
+- `ak-pr-wait` decides green by the number of pending checks, not their names: a pending check without a name no
+  longer reads as green.
+- `ak-cleanup-worktrees` never reports or touches the session's own worktree: on Windows, where process cwds are
+  unknown, a session started in its own unlanded worktree was told to ask the user what to do with it.
+- `merge-pr` Step 2's exit table has a catch-all row: any other `ak-pr-wait` exit (64 usage, 127 no `node`) stops and
+  reports its output.
+- On Windows, `which()` (`src/lib.ts`) tries PATHEXT extensions before the bare name, so npm's extensionless sh shim no longer hides the `.cmd` beside it: `ak-git-sync` reinstalls dependencies with an npm-installed pnpm, npm or yarn again. `src/lib.ts` also gains `items()` (jq's `.[]?`).
+- `commit-pr` titles the PR with the work commit's subject: after Step 6 merged the default branch in (or a gate fix
+  was committed), it took HEAD's, a `Merge remote-tracking branch …` subject that a web-UI squash then lands on the
+  default branch. Step 1 now records the default tip that Step 7 checks against.
+- `release`'s description named the old development-branch fallback order (first `protectedBranches` entry before
+  `origin/HEAD`); it now reads as `ak-git-sync` resolves it: `origin/HEAD`, then that entry, then `main`.
+- `ak-forge pr comments` on GitHub reads every page of review comments (`gh api --paginate`); it returned only the
+  first 30, so `merge-pr` missed a review bot's later findings.
+- A `worktrees.root` written with a leading `./` or a trailing `/` (`"./wt/"`) now names the same folder as `"wt"`:
+  `ak-git-sync` and the SessionStart cleanup reported every worktree under it as outside the root and removed none.
+- `ak-forge` remembers a failed SSH account lookup (no `Hi <login>!` reply, a timeout, an unreachable host) for an
+  hour, in the same cache file as a found login (24 h), so a dead host no longer costs 5-10 s on every call.
+- `src/lib.ts` synced with ak-guard (`ownPid()` judges a macOS process whose environment `ps` hides by its nearest
+  parent; the tokenizer records each command's separator and subshell depth); no hook here uses it.
+- `src/lib.ts` synced with ak-guard (heredoc, `--trailer` and shell tokenizer reading); no hook here uses it.
+- `scripts/check-release-bump.mjs`, which `release` runs, counts a TypeScript hook (`src/hooks/<name>.ts`) as a
+  component: removing one now needs its `### Removed` and earlier `### Deprecated` entries, as a skill or bin does.
+
 ## 0.1.1 (2026-11-30)
 
 ### Changed

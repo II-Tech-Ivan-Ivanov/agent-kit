@@ -1,0 +1,32 @@
+{
+  "hook": "plugins/ak-git/bin/ak-git-sync",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q --allow-empty -m init",
+    "git init -q --bare {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} remote add origin {{PROJ}}/.origin.git",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin",
+    "git -C {{PROJ}} worktree add -q -b feat/x {{PROJ}}/wt/x main",
+    "echo y > {{PROJ}}/wt/x/f",
+    "git -C {{PROJ}}/wt/x add f",
+    "git -C {{PROJ}}/wt/x -c user.name=t -c user.email=t@t commit -q -m feat",
+    "git -C {{PROJ}} merge -q --ff-only feat/x",
+    "git -C {{PROJ}} push -q origin main",
+    "git -C {{PROJ}} fetch -q origin",
+    "find {{PROJ}}/wt/x -exec touch -t 200001010000 {} +"
+  ],
+  "config": {
+    "worktrees": {
+      "root": "./wt/"
+    }
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "reasonContains": "removed idle worktree"
+}

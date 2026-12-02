@@ -16,3 +16,4 @@ node plugins/ak-spec/src/bin/_spec-io.ts the spec bins run git through spawnSync
 node plugins/ak-spec/src/bin/ak-create-feature-branch.ts runs pnpm install (fixed arguments) through spawnSync; a shell on Windows only, where pnpm is a .cmd
 node plugins/ak-quality/src/bin/ak-check-all.ts ak-check-all runs git and ps with argument arrays and its own --stop child through node, no shell; gate command strings run in bash by design
 node plugins/ak-git/src/bin/ak-git-sync.ts ak-git-sync runs git with the terminal's output and the lockfile's package manager through spawnSync with argument arrays (a shell only on Windows, for the .cmd shim, with a constant command line)
+config-surface plugins/ak-git/src/bin/ak-forge.ts non-interactive read-only probe of the origin's SSH greeting (ssh -T, BatchMode, argument array) for the gh login

@@ -1,6 +1,6 @@
 {
   "description": "An empty segment is ignored; it must never match every file.",
-  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/post-edit-gate.ts",
   "config": {
     "qualityGates": {
       "postEdit": [

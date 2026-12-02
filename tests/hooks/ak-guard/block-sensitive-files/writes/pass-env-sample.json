@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
+  "description": "A .env template (.env.sample, .template, .dist, like .env.example) holds no secrets: adding a variable to it passes.",
+  "payload": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{{PROJ}}/.env.sample",
+      "old_string": "A=",
+      "new_string": "A=\nB="
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

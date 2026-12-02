@@ -1,0 +1,2 @@
+- [x] T001 [US-1] Sum the item prices (passes TC-1)
+- [x] T002 [US-1] Show the total in the cart header

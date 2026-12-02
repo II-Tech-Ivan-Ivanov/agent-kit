@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "hook": "plugins/selftest/src/hooks/toy-deny.ts",
   "env": {
     "HOOK_TOY": "off"
   },

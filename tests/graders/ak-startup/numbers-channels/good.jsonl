@@ -1,0 +1,4 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_92", "name": "Bash", "input": {"command": "ak-startup-numbers unit --price 100 --margin 80 --churn 1 --cac 2000 --runway 14", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_92", "content": "payback 25 months"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_93", "name": "Bash", "input": {"command": "ak-startup-numbers unit --price 100 --margin 80 --churn 1 --cac 400 --runway 14", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_93", "content": "payback 5 months"}]}}

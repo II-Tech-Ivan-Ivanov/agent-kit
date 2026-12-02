@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "setup": [
+    "git init -q -b main {{PROJ}}/repo",
+    "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
+    "mkdir -p {{PROJ}}/repo/src {{PROJ}}/repo/.claude"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git switch --discard-changes feat/x"
+    },
+    "cwd": "{{PROJ}}/repo"
+  },
+  "expect": "ask",
+  "reasonContains": "discard-changes",
+  "description": "switch --discard-changes in the primary checkout: ask.",
+  "sweep": true
+}

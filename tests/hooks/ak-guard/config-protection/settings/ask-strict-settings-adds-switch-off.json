@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "hook": "plugins/ak-guard/src/hooks/config-protection.ts",
   "setup": [
     "mkdir -p {{PROJ}}/.claude",
     "printf '%s\\n' '{' '  \"env\": { \"HOOK_CAREFUL_STRICT\": \"on\" },' '  \"permissions\": { \"allow\": [] }' '}' > {{PROJ}}/.claude/settings.json"

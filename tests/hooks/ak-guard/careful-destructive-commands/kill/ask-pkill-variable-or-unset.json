@@ -1,0 +1,23 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "os": [
+    "linux",
+    "darwin"
+  ],
+  "setup": [
+    "setsid timeout 20 bash -c 'exec -a \"ak-foreign-{{PROJ}}-61\" sleep 20' >/dev/null 2>&1 </dev/null &",
+    "for i in $(seq 50); do pgrep -f 'ak-foreign-{{PROJ}}-61' >/dev/null && exit 0; sleep 0.1; done; exit 1"
+  ],
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "true || P=1; pkill -f \"ak-foreign-{{PROJ}}-61$P\""
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "computed pattern",
+  "description": "A variable bash leaves unset is no line value (an assignment behind || may not run): the pattern is computed and asks, as develop asked; reading it as 1 matched nothing and passed. No sweep: swap-quotes makes $P literal text.",
+  "sweep": false
+}

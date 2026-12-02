@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "payload": {
     "tool_name": "Bash",
     "tool_input": {
@@ -8,5 +8,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "ask",
-  "reasonContains": "update-ref -d"
+  "reasonContains": "update-ref -d",
+  "sweep": true
 }

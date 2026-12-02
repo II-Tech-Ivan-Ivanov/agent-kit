@@ -11,12 +11,15 @@ skip it and name it under FRICTION.
 Run the Branch checks on each branch in its worktree. The scope check is
 `ak-unplanned-files -C <dev worktree> --task <ids> [--scope <glob>]... <CHANGE_DIR>/5-implementation/tasks.md <base>`,
 with the `tasks.md` of `<CHANGE_WORKTREE>`: a developer's change inside the change folder then counts as unplanned
-(requirements are frozen). Each log is `<log folder>/check-all-<first 12 of the tip sha>.log`. Resumed after a
-`tasks.md` scope fix: re-run the scope check on that branch only.
+(requirements are frozen). Gates are the change's checks of your role (`--base` the developer's base), never the
+full check set; each log is
+`<log folder>/checks-<first 12 of the tip sha>.log`, named in your verify file by its path from `<CHANGE_WORKTREE>`. Resumed after a `tasks.md` scope fix: re-run the scope check on
+that branch only.
 
 ## Phase 5: the merged HEAD
 
-When the lead resumes you after the merges, run only the gates, at HEAD of the change branch in `<CHANGE_WORKTREE>`,
-as a new round named `merge`.
+When the lead resumes you after the merges, run only the gates (your role's, with `--base <baseline>`, `baseline:`
+from `<CHANGE_DIR>/.change.yaml`, and every merged task's `VALIDATE:` command), at HEAD of the change branch in
+`<CHANGE_WORKTREE>`, as a new round named `merge`.
 
 Write every round to `<CHANGE_DIR>/6-verification/reviews/verify.md`. Final message as your role's Completion says.

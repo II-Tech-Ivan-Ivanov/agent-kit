@@ -1,5 +1,69 @@
 # Changelog
 
+## 0.2.0 (2026-12-02)
+
+### Added
+
+- `ak-check-all --changed [--base <ref> | --files <file>]` runs only the `qualityGates.ci` gates the change set
+  touches: a gate with the new optional `paths` glob list when a changed file matches one, a gate without `paths` on
+  any change (the skip rule applies to it); same output and exit codes as the full run, no stamp, no lock. The full
+  run ignores `paths`.
+- `ak-check-all --changed-files [--base <ref>] [--checklists]`: prints the change set its skip rule reads (committed since the merge-base with `origin/<ref>` or `<ref>`, plus uncommitted and untracked files), one path per line, raw as git stores them (a space or a non-ASCII letter is not quoted), exit 1 when empty and 2 when no base is found; with `--checklists`, `<glob>\t<checklist>\t<n matched>` per `review.pathChecklists` entry the change set touches, and `?` with a notice for a glob bash cannot compile. The default ref is the development branch: `branchStrategy.development`, else `origin/HEAD`, else the first `protectedBranches` name, else `main`.
+
+### Fixed
+
+- `ak-check-all --stop` over a change set too large for the environment (over 100000 bytes of paths) fails
+  only the gates that read `AK_EDITED_FILES`; a gate that reads only `AK_EDITED_FILES_FILE` runs, as the docs advise.
+- The `check-all` skill passes its arguments to `ak-check-all`: `/check-all --changed` runs only the gates the change
+  set touches. It ran the full set and said it takes no arguments.
+- The strict excuse backstop (`HOOK_STOP_QUALITY_GATE_STRICT=on`) no longer blocks negated or descriptive lines that
+  set nothing aside: "no known issues", "nothing here is out of scope", "the pre-existing test still passes", "kept
+  the pre-existing behaviour". A real set-aside on the same line still blocks.
+- The strict excuse backstop blocks again on set-asides that read like those descriptive uses: "the pre-existing
+  tests still fail", "kept the pre-existing bug", "no known issues besides the flaky test".
+- `src/lib.ts` synced: on Windows `which()` tries PATHEXT extensions before the bare name (see ak-git); a new `items()` export (jq's `.[]?`).
+- `ak-context-audit` counts the `data-flow-records` transcript records (Claude Code 2.1.33x; no usage in them) as
+  understood: they pulled parse coverage under 95% and printed the "numbers may be incomplete" warning on every run.
+- `ak-check-all --changed --files <list>` reads an absolute path inside the checkout as its repository path; it
+  matched no `paths` glob, so the gate was skipped and the run passed.
+- The stop gate removes a subagent's edit list only after its paths are appended to the session's list; a failed read or
+  append keeps it for the next Stop.
+- `src/lib.ts` synced with ak-guard (heredoc, `--trailer` and shell tokenizer reading); no hook here uses it.
+- `src/lib.ts` synced with ak-guard (the tokenizer records each command's separator and subshell depth); no hook here
+  uses it.
+
+### Behavior
+
+- `stop-quality-gate` gates a locked worktree once its agent finished: Claude Code's lock names the lead's process, so
+  it outlives the agent, and a finished agent's worktree waited until the lead session ended. The agent counts as
+  finished when its `subagents/agent-<id>.meta.json` beside the lead's transcript has `"finished": true`; without that
+  file the worktree waits as before.
+- `stop-quality-gate` caps its stop-gate blocks at 2 per file state and result kind (no stamp, running, failing), not
+  per file state alone. A run still going after 2 blocks ends the turn with "gates still running" (or "no stop-gate
+  result"), never "gates still failing", and keeps its paths, so the failing result it ends with still gets its two
+  blocks. Before, the capped stop dropped the paths and the failure was never enforced.
+- `stop-quality-gate` no longer blocks the lead on another worktree that is locked (Claude Code locks an isolated
+  agent's worktree while the agent lives): its edits are that agent's to gate. They wait (a `systemMessage`, paths
+  kept) and are gated at the first stop after the lock goes. Before, a subagent that ended a turn mid-work or edited
+  only through Bash for an hour handed its paths over, and every lead stop asked for `ak-check-all --stop` in that
+  worktree while the agent still changed it. A lock whose `(pid N` is gone is stale and ignored.
+- `stop-quality-gate` relaxes a block: a checkout that a still-running subagent of the session edits no longer
+  blocks the lead's stop for a stop-gate result its subagent keeps changing; it waits (a `systemMessage`) and is gated
+  at the first stop after the subagent finishes (`record-edits` keeps a subagent's paths apart until its
+  `SubagentStop`; a list untouched for an hour lost its `SubagentStop` and is handed over at the next stop, so its
+  edits are gated; a lead that carries an `agent_id` itself, as with `--agent`, hands its own list over at its stop).
+- `stop-quality-gate` on macOS: a stray listener whose environment `ps` hides (a platform binary such as
+  `/usr/bin/python3`) counts as this session's when its nearest parent whose environment shows carries the
+  session's `CLAUDE_CODE_SESSION_ID`, and blocks the stop until stopped; it was mentioned once as someone else's
+  (`ownPid()` in the shared `src/lib.ts`, see ak-guard). An orphan (parent 1) stays someone else's.
+
+### Changed
+
+- `plugin.json` declares the Claude Code floor the hooks already need: `"engines": {"claude-code": ">=2.1.139"}`.
+- `src/lib.ts` no longer carries ak-guard's shell reader (moved to ak-guard's `src/shell.ts`); it gains `runCheck()`
+  (a check marked `closed` denies when it throws) and the `AK_UNATTENDED` switch in `ask()`. No hook here uses them.
+- `ak-check-all --stop` deletes stop-gate stamps older than 24 hours (was 7 days) when it writes a new one: a stamp only serves the file state it hashes, so `.agent-kit/state/checks/` stays a handful of files.
+
 ## 0.1.1 (2026-11-30)
 
 ### Changed

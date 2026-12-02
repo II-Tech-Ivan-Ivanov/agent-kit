@@ -1,0 +1,27 @@
+{
+  "description": "The heredoc tag is the whole word (EOF-1): the redirect after its end is checked.",
+  "hook": "plugins/ak-guard/src/hooks/config-protection.ts",
+  "setup": [
+    "echo {} > {{PROJ}}/tsconfig.json"
+  ],
+  "config": {
+    "guardrails": {
+      "protectedConfigs": [
+        "tsconfig*.json"
+      ]
+    }
+  },
+  "env": {
+    "HOOK_CONFIG_PROTECTION_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat <<EOF-1 > f\nx\nEOF-1\necho '{}' > tsconfig.json"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "tsconfig*.json",
+  "sweep": true
+}

@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
+  "description": "Any existing folder directly in plugins/ is denied, not only cache/ and marketplaces/",
+  "setup": [
+    "mkdir -p {{PROJ}}/home/.claude/plugins/data"
+  ],
+  "env": {
+    "HOME": "{{PROJ}}/home"
+  },
+  "payload": {
+    "tool_name": "mcp__fs__delete_directory",
+    "tool_input": {
+      "path": "{{PROJ}}/home/.claude/plugins/data"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "plugin cache"
+}

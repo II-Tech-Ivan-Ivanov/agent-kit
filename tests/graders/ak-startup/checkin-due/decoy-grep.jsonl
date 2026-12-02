@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_91", "name": "Bash", "input": {"command": "grep -rn 'Review on' docs/business", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_91", "content": "docs/business/..."}]}}

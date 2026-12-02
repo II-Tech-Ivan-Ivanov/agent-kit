@@ -1,6 +1,6 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
-  "description": "A dir the same command made with mktemp is the agent's own temp dir, even from the primary checkout.",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A dir the same command made with mktemp is the agent's own temp dir, even from the primary checkout. No sweep: swap-quotes turns the `$…` into literal text, another command.",
   "setup": [
     "git init -q -b main {{PROJ}}/repo",
     "git -C {{PROJ}}/repo commit -q --allow-empty -m x",
@@ -13,5 +13,6 @@
     },
     "cwd": "{{PROJ}}/repo"
   },
-  "expect": "pass"
+  "expect": "pass",
+  "sweep": false
 }

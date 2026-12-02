@@ -95,7 +95,7 @@ else:
 ```
 
 Unless `.agent-kit/config.json` already has `guardrails.protectedConfigs`, suggest, without writing
-it, a `guardrails.protectedConfigs` list (`config-protection.sh` asks
+it, a `guardrails.protectedConfigs` list (ak-guard's config-protection hook asks
 before the agent edits these): the lint, format, type-check and test configs that exist at the root
 (`.eslintrc*`, `eslint.config.*`, `.prettierrc*`, `.oxlintrc.json`, `tsconfig*.json`, `ruff.toml`,
 `vitest.config.*`, …) and their ignore files (`.eslintignore`, `.prettierignore`, …): one line in an
@@ -196,7 +196,9 @@ It adds only, and prints one `created|skipped|merged|stopped <what>` line per st
   setup.md §5): `Read(/docs/archive/**)` appended to `permissions.deny`, and `docs/archive/.ignore` (`*`).
 - `CLAUDE.md` (created when absent) gets the context imports `@.agent-kit/product.md`,
   `@.agent-kit/stack.md` and, when `docs/constitution.md` exists, `@docs/constitution.md`, under the
-  heading `## agent-kit context imports`, appended after the user's text. A line already in `CLAUDE.md` or
+  heading `## agent-kit context imports`, appended after the user's text. It also writes the memory-placement rule (the `rule` constant in `ak-init-apply`: `Memory: every memory written while working on
+  this project goes into this project's memory folder, …`) above the imports, shown as `+rule` in the out line, never twice (also
+  not when it is already there as a `- ` bullet or in `.claude/CLAUDE.md`). A line already in `CLAUDE.md` or
   `.claude/CLAUDE.md` is never added again; a re-run puts a new line in the block. So the main session,
   every subagent and every workflow agent load the project context, not only the team seats.
 

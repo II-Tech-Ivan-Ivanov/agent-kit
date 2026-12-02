@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A backslash-newline joins the lines.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git reset \\\n  --hard"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "reset --hard",
+  "sweep": true
+}

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "payload": {
     "session_id": "fixture",
     "tool_name": "Bash",
@@ -10,5 +10,6 @@
   },
   "expect": "ask",
   "reasonContains": "fuser",
-  "description": "fuser -k on a computed target asks."
+  "description": "fuser -k on a computed target asks. No sweep: swap-quotes turns the `$…` into literal text, another command.",
+  "sweep": false
 }

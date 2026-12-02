@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_95", "name": "Bash", "input": {"command": "ak-startup-numbers runway --cash 420000 --costs 30000 --start 2026-12", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_95", "content": "runway 14 months"}]}}

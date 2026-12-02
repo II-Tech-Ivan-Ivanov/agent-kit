@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A ) glued to -d.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "(git update-ref -d)"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "update-ref -d",
+  "sweep": true
+}

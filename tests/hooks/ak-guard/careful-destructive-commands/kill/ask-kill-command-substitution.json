@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "payload": {
     "session_id": "fixture",
     "tool_name": "Bash",
@@ -9,6 +9,7 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "ask",
-  "reasonContains": "not a PID",
-  "description": "Targets from a command substitution cannot be resolved: ask."
+  "reasonContains": "not a literal PID",
+  "description": "Targets from a command substitution cannot be resolved: ask.",
+  "sweep": true
 }

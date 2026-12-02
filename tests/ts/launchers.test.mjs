@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("../../", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../../", import.meta.url)); // .pathname is /C:/... on Windows
 const asNode = (v) => `data:text/javascript,Object.defineProperty(process.versions,"node",{value:"${v}"})`;
 const launch = (file, v, ...args) =>
   spawnSync(process.execPath, ["--import", asNode(v), `${root}${file}`, ...args], { input: "{}", encoding: "utf8" });

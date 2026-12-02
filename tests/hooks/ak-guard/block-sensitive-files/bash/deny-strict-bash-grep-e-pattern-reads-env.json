@@ -1,0 +1,17 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
+  "description": "With -e giving the pattern, every operand of grep is a file: .env is read.",
+  "env": {
+    "HOOK_SENSITIVE_FILES_STRICT": "on"
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "grep -A 2 -e API_KEY .env"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "Blocked reading",
+  "sweep": true
+}

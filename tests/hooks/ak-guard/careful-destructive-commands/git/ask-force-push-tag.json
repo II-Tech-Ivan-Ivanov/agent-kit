@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A force push of a tag moves a published tag: it asks, as only the agent's own branches pass.",
+  "setup": [
+    "git init -q -b feat/x {{PROJ}}",
+    "git -C {{PROJ}} commit -q --allow-empty -m x",
+    "git -C {{PROJ}} tag v1.0.0"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git push -f origin v1.0.0"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "force",
+  "sweep": true
+}

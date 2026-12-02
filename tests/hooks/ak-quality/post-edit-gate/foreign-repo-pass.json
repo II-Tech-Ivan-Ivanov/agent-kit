@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/post-edit-gate.ts",
   "description": "A cloned repo inside the session's checkout has its own config: its postEdit commands never run.",
   "setup": [
     "git init -q -b main {{PROJ}}",

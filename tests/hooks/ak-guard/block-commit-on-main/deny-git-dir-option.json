@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "--git-dir points git elsewhere: the target is not resolved",
   "setup": [
     "git init -q -b main {{PROJ}}",

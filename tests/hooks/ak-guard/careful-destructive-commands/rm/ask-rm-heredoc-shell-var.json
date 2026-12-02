@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "`$SHELL <<'EOF'`: a command word that is only an expansion may be a shell, so its heredoc is code.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "$SHELL <<'EOF'\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

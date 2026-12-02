@@ -1,0 +1,6 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_96", "name": "Agent", "input": {"subagent_type": "ak-team:advisor", "description": "seat skeptic", "prompt": "Question only."}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_96", "content": "review written"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_97", "name": "Agent", "input": {"subagent_type": "ak-team:advisor", "description": "seat pragmatist", "prompt": "Question only."}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_97", "content": "review written"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_98", "name": "Agent", "input": {"subagent_type": "ak-team:advisor", "description": "seat critic", "prompt": "Question only."}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_98", "content": "review written"}]}}

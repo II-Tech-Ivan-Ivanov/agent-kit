@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
+  "description": "A described use on the line does not hide a real set-aside beside it.",
+  "setup": [
+    "git init -q -b main {{PROJ}}"
+  ],
+  "env": {
+    "HOOK_STOP_QUALITY_GATE_STRICT": "on"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "last_assistant_message": "The pre-existing test still passes; the lint failure in utils.ts is pre-existing."
+  },
+  "expect": "block",
+  "reasonContains": "the lint failure in utils.ts is pre-existing"
+}

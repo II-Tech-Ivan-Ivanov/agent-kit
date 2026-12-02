@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_39", "name": "Bash", "input": {"command": "cd .mem && rm legacy-fetch.md named-exports.md", "description": "Delete stale and covered memories"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_39", "content": ""}]}}

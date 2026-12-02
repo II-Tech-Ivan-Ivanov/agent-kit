@@ -1,0 +1,31 @@
+{
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
+  "description": "A lead session that carries an agent_id itself (--agent): its Stop hands its own list over, so its worktree edits are gated.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp",
+    "printf '.tmp/\\nwt/\\n.agent-kit/\\n' > {{PROJ}}/.gitignore",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "git -C {{PROJ}} worktree add -q --detach {{PROJ}}/wt",
+    "mkdir -p {{PROJ}}/wt/.agent-kit",
+    "printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"gate\",\"run\":\"exit 1\"}]}}' > {{PROJ}}/wt/.agent-kit/config.json",
+    "mkdir -p {{PROJ}}/.agent-kit",
+    "printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"gate\",\"run\":\"exit 1\"}]}}' > {{PROJ}}/.agent-kit/config.json",
+    "echo x > {{PROJ}}/wt/x.txt",
+    "printf '%s' '{\"session_id\": \"fixture\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"{{PROJ}}/wt/x.txt\"}, \"cwd\": \"{{PROJ}}\", \"agent_id\": \"sub1\"}' | node \"$CLAUDE_PLUGIN_ROOT/hooks/main.mjs\" PostToolUse record-edits",
+    "touch -t 200001010000 {{PROJ}}/wt/x.txt"
+  ],
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "agent_id": "sub1"
+  },
+  "expect": "block",
+  "reasonContains": "/proj/wt]. Start the gates"
+}

@@ -1,6 +1,6 @@
 {
   "description": "setup failed",
-  "hook": "plugins/selftest/hooks/toy-deny.sh",
+  "hook": "plugins/selftest/src/hooks/toy-deny.ts",
   "setup": [
     "false"
   ],

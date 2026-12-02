@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A quoted or escaped shell name is that shell: `'sh' -s <<'EOF'` runs the body.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "'sh' -s <<'EOF'\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

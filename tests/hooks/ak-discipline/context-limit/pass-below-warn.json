@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-discipline/hooks/context-limit.sh",
+  "hook": "plugins/ak-discipline/src/hooks/context-limit.ts",
   "description": "below warn: no deny, although an older call was past stop (the last usage counts)",
   "config": {
     "context": {

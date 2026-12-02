@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "description": "A heredoc body that mentions psql stays data (it used to pull the whole command into the scan).",
   "setup": [
     "git init -q -b main {{PROJ}}/repo",
@@ -13,5 +13,6 @@
     },
     "cwd": "{{PROJ}}/repo"
   },
-  "expect": "pass"
+  "expect": "pass",
+  "sweep": true
 }

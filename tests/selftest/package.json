@@ -1,0 +1,3 @@
+{
+  "description": "No type: the toy bin launchers load as CommonJS, as the real ones do outside tests/ (whose package.json says module)"
+}

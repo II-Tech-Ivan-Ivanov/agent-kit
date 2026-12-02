@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "\"git\" is git (case-insensitive file systems, .exe, quotes the shell removes)",
   "setup": [
     "git init -q -b main {{PROJ}}",
@@ -19,5 +19,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "deny",
-  "reasonContains": "'main'"
+  "reasonContains": "'main'",
+  "sweep": true
 }

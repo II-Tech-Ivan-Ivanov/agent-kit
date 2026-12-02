@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
   "env": {
     "HOME": "{{PROJ}}/home",
     "CLAUDE_CONFIG_DIR": "{{PROJ}}/profile-work/"

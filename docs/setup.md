@@ -1,6 +1,6 @@
 # Machine setup
 
-How to get agent-kit working on a machine, in order. Every step matches one line of `ak-doctor`; when you finish, `/kit-doctor` (or `ak-doctor` in a shell) prints no `missing` line, and each `warn` line names its fix (section 11).
+How to get agent-kit working on a machine, in order. Every step matches one line of `ak-doctor`; when you finish, `/kit-doctor` prints no `missing` line, and each `warn` line names its fix (section 11).
 
 There are two kinds of machine:
 
@@ -19,8 +19,8 @@ whatever is missing.
 | git | everything (required) | `sudo apt install git` | `xcode-select --install` | Git for Windows |
 | ss / lsof | worktree cleanup and the forgotten-dev-server check | `ss` ships with the OS | `lsof` ships with macOS | not available (see below) |
 | jq >= 1.6 | `ak-config`, the vet scan and the skills' jq commands (required) | `sudo apt install jq` (1.6+; on an older distro use a jqlang.github.io/jq release) | `brew install jq` | `winget install jqlang.jq` |
-| shellcheck | kit contributors only: the `shellcheck` gate of `scripts/ci-local.sh` (warning; on Linux and Windows x86_64 `scripts/tools.sh` pins one in `.tools/`) | `sudo apt install shellcheck` | `brew install shellcheck` | `winget install koalaman.shellcheck` |
-| ripgrep (`rg`) | the `vet-external-agent-content` scans (warning), and for kit contributors the `vet-static` gate of `scripts/ci-local.sh` (on Linux and Windows x86_64 `scripts/tools.sh` pins one in `.tools/`; on CI a missing `rg` fails the gate); Claude Code's own `rg` shell function is not a binary and does not count | `sudo apt install ripgrep` | `brew install ripgrep` | `winget install BurntSushi.ripgrep.MSVC` |
+| gitleaks | kit contributors only: the `secrets` gate of `node scripts/ci-local.ts` (warning; `node scripts/tools.ts` pins one in the primary checkout's `.tools/`, shared by its worktrees) | `node scripts/tools.ts` | `node scripts/tools.ts` (`brew install gitleaks` as a fallback) | `node scripts/tools.ts` |
+| ripgrep (`rg`) | the `vet-external-agent-content` scans (warning), and for kit contributors the `vet-static` gate of `node scripts/ci-local.ts` (`node scripts/tools.ts` pins one in the primary checkout's `.tools/`, shared by its worktrees; on CI a missing `rg` fails the gate); Claude Code's own `rg` shell function is not a binary and does not count | `sudo apt install ripgrep` | `brew install ripgrep` (kit contributors: `node scripts/tools.ts` first) | `winget install BurntSushi.ripgrep.MSVC` |
 | Python 3 (`python3`) | `/reflect` and `/context-audit` (warning) | `sudo apt install python3` | `xcode-select --install` | Microsoft Store Python (the python.org installer adds `python` and `py`, not `python3`) |
 | gh | `merge-pr`, `sync`, `release` | [cli.github.com](https://cli.github.com) | `brew install gh` | `winget install GitHub.cli` |
 | glab | the same, on a GitLab project (section 12) | `sudo snap install glab`, then `sudo snap connect glab:password-manager-service` | `brew install glab` | `winget install GLab.GLab` |
@@ -40,8 +40,8 @@ its `bash.exe` in your settings `env`, never at `C:\Windows\System32\bash.exe` o
 (`AK_BASH` names another; a WSL launcher is never used). WSL
 itself also works and behaves as Linux.
 
-Kit contributors need a few more tools (Claude Code, Node.js, Python 3, shellcheck, gitleaks,
-ripgrep) to run `scripts/ci-local.sh`; `CONTRIBUTING.md` in the public repository lists them per OS.
+Kit contributors need a few more tools (Claude Code, Node.js, Python 3, gitleaks,
+ripgrep) to run `node scripts/ci-local.ts`; `CONTRIBUTING.md` in the public repository lists them per OS.
 
 A native `jq.exe` writes Windows line ends (CRLF) unless it gets `-b`; `ak-config` passes `-b` on Windows, so they need a jq that takes it (any jq 1.7+, or a Windows build of 1.6; `/kit-doctor` checks). To see
 what your jq writes, run `jq -rn '"a"' | od -c` in Git Bash: `a  \n` is plain, `a  \r  \n` is CRLF.
@@ -64,7 +64,9 @@ Machine A — register the working checkout as a local folder marketplace:
 claude plugin marketplace add <path-to-kit-checkout>
 ```
 
-The checkout stays on `develop`, the development branch. Hook script edits there are live in every open session at once, so kit work happens on branches in separate worktrees of the kit, tried with `claude --plugin-dir <worktree>/plugins/<plugin>`. Rollback: `git revert` in the kit, then `/reload-plugins`.
+Hook script edits there are live in every open session at once, so kit work happens on branches in separate worktrees of the kit, tried with `claude --plugin-dir <worktree>/plugins/<plugin>`. Rollback: `git revert` in the kit, then `/reload-plugins`.
+
+A `hooks.json` change is not live: a sync that lands one leaves open sessions on the old hook registration until `/reload-plugins` or a new session, and meanwhile the fail-closed guards block every Bash call. `ak-git-sync` prints `warning: plugins changed: run /reload-plugins` when the commits it lands change `plugins/*/hooks/`, `plugins/*/.claude-plugin/` or `.claude-plugin/marketplace.json`.
 
 Machine B — register the GitHub repository:
 
@@ -72,7 +74,7 @@ Machine B — register the GitHub repository:
 claude plugin marketplace add II-Tech-Ivan-Ivanov/agent-kit
 ```
 
-With no `#ref` the marketplace follows `main`, the default branch, so other machines only ever see released states. The marketplace name is `agent-kit` on both, so plugin IDs (`<plugin>@agent-kit`) are the same everywhere.
+With no `#ref` the marketplace follows `main`, the default branch, so other machines only ever see released states. The marketplace name is `agent-kit` on both, so plugin IDs (`<plugin>@agent-kit`) are the same everywhere; a machine registers only one of them.
 
 ## 4. Install the bundles (user scope only)
 
@@ -84,12 +86,7 @@ claude plugin install ak-core@agent-kit
 `ak-guard`, `ak-git`, `ak-quality` and `ak-discipline`. Installing those four directly works too.
 Add `ak-team@agent-kit`, `ak-spec@agent-kit` and `ak-startup@agent-kit` when a project uses them (they are off by default).
 
-Never pass `--scope project`. Project-scope install rows are keyed by folder path; a linked git worktree then loads the wrong row and hides the user-scope install. `ak-doctor` reports every project-scope row with the exact uninstall command:
-
-```bash
-claude plugin uninstall <plugin>@agent-kit --scope project   # run inside the project it names
-claude plugin install <plugin>@agent-kit
-```
+Never pass `--scope project`. Project-scope install rows are keyed by folder path; a linked git worktree then loads the wrong row and hides the user-scope install. `ak-doctor` names each project-scope row that shadows the user-scope install. Delete that row from `~/.claude/plugins/installed_plugins.json`, and run `claude plugin install <plugin>@agent-kit --scope user` if there is no user-scope row. Do not run `claude plugin uninstall --scope project`: it also removes the plugin from that folder's committed `.claude/settings.json`.
 
 ## 5. What a project commits
 
@@ -124,7 +121,8 @@ When a project enables `ak-team` and a team has a teammate seat (`/tech.audit` a
    ```
 
 `ak-startup` (business decisions: `/startup.board` and the `startup.*` business-record skills) runs its board as an ak-team team, so a project
-that enables it does both steps above and commits both plugin lines:
+that enables it commits both plugin lines (the board's seats are subagents and need neither step above;
+ak-team's own teammate teams do):
 
 ```json
 { "enabledPlugins": { "ak-team@agent-kit": true, "ak-startup@agent-kit": true } }
@@ -217,10 +215,10 @@ block of its `.claude/settings.json`.
 
 ## 11. Check
 
-Run `/kit-doctor` in a project session, or `ak-doctor` in a shell from the project root. Exit code 1 means at least one line says `missing`; `warn` lines never change it.
+Run `/kit-doctor` in a project session. The kit's `ak-*` commands are on the PATH of Claude Code's Bash tool only, not of your own terminal; there, run `ak-doctor` by its path ([CONFIGURATION.md](../CONFIGURATION.md) section 8) from the project root. Exit code 1 means at least one line says `missing`; `warn` lines never change it.
 
 Two `warn` lines are about your user settings, which the kit never writes: "auto-compact off" and "idle
-compaction off" recommend `"autoCompactEnabled": false` and `"idleCompaction": false` in `~/.claude/settings.json`
+compaction off" (only when the context-limit hook is on) recommend `"autoCompactEnabled": false` and `"idleCompaction": false` in `~/.claude/settings.json`
 (`$CLAUDE_CONFIG_DIR/settings.json` when that is set).
 
 ## 12. GitLab projects
@@ -270,6 +268,9 @@ alias sets `"git": {"forge": "gitlab", "forgeHost": "<API host>"}` in `.agent-ki
    with `~/.gitconfig-<account>` holding that account's `[user]` `email = <commit email>`. The last two
    `includeIf` lines cover a clone made with the plain SSH or HTTPS URL: git stores the URL as typed
    and rewrites it only when it connects. `git config user.email` in the project shows which one applies.
+
+Several GitHub accounts: set `github.user` per folder tree ([CONFIGURATION.md](../CONFIGURATION.md) section 2,
+"Which GitHub account").
 
 ## Updates (machine B)
 

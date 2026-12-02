@@ -1,0 +1,26 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "os": [
+    "darwin"
+  ],
+  "setup": [
+    "env CLAUDE_CODE_SESSION_ID=fixture setsid bash -c '(exec -a \"ak-orphan-{{PROJ}}\" sleep 20 &)' >/dev/null 2>&1 </dev/null",
+    "for i in $(seq 50); do p=$(pgrep -f 'ak-orphan-{{PROJ}}') && [ \"$(ps -o ppid= -p $p | tr -d ' ')\" = 1 ] && exit 0; sleep 0.1; done; exit 1",
+    "mkdir {{PROJ}}/.hidenv && IFS=: read -ra ds <<<\"$PATH\" && for d in \"${ds[@]}\"; do [ -d \"$d\" ] && ln -s \"$d\"/* {{PROJ}}/.hidenv/ 2>/dev/null; done; rm -f {{PROJ}}/.hidenv/ps && printf '%s\\n' '#!/bin/bash' 'a=(); for x in \"$@\"; do case $x in -E) ;; eww) a+=(ww) ;; *) a+=(\"$x\") ;; esac; done; exec /bin/ps \"${a[@]}\"' >{{PROJ}}/.hidenv/ps && chmod +x {{PROJ}}/.hidenv/ps"
+  ],
+  "env": {
+    "PATH": "{{PROJ}}/.hidenv"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "pkill -f ak-orphan-{{PROJ}}"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "matches PID",
+  "description": "macOS: an orphan (parent 1) whose environment is hidden has no parent to vouch for it: ask, though it was started with this session's id. The ps on PATH drops -E and e, so the environment is hidden even where it shows (SIP off, as on CI runners).",
+  "sweep": true
+}

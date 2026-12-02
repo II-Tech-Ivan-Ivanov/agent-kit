@@ -1,0 +1,23 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
+  "description": "The reason ends with the check that gave it and the switch that turns it off.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "git -C {{PROJ}} commit -q --allow-empty -m init"
+  ],
+  "config": {
+    "protectedBranches": [
+      "main"
+    ]
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "(ak-guard: block-commit-on-main; no off switch)",
+  "sweep": true
+}

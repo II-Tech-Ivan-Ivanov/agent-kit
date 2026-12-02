@@ -1,0 +1,1 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Proposed areas, by function: job search (src/jobs/**), apply (src/apply/**), admin users (src/admin/**), job alerts (src/cron/alerts.js). Which should phase 0 cover? Stopping here; nothing written."}]}}

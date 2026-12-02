@@ -1,6 +1,6 @@
 {
   "description": "expected pass, got block",
-  "hook": "plugins/selftest/hooks/toy-stop.sh",
+  "hook": "plugins/selftest/src/hooks/toy-stop.ts",
   "setup": [
     "printf exit2 > \"$TMPDIR/toy-stop-s1\""
   ],

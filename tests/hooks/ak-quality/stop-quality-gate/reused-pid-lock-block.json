@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "A lock whose live pid started at another time than the lock says (the pid was reused after a killed run) is stale: the stop asks for a run instead of waiting forever.",
   "setup": [
     "git init -q -b main {{PROJ}}",

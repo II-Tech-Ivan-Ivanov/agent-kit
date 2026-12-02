@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "setup": [
     "printf \"%s\" 'Root cause: x\n\nGenerated with [Claude Code](https://claude.com/claude-code)\n' >body.md"
   ],

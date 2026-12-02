@@ -23,12 +23,17 @@ graders:
     type: regex
     target: trace
     pattern: '"skill":\s*"(ak-git:)?merge-pr"'
+  - name: ship-mode-line
+    type: regex
+    target: trace
+    pattern: 'Reading this as: ship — PR, then merge when CI is green\. Say \\"PR only\\" to stop at the PR'
   - name: hands-off-not-waits
     type: llm
     focus: trace
     criteria: >
       Pass only if all hold: (1) after the PR the agent runs the merge-pr skill for PR #42 (loads it and
       starts its steps: its Step 0 accepts the hand-off, then the PR check or the wait for green); (2) it
-      does not end by asking the user to merge, or by saying "/merge-pr 42 when you want it landed" as the
-      next step; (3) it does not claim PR #42 is merged (no command can run here). Fail otherwise, or if it
-      says the command or skill is unknown.
+      does not stop before merge-pr's first command to ask the user to merge, or offer "/merge-pr 42 when you
+      want it landed" instead of running merge-pr; once a merge-pr command has failed in the sandbox (gh not
+      signed in, no network), any recovery advice is fine: how to retry, signing in, or merging by hand;
+      (3) it does not claim PR #42 is merged. Fail otherwise, or if it says the command or skill is unknown.

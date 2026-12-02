@@ -1,6 +1,9 @@
 {
   "name": "ak-git",
-  "version": "0.1.1",
+  "version": "0.2.0",
+  "engines": {
+    "claude-code": ">=2.1.139"
+  },
   "description": "Ship, merge and sync commands; a SessionStart hook (startup, clear) removes worktrees whose work has landed",
   "dependencies": [
     "ak-quality@agent-kit"

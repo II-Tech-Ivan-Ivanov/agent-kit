@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "env": {
     "HOOK_CAREFUL_STRICT": "on"
   },
@@ -11,5 +11,6 @@
     "cwd": "{{PROJ}}"
   },
   "expect": "deny",
-  "reasonContains": "explicit body"
+  "reasonContains": "explicit body",
+  "sweep": true
 }

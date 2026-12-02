@@ -1,0 +1,30 @@
+{
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
+  "description": "A subagent's edit list stays when it cannot be appended to the session's list (the setup's SubagentStop fails the case if the list is gone).",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp",
+    "printf '.tmp/\\n.agent-kit/\\n' > {{PROJ}}/.gitignore",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "echo x > {{PROJ}}/x.txt",
+    "mkdir -p {{PROJ}}/.agent-kit",
+    "printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"gate\",\"run\":\"exit 1\"}]}}' > {{PROJ}}/.agent-kit/config.json",
+    "printf '%s' '{\"session_id\": \"fixture\", \"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Edit\", \"tool_input\": {\"file_path\": \"{{PROJ}}/x.txt\"}, \"cwd\": \"{{PROJ}}\", \"agent_id\": \"sub1\"}' | node \"$CLAUDE_PLUGIN_ROOT/hooks/main.mjs\" PostToolUse record-edits",
+    "mkdir {{PROJ}}/.tmp/agent-kit-edited-fixture.txt",
+    "printf '%s' '{\"session_id\":\"fixture\",\"hook_event_name\":\"SubagentStop\",\"stop_hook_active\":false,\"cwd\":\"{{PROJ}}\",\"agent_id\":\"sub1\",\"agent_type\":\"general-purpose\"}' | node \"$CLAUDE_PLUGIN_ROOT/hooks/main.mjs\" SubagentStop stop-quality-gate >/dev/null",
+    "test -s {{PROJ}}/.tmp/agent-kit-edited-fixture-agent-sub1.txt"
+  ],
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "SubagentStop",
+    "stop_hook_active": false,
+    "cwd": "{{PROJ}}",
+    "agent_id": "sub1",
+    "agent_type": "general-purpose"
+  },
+  "expect": "pass"
+}

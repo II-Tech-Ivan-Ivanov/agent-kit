@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "`  EOF` does not end an <<EOF body (bash: only `EOF` does): the body ends at EOF, and the rm runs.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat <<EOF > f\n  EOF\ncat <<X\nEOF\nrm -rf /some/dir\nX"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

@@ -119,14 +119,15 @@ const kept: string[] = [];
 const waiting: string[] = [];
 const unchecked: string[] = [];
 for (const w of out(["worktree", "list", "--porcelain"]).split("\n").filter((l) => l.startsWith("worktree ")).map((l) => l.slice(9))) {
-  if (w === primary || !w.startsWith(`${c.wtRoot}/`)) continue;
+  // never the session's own worktree: where process cwds are unknown (Windows) nothing shows it in use
+  if (w === primary || w === self || !w.startsWith(`${c.wtRoot}/`)) continue;
   const br = out(["-C", w, "branch", "--show-current"]);
   const n = w.slice(c.wtRoot.length + 1);
   if (br && isProtected(br, c)) continue;
   const dirty = run("git", ["-C", w, "status", "--short"]).stdout.split("\n").filter(Boolean).slice(0, 5).map((l) => `${l} `).join("");
-  // Leftover processes are stopped only where the worktree would go, apart from those processes: not
-  // this session's, and wtVerdict says remove once its process list is ignored.
-  if (patterns.length && w !== self) {
+  // Leftover processes are stopped only where the worktree would go, apart from those processes: wtVerdict says
+  // remove once its process list is ignored.
+  if (patterns.length) {
     const holders = wtHolders(w, c);
     if (holders.length && wtVerdict(w, br, { ...c, cwds: [] }) === "remove") stopLeftovers(w, n, holders);
   }
@@ -136,16 +137,12 @@ for (const w of out(["worktree", "list", "--porcelain"]).split("\n").filter((l) 
   const unc = dirty ? `; uncommitted changes: ${dirty}` : "";
   switch (v.split("\t")[0]) {
     case "locked":
-      if (w !== self) {
-        kept.push(`${w} (${br || "detached"}): locked (a running agent or git worktree lock holds it)${unc}`);
-        note("kept", n, br, "locked");
-      }
+      kept.push(`${w} (${br || "detached"}): locked (a running agent or git worktree lock holds it)${unc}`);
+      note("kept", n, br, "locked");
       break;
     case "held":
-      if (w !== self) {
-        kept.push(`${w} (${br || "detached"}): in use by ${holderDesc(why.split(" "))}${unc}`);
-        note("kept", n, br, "in use");
-      }
+      kept.push(`${w} (${br || "detached"}): in use by ${holderDesc(why.split(" "))}${unc}`);
+      note("kept", n, br, "in use");
       break;
     case "dirty":
       decide.push(`${w} (${br || "detached"}): uncommitted changes: ${dirty}`);
@@ -172,10 +169,8 @@ for (const w of out(["worktree", "list", "--porcelain"]).split("\n").filter((l) 
       note("decide", n, br, `holds ignored files that removing it would delete: ${why}`);
       break;
     case "unchecked":
-      if (w !== self) {
-        unchecked.push(what);
-        note("unchecked", n, br, "");
-      }
+      unchecked.push(what);
+      note("unchecked", n, br, "");
       break;
     case "remove":
       if (run("git", ["worktree", "remove", w]).status === 0) {

@@ -5,7 +5,7 @@
 // worktree <worktrees.root>/plan-<slug> with no change folder. Prints JSON. --json is a no-op.
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
-import { cmdShim, compact, git } from "../lib.ts";
+import { cmdShim, compact, git, run } from "../lib.ts";
 import { devBranch, linkLocalConfig, worktreesRoot } from "./_spec-common.ts";
 import { fail, isFile, loud, out, primaryRoot, print, warn } from "./_spec-io.ts";
 
@@ -15,7 +15,8 @@ const USAGE = `Usage: ak-create-feature-branch --short-name <slug> <feature desc
 
 Creates:
   - git branch feat/<slug> from the development branch (branchStrategy.development, else
-    origin/HEAD, else the first protectedBranches name, else main): the branch its PR targets
+    origin/HEAD, else the first protectedBranches name, else main): the branch its PR targets, as fetched
+    from origin; with no origin, or one that lacks it, the local branch, with a warning
   - worktree <primary>/<worktrees.root>/baux-<slug>  (worktrees.root from .agent-kit/config.json;
     default .claude/worktrees)
   - change folder <worktree>/docs/changes/<slug>/ with .change.yaml
@@ -24,7 +25,7 @@ Pipeline subfolders (1-requirements/ to 6-verification/) are created by their co
 Every new worktree gets a symlink to the primary checkout's .claude/settings.local.json and
 .agent-kit/config.local.json when the primary has the file and the worktree ignores and lacks it.
 A slug starting CR-<n>- keeps that prefix upper-case (a change request, docs/changes/CR-<n>-<name>/).
-Refuses a taken slug (branch, local or on origin; worktree; docs/changes/<slug> or docs/archive/changes/<slug> on origin)
+Refuses a taken slug (branch, local or on origin; worktree; docs/changes/<slug> or docs/archive/changes/<slug> on the development branch)
 and the reserved names archive, changes, phases.
 
 --epic <phase>/<epic> (or docs/phases/<phase>/<epic>): epic work, the same way for an epic folder that
@@ -80,12 +81,23 @@ let branch = `feat/${slug}`;
 const changeWorktree = `${wtRoot}/baux-${slug}`;
 const changeDir = epic ? `${changeWorktree}/docs/phases/${epic}` : `${changeWorktree}/docs/changes/${slug}`;
 
-if (!loud(["fetch", "-q", "origin", base])) err(`git fetch origin ${base} failed`);
-// taken(b): a local branch, or origin has it (origin was just reachable, so any other rc means not taken)
+// origin/<base> when it can be fetched; else (no origin, or it lacks the branch) the local <base>, with a warning
+let start = `origin/${base}`;
+const fetched = run("git", ["fetch", "-q", "origin", base]);
+if (fetched.status !== 0) {
+  // any other fetch failure (offline, auth) stops: ls-remote exit 2 is an answering origin without the branch
+  if (git(["remote", "get-url", "origin"]).status === 0 && git(["ls-remote", "--exit-code", "--heads", "origin", base]).status !== 2)
+    err(`git fetch origin ${base} failed: ${fetched.stderr.trim().split("\n")[0]}`);
+  if (git(["rev-parse", "-q", "--verify", `refs/heads/${base}^{commit}`]).status !== 0)
+    err(`git fetch origin ${base} failed and there is no local ${base}`);
+  start = base;
+  warn(`warn: no origin/${base} (no origin, or it lacks ${base}); starting from the local ${base}\n`);
+}
+// taken(b): a local branch, or origin has it (any other rc, no origin included, means not taken)
 const taken = (b: string) =>
   git(["rev-parse", "-q", "--verify", `refs/heads/${b}`]).status === 0 ||
   git(["ls-remote", "--exit-code", "--heads", "origin", b]).status === 0;
-const onBase = (p: string) => git(["cat-file", "-e", `origin/${base}:${p}`]).status === 0;
+const onBase = (p: string) => git(["cat-file", "-e", `${start}:${p}`]).status === 0;
 const exists = (p: string) => fs.existsSync(p);
 
 if (plan) {
@@ -93,16 +105,18 @@ if (plan) {
   const worktree = `${wtRoot}/plan-${slug}`;
   if (taken(branch) || exists(worktree))
     err(`plan '${slug}' is taken (${branch} or ${worktree} exists); choose another name or work in that worktree`);
-  if (!loud(["worktree", "add", "-q", "--no-track", "-b", branch, worktree, `origin/${base}`], 2)) err("git worktree add failed");
+  if (!loud(["worktree", "add", "-q", "--no-track", "-b", branch, worktree, start], 2)) err("git worktree add failed");
   linkLocalConfig(primary, worktree);
   print(compact({ BRANCH: branch, WORKTREE: worktree }));
   process.exit(0);
 }
 if (epic) {
   if (!onBase(`docs/phases/${epic}/requirements.md`))
-    err(`no epic docs/phases/${epic}/requirements.md on origin/${base}; add the epic first (/spec.roadmap epics)`);
+    err(
+      `no epic docs/phases/${epic}/requirements.md on ${start}; add the epic first (/spec.roadmap epics), or merge the plan branch that adds it into ${base}`,
+    );
   if (onBase(`docs/phases/${epic}/.change.yaml`))
-    err(`epic ${epic} already has a .change.yaml on origin/${base}: its work started; pass the folder to the command instead`);
+    err(`epic ${epic} already has a .change.yaml on ${start}: its work started; pass the folder to the command instead`);
 }
 if (taken(branch) || exists(changeWorktree) || (!epic && (onBase(`docs/changes/${slug}`) || onBase(`docs/archive/changes/${slug}`))))
   fail(
@@ -110,7 +124,7 @@ if (taken(branch) || exists(changeWorktree) || (!epic && (onBase(`docs/changes/$
       "Choose a different --short-name, or pass the existing change folder to /spec.specify.",
   );
 
-if (!loud(["worktree", "add", "-q", "--no-track", "-b", branch, changeWorktree, `origin/${base}`], 2)) err("git worktree add failed");
+if (!loud(["worktree", "add", "-q", "--no-track", "-b", branch, changeWorktree, start], 2)) err("git worktree add failed");
 linkLocalConfig(primary, changeWorktree);
 if (isFile(`${changeWorktree}/pnpm-lock.yaml`)) {
   // Windows: pnpm is a .cmd there, which only cmd.exe starts (cmdShim; no shell: true, DEP0190)

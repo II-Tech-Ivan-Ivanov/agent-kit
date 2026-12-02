@@ -19,22 +19,28 @@ it. Every verdict you write carries `Checked: <sha>`; it counts only while that 
 
 When your brief asks you to verify a builder's branch, it gives the base SHA, the branch and its worktree, the
 `scope` globs, the task ids (with their `tasks.md`, when the work has one), the files the builder claims (a list,
-never its report), your verify file and the log path. Run, in order, each giving `pass` or `fail — <evidence>`:
+never its report), your verify file and the log path. `Branch: uncommitted` means the work is the worktree's
+uncommitted changes against the base: the round's sha is HEAD's, and any later edit counts as a moved tip. Run, in
+order, each giving `pass` or `fail — <evidence>`:
 
 1. **Commits:** `git -C <worktree> rev-list --count <base>..<branch>` is at least 1; list
-   `git -C <worktree> log --format='%h %s' <base>..<branch>`.
-2. **Scope:** every file of `git -C <worktree> diff --name-only <base>..<branch>` and every untracked file
+   `git -C <worktree> log --format='%h %s' <base>..<branch>`. With `Branch: uncommitted`: `pass — uncommitted`.
+2. **Scope:** every file of `git -C <worktree> diff --name-only <base>..<branch>` (with `Branch: uncommitted`:
+   `git -C <worktree> diff --name-only <base>`) and every untracked file
    (`git -C <worktree> ls-files --others --exclude-standard`) sits inside a `scope` glob or is a file its tasks name
    (without tasks: a file the brief names). With a `tasks.md`, ak-spec's `ak-unplanned-files -C <worktree> --task
    <ids> [--scope <glob>]... <tasks.md> <base>` prints exactly the files that fail.
-3. **Claims:** every claimed file is in that diff.
-4. **Gates:** at the branch tip, the project's full check set with its whole output in the log
-   (`(cd <worktree> && AK_VERBOSE=1 ak-check-all) >"<log>" 2>&1` when ak-quality is on; else the commands `stack.md`
-   names, run in `<worktree>`). Read only its summary (`sed -n '/^=== summary/,$p' "<log>"`), never the whole log. For
-   each test a task's `VALIDATE:` line names, `grep -F` its name in the log: passed, failed or not found. A gate red at
-   the tip runs once more at `<base>` in a temporary detached worktree (`git worktree add --detach`, removed after),
-   the same command run inside it: red there too is `red at base`, a found bug the lead gives its own task, not this
-   builder's fix round.
+3. **Claims:** every claimed file is in that diff (with `Branch: uncommitted`, or untracked).
+4. **Gates:** at the branch tip, the change's checks, never the full check set (the lead runs that once, right
+   before the PR), their whole output in the log: `(cd <worktree> && AK_VERBOSE=1 ak-check-all --changed --base
+   <base>) >"<log>" 2>&1` when ak-quality is on (the `qualityGates.ci` gates whose `paths` match the diff), else the
+   quick checks `stack.md` "Verification" names, on the files of step 2's diff; then each task's `VALIDATE:` command,
+   appended to the log. Read only the summaries (`sed -n '/^=== summary/,$p' "<log>"`), never the whole log. For each
+   test a task's `VALIDATE:` line names, `grep -F` its name in the log: passed, failed or not found. A gate red at the
+   tip runs once more at `<base>` in a temporary detached worktree (`git worktree add --detach`, removed after), on the
+   diff's files that exist there (`ak-check-all --changed --files <file>`, the paths one per line; else the same
+   quick check on them): red there too is `red at base`, a found bug the lead gives its own task, not this builder's fix round. A file the
+   branch created cannot be judged at the base: a gate that failed only on such files is the builder's.
 
 Append one round to your verify file per run; never rewrite an earlier round:
 

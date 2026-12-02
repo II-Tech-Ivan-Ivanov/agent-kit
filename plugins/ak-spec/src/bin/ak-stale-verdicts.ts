@@ -1,7 +1,9 @@
 // Usage: ak-stale-verdicts <CHANGE_DIR>
 // Which verdicts of 6-verification/verification.md still count at HEAD (/spec.implement Phase 8), no model tokens.
-// Candidates: the newest bullet under ## Gate runs and every bullet under ## Exit. One line each:
+// Candidates: the newest bullet under ## Gate runs tagged full (`- <step> · full · …`) and every bullet under ## Exit.
+// One line each:
 //   current|stale|unknown <file>:<line> <sha>
+// and `missing <file>:<## Gate runs line> full` when no gate run is tagged full (a full run must still be made).
 // current: its Checked: <sha> is a commit and nothing outside the change folder changed since; stale: something did;
 // unknown: no Checked: sha, or not a commit in this clone. Exit 0: all current; 1: any other; 2: usage or no file.
 import { atHead } from "./_spec-common.ts";
@@ -26,16 +28,24 @@ const sha = (l: string): string => {
 const cands: [number, string][] = [];
 let sec = "";
 let gate: [number, string] | undefined;
+let gateHead = 0;
 lines(f).forEach((l, i) => {
-  if (l.startsWith("## ")) sec = l.startsWith("## Gate runs") ? "g" : l.startsWith("## Exit") ? "e" : "";
-  else if (sec && /^\s*-/.test(l)) {
-    if (sec === "g") gate = [i + 1, sha(l)];
-    else cands.push([i + 1, sha(l)]);
+  if (l.startsWith("## ")) {
+    sec = l.startsWith("## Gate runs") ? "g" : l.startsWith("## Exit") ? "e" : "";
+    if (sec === "g") gateHead = i + 1;
+  } else if (sec && /^\s*-/.test(l)) {
+    if (sec === "g") {
+      if (/·\s*full\s*·/.test(l)) gate = [i + 1, sha(l)];
+    } else cands.push([i + 1, sha(l)]);
   }
 });
 if (gate) cands.push(gate);
 
 let rc = 0;
+if (!gate) {
+  rc = 1;
+  print(`missing ${rel}/6-verification/verification.md:${gateHead || 1} full\n`);
+}
 for (const [n, s] of cands) {
   const st = !s || out(["-C", top, "cat-file", "-t", s]).s !== "commit" ? "unknown" : atHead(top, rel, s) ? "current" : "stale";
   if (st !== "current") rc = 1;

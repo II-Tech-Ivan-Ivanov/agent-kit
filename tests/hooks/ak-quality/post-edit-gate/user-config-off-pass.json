@@ -1,6 +1,6 @@
 {
   "description": "userConfig hook_post_edit_gate=false turns the hook off for this user (no settings env entry)",
-  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/post-edit-gate.ts",
   "env": {
     "CLAUDE_PLUGIN_OPTION_HOOK_POST_EDIT_GATE": "false"
   },

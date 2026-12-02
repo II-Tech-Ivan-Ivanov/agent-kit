@@ -1,0 +1,18 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A * refspec writes every matching branch: it asks.",
+  "setup": [
+    "git init -q -b feat/x {{PROJ}}",
+    "git -C {{PROJ}} commit -q --allow-empty -m x"
+  ],
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git push origin '+refs/heads/*:refs/heads/*'"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "push --force",
+  "sweep": true
+}

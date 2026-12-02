@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
   "description": "A glob that also matches ordinary files (package.json) does not target a secret",
   "env": {
     "HOOK_SENSITIVE_FILES_STRICT": "on"

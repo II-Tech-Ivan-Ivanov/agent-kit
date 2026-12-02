@@ -1,0 +1,13 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A redirect target named at is a file, not the at command.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "mysql -e 'select 1' db <<'EOF' > out/at\nrm -rf x\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "sweep": true
+}

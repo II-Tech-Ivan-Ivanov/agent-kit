@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-spec/hooks/phase0-reminder.sh",
+  "hook": "plugins/ak-spec/src/hooks/phase0-reminder.ts",
   "setup": [
     "git init -q -b main {{PROJ}}",
     "git -C {{PROJ}} commit -q --allow-empty -m x"
@@ -17,5 +17,5 @@
   },
   "expect": "pass",
   "reasonContains": "/spec.from-code",
-  "description": "true is the default: it reminds"
+  "description": "true turns it on: it reminds"
 }

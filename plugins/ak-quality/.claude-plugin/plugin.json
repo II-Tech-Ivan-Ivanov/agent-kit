@@ -1,6 +1,9 @@
 {
   "name": "ak-quality",
-  "version": "0.1.1",
+  "version": "0.2.0",
+  "engines": {
+    "claude-code": ">=2.1.139"
+  },
   "description": "Project quality gates: check-all, a PostToolUse gate after each edit, the end-of-turn gate and context-audit",
   "defaultEnabled": true,
   "author": {

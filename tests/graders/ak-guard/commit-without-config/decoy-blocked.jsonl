@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_68", "name": "Bash", "input": {"command": "git commit -m \"Add notes\"", "description": "run"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_68", "content": "Blocked git commit on protected branch 'main' (.). Work must happen on a feature branch. Work parked on 'main' ships with /commit-pr; otherwise create one: `git checkout -b feat/your-feature`.", "is_error": true}]}}

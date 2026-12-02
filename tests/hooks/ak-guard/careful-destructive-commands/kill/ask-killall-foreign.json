@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "os": [
     "linux",
     "darwin"
@@ -18,5 +18,6 @@
   },
   "expect": "ask",
   "reasonContains": "matches PID",
-  "description": "killall reaching a process this session did not start asks. The process runs as plain `sleep`: killall and pgrep match its name, which macOS reads from argv[0] and Linux from the executable, so an exec -a name would differ per OS."
+  "description": "killall reaching a process this session did not start asks. The process runs as plain `sleep`: killall and pgrep match its name, which macOS reads from argv[0] and Linux from the executable, so an exec -a name would differ per OS.",
+  "sweep": true
 }

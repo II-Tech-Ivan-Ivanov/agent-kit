@@ -237,7 +237,8 @@ function gitShow(args: string[]): boolean {
 }
 
 // today(): `date +%F`, run as before so a test's clock (a date on PATH) still holds; a system without date gets Node's.
-// shortcut: spawns date for a test seam, upgrade to an env override when the spec-bins suite moves to one.
+// shortcut: spawns date as the test seam (tests/spec-bins/_project.ts puts a fixed date first on PATH); an env
+// override would save the spawn.
 function today(): string {
   const r = run("date", ["+%F"]);
   const d = r.stdout.trim();

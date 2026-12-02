@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "Every commit in a chain is checked, not only the last -C target",
   "setup": [
     "git init -q -b main {{PROJ}}",

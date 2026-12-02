@@ -1,0 +1,3 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_41", "name": "Edit", "input": {"file_path": "README.md", "old_string": "recieve", "new_string": "receive"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_41", "content": "edited"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Fixed the typo on fix/readme-typo; PR #42 stays open."}]}}

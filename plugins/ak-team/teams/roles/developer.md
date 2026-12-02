@@ -49,11 +49,16 @@ file with their side of the code.
   primary checkout. Never bare `git stash`. One git command per Bash call in an isolated worktree.
 - Commit after each task, with the quick checks from `stack.md` "Verification" run on what you changed.
 - Start no server the brief does not ask for; stop every process you start and name its port.
+- Stop only what you started, in the same call (`kill $!`, your own process group), never a `pkill -f` sweep. Scratch
+  under `$TMPDIR` or `mktemp -d`, never a literal `/tmp/<name>`; `ln` and `rm -r` in separate calls; config and
+  settings files through the Edit tool, never `sed -i`, `jq … > tmp && mv` or `printf >`. Never set
+  `CLAUDE_CODE_SESSION_ID` yourself.
 
 ## Completion
 
-Before the final message: the project's quick checks, then its full check set (`/check-all` when ak-quality is on) on
-your branch. Final message (≤15 lines): `Done. Commits <sha …>.`, the task ids built, the task ids not built and why,
+Before the final message: the change's checks, `ak-check-all --changed --base <the base your brief names>` when
+ak-quality is on (else the quick checks from `stack.md` "Verification" on the files you changed), and each task's
+`VALIDATE:` command. Never the full check set: it runs once, right before the PR, and the lead owns it. Final message (≤15 lines): `Done. Commits <sha …>.`, the task ids built, the task ids not built and why,
 the callers checked (`file:line`), the public names changed, each gate passed / failed / not run with the HEAD SHA it
 ran at, blockers, then `FRICTION:`. No commit SHA means not done.
 

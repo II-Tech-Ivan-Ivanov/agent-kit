@@ -33,7 +33,10 @@ reconciles it. A contract-changing task: after its commit, message the lead
 
 ## Finish
 
-Run the project's full check set on your branch. Final message as your role's Completion section says, with every
+Run the change's checks on your branch: `ak-check-all --changed --base <the change branch tip your prompt names>`
+when ak-quality is on (else the quick checks `stack.md` "Verification" names, on the files you changed), and each
+task's `VALIDATE:` command. Never the full check set: the lead runs it once, before delivery.
+Final message as your role's Completion section says, with every
 commit SHA and the task ids built.
 
 ## Merge conflict (Phase 5)

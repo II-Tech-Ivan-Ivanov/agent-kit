@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/careful-destructive-commands.sh",
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
   "payload": {
     "tool_name": "Bash",
     "tool_input": {
@@ -7,5 +7,7 @@
     },
     "cwd": "{{PROJ}}"
   },
-  "expect": "pass"
+  "expect": "pass",
+  "sweep": false,
+  "description": "No sweep: the build-artifact pass takes only a bare, unquoted rm -r; a prefix, cd or quotes ask (the safe side)."
 }

@@ -1,0 +1,29 @@
+{
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
+  "description": "A run still going after 2 blocks ends the turn as running, never as still failing.",
+  "setup": [
+    "git init -q -b main {{PROJ}}",
+    "mkdir -p {{PROJ}}/.tmp {{PROJ}}/.agent-kit",
+    "printf '.tmp/\\n.agent-kit/\\n' > {{PROJ}}/.gitignore",
+    "printf '%s' '{\"qualityGates\":{\"stop\":[{\"name\":\"always-fails\",\"run\":\"echo boom; exit 1\"}]}}' > {{PROJ}}/.agent-kit/config.json",
+    "git -C {{PROJ}} add -A",
+    "git -C {{PROJ}} -c user.name=t -c user.email=t@t commit -q -m init",
+    "echo x > {{PROJ}}/edited.txt",
+    "res=$(\"$CLAUDE_PLUGIN_ROOT/bin/ak-check-all\" --stamp) && mkdir -p \"$(dirname \"$res\")\" && { sleep 60 >/dev/null 2>&1 </dev/null & echo $! > \"${res%.json}.lock\"; }",
+    "for i in 1 2; do printf '{\"session_id\":\"fixture\",\"hook_event_name\":\"Stop\",\"stop_hook_active\":true,\"cwd\":\"{{PROJ}}\"}' | node \"$CLAUDE_PLUGIN_ROOT/hooks/main.mjs\" Stop stop-quality-gate | grep -q '\"decision\": \"block\"'; done"
+  ],
+  "env": {
+    "TMPDIR": "{{PROJ}}/.tmp"
+  },
+  "payload": {
+    "session_id": "fixture",
+    "hook_event_name": "Stop",
+    "stop_hook_active": true,
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "shown": "gates still running after 2 blocks",
+  "shownLacks": [
+    "still failing"
+  ]
+}

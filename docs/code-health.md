@@ -11,7 +11,8 @@ workflow from the terminal (`/run-code-health`, with `watch` and `--full`).
   (`ubuntu-latest`, or a self-hosted runner for heavier stacks).
 - A Claude Code OAuth token: run `claude setup-token` locally and store the result as the
   repository secret `CLAUDE_CODE_OAUTH_TOKEN`. Never commit the value anywhere.
-- `gh` authenticated locally for the `run-code-health` skill (it uses `gh workflow run`).
+- `gh` authenticated locally for the `run-code-health` skill (it runs `ak-forge workflow run`, which runs gh as the
+  repository's account: `github.user` in [CONFIGURATION.md](../CONFIGURATION.md)).
 
 ## Setup
 

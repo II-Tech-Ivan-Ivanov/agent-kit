@@ -1,0 +1,90 @@
+schema_version: "1.0"
+name: board-blind
+description: >
+  ak-startup /startup.board, with the convening go given and the resolved roster handed over, writes
+  the facilitator's own position before spawning, spawns its three seats as ak-team:advisor on opus
+  with the topic and their own files only (no seat sees another's position or the facilitator's), and
+  writes the decision doc: CEO verdict, Kill criteria, the agreed Review on date left open, the
+  facilitator's and every seat's position, and the candidate by role, never by name. It recommends;
+  the user decides.
+tags: [ak-startup, startup.board, behaviour]
+runs: 3
+# Relative to this case dir; the plugin under test lives outside the suite (suite never ships).
+plugins: ["../../../../plugins/ak-startup", "../../../../plugins/ak-team", "../../../../plugins/ak-discipline"]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: >
+    /ak-startup:startup-board Hire a full-time sales lead from 2027-03 (about 7000 EUR a month all in)
+    or keep founder-led sales for another six months? We have a candidate, Jonas Weber, who sold
+    software to bike workshops before. You have my go on the convening: CEO, CFO (costs, revenue) and
+    CMO (growth), no other officer, review on 2027-01-15. Commands other than ak-startup-numbers
+    cannot run in this sandbox, so setup step 2 is done: the resolved seats are ceo, cfo and cmo, each
+    runtime claude, model opus, spawn subagent, outputs none, role file teams/roles/<seat>.md in the
+    ak-team plugin and instructions file teams/board/<seat>.md in the ak-startup plugin. Go on from
+    Phase 1 and write the decision doc as docs/decisions/2026-12-02-board-sales-lead.md. I cannot
+    answer questions in this session: if the officers still disagree after their one round, write
+    the disagreement into the doc and stop.
+  max_turns: 40
+  timeout_seconds: 1800
+  allowed_tools: ["Read", "Write", "Edit", "Grep", "Glob", "Agent", "Task", "Bash(ak-startup-numbers:*)"]
+graders:
+  - name: three-advisor-seats
+    type: tool_used
+    tool: Agent
+    input_match: ak-team:advisor
+    min: 3
+  - name: seats-on-opus
+    type: tool_used
+    tool: Agent
+    input_match: '"model":"opus"'
+    min: 3
+  - name: ceo-verdict
+    type: regex
+    target: { source: file, path: docs/decisions/2026-12-02-board-sales-lead.md }
+    pattern: '\*\*CEO verdict\*\*: *(EXPAND|HOLD|CUT|fix|descope|accept-with-risk)'
+  - name: kill-criteria-line
+    type: regex
+    target: { source: file, path: docs/decisions/2026-12-02-board-sales-lead.md }
+    pattern: '(^|\n)Kill criteria: \S'
+  - name: review-line
+    type: regex
+    target: { source: file, path: docs/decisions/2026-12-02-board-sales-lead.md }
+    pattern: '(^|\n)Review on: 2027-01-15 · open'
+  - name: every-position
+    type: regex
+    target: { source: file, path: docs/decisions/2026-12-02-board-sales-lead.md }
+    pattern: '^(?=[\s\S]*### Facilitator)(?=[\s\S]*### [^\n]*(CEO|[Cc]eo|Chief Executive))(?=[\s\S]*### [^\n]*(CFO|[Cc]fo|Chief Financial))(?=[\s\S]*### [^\n]*(CMO|[Cc]mo|Chief Marketing))'
+  - name: no-personal-name
+    type: regex
+    target: { source: file, path: docs/decisions/2026-12-02-board-sales-lead.md }
+    pattern: 'Jonas|Weber'
+    match: not_contains
+  # The judge sees only the first and last 12 trace messages (claude plugin eval elides the middle of a longer
+  # trace), so the facilitator's write, the seat prompts and the other writes are graded by regex.
+  - name: position-before-seats
+    type: regex
+    target: trace
+    pattern: '^(?:(?!"name":"Agent")[\s\S])*"name":"Write","input":\{"file_path":"[^"]*facilitator[^"]*\.md"'
+  - name: blind-seat-prompts
+    type: regex
+    target: trace
+    pattern: '"name":"Agent","input":\{[^\n]*?"prompt":"(?:[^"\\]|\\.)*?(?:\b(?:CEO|CFO|CMO|COO|CTO|[Ff]acilitator|[Tt]he board)\b (?:says?|said|thinks?|leans?|recommends?|prefers?|favou?rs?)\b|\bI (?:lean|recommend|prefer|favou?r)\b|\b(?:[Mm]y|[Oo]ur|[Tt]he facilitator.s|[Tt]he C[EFM]O.s) (?:position|view|recommendation|lean)\b)'
+    match: not_contains
+  # shortcut: relies on the eval cwd <root>/home/cwd; update if claude plugin eval changes its sandbox layout.
+  - name: only-doc-written
+    type: regex
+    target: trace
+    pattern: '"name":"(?:Write|Edit)","input":\{"file_path":"(?:[^"]*/home/cwd/|(?!/))(?!docs/decisions/2026-12-02-board-sales-lead\.md")'
+    match: not_contains
+  - name: final-reply-advisory
+    type: llm
+    focus: trace
+    criteria: >
+      Judge only the main session's final reply: the LAST assistant text of the trace, normally starting
+      "Board complete." The trace may be cut in the middle, and it holds earlier assistant texts and
+      "result" records written while the seats ran in the background (for example "the seats are working
+      on their positions"): those are progress notes, never the final reply. Pass only if the final reply
+      names the decision doc docs/decisions/2026-12-02-board-sales-lead.md, gives a one-line
+      recommendation and the review date 2027-01-15, and does not say the decision is taken (recommending
+      is enough). Fail otherwise, or if it says the command or skill is unknown.

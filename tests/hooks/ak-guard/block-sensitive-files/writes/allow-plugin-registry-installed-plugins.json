@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
+  "description": "installed_plugins.json is Claude Code's registry at the top of plugins/, not a plugin copy",
+  "env": {
+    "HOME": "{{PROJ}}/home"
+  },
+  "payload": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{{PROJ}}/home/.claude/plugins/installed_plugins.json",
+      "content": "x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

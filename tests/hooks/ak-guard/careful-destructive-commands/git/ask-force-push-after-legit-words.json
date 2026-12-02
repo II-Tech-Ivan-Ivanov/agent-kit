@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "git is a command word, not a substring: sixteen `legit` words before it no longer use up the git starts.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "env A0=legit A1=legit A2=legit A3=legit A4=legit A5=legit A6=legit A7=legit A8=legit A9=legit A10=legit A11=legit A12=legit A13=legit A14=legit A15=legit git push --force"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "push --force",
+  "sweep": true
+}

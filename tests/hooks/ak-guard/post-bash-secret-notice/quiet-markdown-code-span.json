@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/post-bash-secret-notice.sh",
+  "hook": "plugins/ak-guard/src/hooks/post-bash-secret-notice.ts",
   "description": "The README's inline code spans (a backtick after token= / password=) are not secrets",
   "payload": {
     "hook_event_name": "PostToolUse",

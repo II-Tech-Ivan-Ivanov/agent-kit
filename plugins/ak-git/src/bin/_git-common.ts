@@ -33,7 +33,8 @@ export function gitDefaults(dir: string, primary: string): Pick<Ctx, "def" | "up
   if (!def) def = devFallback(cfg) ?? "";
   def = def.replace(/^origin\//, "") || "main";
   const prod = text(at(cfg, "branchStrategy", "production")) || "main";
-  let wtRoot = text(at(cfg, "worktrees", "root")) || ".claude/worktrees";
+  // "./wt/" names the same folder as "wt": git lists worktree paths without either, and they are matched by prefix
+  let wtRoot = (text(at(cfg, "worktrees", "root")) || ".claude/worktrees").replace(/^(\.\/)+|\/+$/g, "");
   if (!path.isAbsolute(wtRoot)) wtRoot = `${primary}/${wtRoot}`;
   return { def, up: `origin/${def}`, prod, wtRoot };
 }

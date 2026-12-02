@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "Edited files with no ak-check-all --stop result: the stop blocks with the exact command to start the gates in the background.",
   "setup": [
     "git init -q -b main {{PROJ}}",

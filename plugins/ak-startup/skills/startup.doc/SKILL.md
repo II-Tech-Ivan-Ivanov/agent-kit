@@ -1,6 +1,6 @@
 ---
 name: startup.doc
-description: Write or check one business document from a kit template — one-pager, problem brief, product strategy, value proposition, press-release test.
+description: Write or check one business document from a kit template — one-pager, problem brief, product strategy, value proposition, press-release test, investor update.
 disable-model-invocation: true
 argument-hint: write <template> [topic] | check <file>
 ---
@@ -13,7 +13,7 @@ $ARGUMENTS
 
 Read `${CLAUDE_SKILL_DIR}/references/business-record.md` and follow its rules, then
 `${CLAUDE_SKILL_DIR}/references/doc-templates.md`. The first word is the mode, `write` (default) or
-`check`. A template not named, or not one of the five → offer the five, each with its purpose, in one
+`check`. A template not named, or not one of the six → offer the six, each with its purpose, in one
 question.
 
 ## write
@@ -37,7 +37,7 @@ question.
 ## check
 
 Read the file the user names (or the pasted text) and read it back first (rule 1). Take the
-template from its `Template:` line; without one, pick the closest of the five and say which, in one
+template from its `Template:` line; without one, pick the closest of the six and say which, in one
 line. Write nothing unless the user asks for a fix; a fix is a `write` round on the thin sections.
 
 Reply with:

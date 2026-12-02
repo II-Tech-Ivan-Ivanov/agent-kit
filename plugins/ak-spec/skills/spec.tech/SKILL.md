@@ -2,7 +2,7 @@
 name: spec.tech
 description: Spawn the resolved Architect team to investigate one technical topic — architecture, code quality, performance, refactoring, optionally a feature lead — then write the overview. Repo audit is /tech.audit.
 disable-model-invocation: true
-argument-hint: <topic> [<CHANGE_DIR>]
+argument-hint: "[<topic>] [<CHANGE_DIR>]"
 ---
 
 ## Investigation Topic
@@ -19,7 +19,7 @@ This skill ships in ak-spec, but its team files and shared plumbing live in ak-t
 
 ## Setup
 
-1. **Pick the workflow**. Use `spec-tech-feature` (an `architect-feature` lead runs first, then the other architects) when the topic involves:
+1. **Pick the workflow**. A path with no topic (`/spec.tech <CHANGE_DIR>`, as `/spec.specify` names the next step): the topic is the feature its `1-requirements/scope.md` names (else the `description:` in its `.change.yaml`), a new feature to be built. Use `spec-tech-feature` (an `architect-feature` lead runs first, then the other architects) when the topic involves:
    - Investigating a **new feature** to be built (e.g., "how to add real-time notifications")
    - Evaluating a **third-party service/library** (e.g., "using a hosted search service")
    - Exploring a **major architectural change** (e.g., "migrating from REST to GraphQL")

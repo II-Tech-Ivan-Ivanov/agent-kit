@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/stop-quality-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/stop-quality-gate.ts",
   "description": "Files changed before the session began are not gated at its first Stop.",
   "setup": [
     "git init -q -b main {{PROJ}}",

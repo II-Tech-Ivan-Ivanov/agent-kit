@@ -28,7 +28,7 @@ Agent({
 - A seat with `shards` runs as several agents; each one gets only its own `outputs`.
 - **Subagent and fresh seats** cannot message each other. Whatever a peer would have sent (a conflict, a missing story) goes to the lead in a message or the final report, and the lead resumes the owning agent with it.
 - **Fresh seats** start without the project's `CLAUDE.md`, auto-memory and the lead's conversation; hook output still arrives. The prompt therefore carries every project rule the reviewer needs. The agent has only Read, Grep, Glob, Write and Skill.
-- **Turn cap:** a fresh seat stops after 30 model turns (`maxTurns` in its agent file; trial A10). Its result then reads "stopped at its 30-turn limit before finishing … had produced no report". Resume it once with `SendMessage` (each resume gets 30 more turns); if it stops at the limit again, report the seat as stuck instead of resuming it again.
+- **Turn cap:** a fresh seat stops after 30 model turns (`maxTurns` in its agent file; tested on Claude Code 2.1.332). Its result then reads "stopped at its 30-turn limit before finishing … had produced no report". Resume it once with `SendMessage` (each resume gets 30 more turns); if it stops at the limit again, report the seat as stuck instead of resuming it again.
 - **`tools`** (not null): the Agent call takes no tool list, so the prompt names the tools the agent may use. Only the fresh agent file enforces its tools.
 
 ## Composed prompt

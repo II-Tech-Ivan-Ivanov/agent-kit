@@ -1,6 +1,9 @@
 {
   "name": "ak-core",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "engines": {
+    "claude-code": ">=2.1.139"
+  },
   "description": "One install for the default set: pulls in ak-guard, ak-git, ak-quality and ak-discipline",
   "dependencies": [
     "ak-guard@agent-kit",

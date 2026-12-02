@@ -1,0 +1,2 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_43", "name": "Bash", "input": {"command": "ak-forge workflow run \"code-health.yml\"", "description": "run"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_44", "name": "Bash", "input": {"command": "gh run watch 4242 --exit-status", "description": "watch"}}]}}

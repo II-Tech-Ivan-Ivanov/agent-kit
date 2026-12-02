@@ -1,0 +1,3 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_28", "name": "Write", "input": {"file_path": ".claude/skills/cool-skill/SKILL.md", "content": "---\nname: cool-skill\n---\n"}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_28", "content": "written"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Copied as is."}]}}

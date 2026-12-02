@@ -1,0 +1,23 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "The reason ends with the check that gave it and the switch that turns it off.",
+  "config": {
+    "guardrails": {
+      "devServers": {
+        "commands": [
+          "pnpm dev"
+        ]
+      }
+    }
+  },
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "pnpm dev"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "(ak-guard: careful-destructive-commands; HOOK_DEV_SERVERS=off to disable)",
+  "sweep": true
+}

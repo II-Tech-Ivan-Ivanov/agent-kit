@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-quality/hooks/post-edit-gate.sh",
+  "hook": "plugins/ak-quality/src/hooks/post-edit-gate.ts",
   "description": "config.json is invalid JSON (unclosed) holding a failing block entry; setup writes it because the runner writes config after setup",
   "setup": [
     "mkdir -p .agent-kit && printf '%s' '{\"qualityGates\":{\"postEdit\":[{\"name\":\"syntax\",\"filePattern\":\"*.sh\",\"run\":\"exit 1\",\"mode\":\"block\"}]}' > .agent-kit/config.json"

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/confirm-prod-database.sh",
+  "hook": "plugins/ak-guard/src/hooks/confirm-prod-database.ts",
   "payload": {
     "tool_name": "mcp__db__apply_migration",
     "tool_input": {

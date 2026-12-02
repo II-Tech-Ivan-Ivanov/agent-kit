@@ -1,0 +1,19 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
+  "description": "Deleting the marketplaces folder (directly in plugins/, so not a registry file) is a write to plugin copies",
+  "setup": [
+    "mkdir -p {{PROJ}}/home/.claude/plugins/marketplaces"
+  ],
+  "env": {
+    "HOME": "{{PROJ}}/home"
+  },
+  "payload": {
+    "tool_name": "mcp__fs__delete_directory",
+    "tool_input": {
+      "path": "{{PROJ}}/home/.claude/plugins/marketplaces"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "deny",
+  "reasonContains": "plugin cache"
+}

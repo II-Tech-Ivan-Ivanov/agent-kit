@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A descriptor redirection before the heredoc (bash 2>&1 <<EOF).",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash 2>&1 <<'EOF'\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "git checkout -b <new> before the commit moves the commit to the new branch, though the session sits on main.",
   "setup": [
     "git init -q -b main {{PROJ}}",
@@ -18,5 +18,6 @@
     },
     "cwd": "{{PROJ}}"
   },
-  "expect": "pass"
+  "expect": "pass",
+  "sweep": true
 }

@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "; glued to --prune=now.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git gc --prune=now;"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "prune",
+  "sweep": true
+}

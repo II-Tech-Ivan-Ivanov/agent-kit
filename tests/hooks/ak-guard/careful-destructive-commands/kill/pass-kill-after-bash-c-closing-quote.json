@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "payload": {
+    "session_id": "fixture",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "bash -c 'echo hi'; echo \"done\"; kill %1"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass",
+  "description": "Only the shell -c payload itself is scanned for a kill: a later quote's closing mark starts no payload.",
+  "sweep": true
+}

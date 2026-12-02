@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.2.0 (2026-12-02)
+
+### Added
+
+- `ak-doctor` "hooks load" line: runs the installed ak-guard's `hooks/main.mjs` on a canned `git reset --hard` in a
+  temp dir and expects `ask`; `missing` with the reinstall line when it cannot load, skipped without ak-guard.
+- `/memory-hygiene` (user-only skill) and `ak-memory` (`where`, `list`, `remove`, `rewrite`): reviews this project's auto
+  memory and proposes per memory to keep, move into a committed rules file, split or delete; the user decides every row,
+  nothing is written or deleted before the answer, and `ak-memory` backs files up (into `.backups/` inside the memory folder) before changing them and keeps
+  `MEMORY.md` consistent (it re-reads the index just before writing, so a line another session added before that re-read is kept, and
+  normalizes `autoMemoryDirectory`). `/ak-init` writes the memory-placement rule into the `CLAUDE.md` block, once even
+  when already held as a `-`, `*` or `+` bullet.
+- `ak-doctor` in the kit checkout (`--tools` too) adds a `gitleaks present` `warn` line: the `secrets` gate needs it
+  (on macOS `brew install gitleaks`).
+- `/kit-update all` (`ak-kit-update all`) refreshes every marketplace and updates every user-scope plugin, from any
+  marketplace, then runs `ak-doctor`: one aligned row per plugin (`✓ updated` old → new, `✗ failed` and why, `· current`), a
+  summary, a kit plugin's CHANGELOG range, exit 1 on a failure; green, red and yellow on a terminal (`NO_COLOR`
+  turns it off, `FORCE_COLOR` on); in a Claude Code session `/kit-update all` shows a Markdown table with ✅ ❌ ⚪. Claude Code's built-in plugins (`@builtin`) are left to `claude update`.
+
+### Changed
+
+- README: `/reflect` records each lesson in its home rules file or kit skill; memory holds only machine or person facts.
+- `ak-doctor`: a companion vendored in the project's `.claude/skills/` reads "install the upstream companion
+  instead" (it named a retired plan).
+- `plugin.json` declares the Claude Code floor the hooks already need: `"engines": {"claude-code": ">=2.1.139"}`.
+- `context-limit` reads only the transcript's last 100 lines, from the file's end, so a tool call's cost no longer
+  grows with the transcript; the decisions are the same.
+- `loop-check`: stop what you started with `kill $!` or its literal PID; a process group now asks (ak-guard's one stop rule).
+- `src/lib.ts` no longer carries ak-guard's shell reader (moved to ak-guard's `src/shell.ts`); it gains `runCheck()`
+  (a check marked `closed` denies when it throws) and the `AK_UNATTENDED` switch in `ask()`. No hook here uses them.
+- `loop-check`: while a loop runs, no command that stops for a guard's question: stop only what you started, in
+  the same call (never a `pkill -f` sweep), scratch under `$TMPDIR`/`mktemp -d`, `ln` and `rm -r` in separate calls,
+  config edits through the Edit tool, never a hand-set `CLAUDE_CODE_SESSION_ID`.
+- `ak-doctor` looks for the kit gate tools in the primary checkout's `.tools/`, the one folder every worktree of the repo shares.
+- `ak-doctor` install scope: a project-scope row at the user-scope install (Claude Code writes one at a session start in
+  a folder whose settings enable the plugin) is `ok`; rows for deleted folders are one `warn` with a count; only a row at
+  another install, or one without a user-scope row, is `missing`. Its fix deletes the row from `installed_plugins.json`,
+  never `claude plugin uninstall --scope project` (which also edits the folder's committed `.claude/settings.json`).
+- `ak-doctor` knows the kit checkout by `scripts/ci-local.ts` and `scripts/tools.ts` (the `sh` launchers are gone); a missing `gitleaks` names `node scripts/tools.ts`.
+- README names the work-state suite by its new file, `tests/work-state/work-state.test.ts`.
+- README names the ak-kit-update, ak-switch and ak-init-apply suites by their new files under `tests/doctor/`.
+
+### Behavior
+
+- `/reflect` records lessons where every machine sees them (memory is per machine): **Absorb** is the default
+  for any lesson about how agents work (kit-general: the kit plugin's skill, a direct edit in the kit's repo or
+  a `/kit-issue` draft in a consumer; project-specific: the project's rules files; backlog: its roadmap).
+  **Save** to memory only for facts tied to this machine or person (local paths, accounts, a token's location or
+  expiry but never its value, local tools and settings) or a lesson waiting for the user's yes; once an Absorb
+  edit merges, its memory copy is deleted.
+  The report's "Memory written" section is now "Lessons recorded".
+- `clarify-first`: while any question is open, every message to the user ends with one contiguous numbered
+  block holding every question still open (earlier rounds' ids kept, answered ones dropped), not only the new
+  ones (was: "keep open questions visible").
+
+### Fixed
+
+- Skill text: `/ak-init` names ak-guard's config-protection hook, not `config-protection.sh`; `/reflect` lists
+  `.claude/hooks/*`, hooks in any language; `loop-check`'s fallback `.agent-kit/state/loop-<name>.md` is kept out
+  of git as `ak-state`'s files are.
+- `ak-kit-update facts` masks the home folder as `~` also without `HOME` (Windows outside Git Bash): it reads the
+  OS home dir, as the profile path does.
+- `src/lib.ts` synced: on Windows `which()` tries PATHEXT extensions before the bare name (see ak-git); a new `items()` export (jq's `.[]?`).
+- `ak-state save` in a project without `/ak-init`'s `.agent-kit/state/` ignore line writes `.agent-kit/state/.gitignore`
+  (`*`), so a `git add -A` never commits a state file.
+- A CRLF `CLAUDE.md` (Git for Windows' `core.autocrlf`) no longer gets the context imports block again on every
+  `/ak-init` run, and `ak-doctor`'s `context imports` line reads its lines; lines `ak-init-apply` adds keep CRLF.
+- `src/lib.ts` synced with ak-guard (`ownPid()` judges a macOS process whose environment `ps` hides by its nearest
+  parent; the tokenizer records each command's separator and subshell depth); no hook here uses it.
+- `src/lib.ts` synced with ak-guard (heredoc, `--trailer` and shell tokenizer reading); no hook here uses it.
+- `ak-doctor`: a skill companion installed only in `~/.agents/skills/<id>` (Skills CLI `npx skills add --global`),
+  which Claude Code does not read, now warns with the link that makes it load (`mkdir -p ~/.claude/skills; ln -s
+  ~/.agents/skills/<id> ~/.claude/skills/<id>`) instead of `not installed` with the clone commands.
+
 ## 0.1.1 (2026-11-30)
 
 ### Changed

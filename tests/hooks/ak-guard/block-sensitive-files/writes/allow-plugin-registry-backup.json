@@ -1,0 +1,16 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
+  "description": "A .bak copy directly in plugins/ is registry housekeeping",
+  "env": {
+    "HOME": "{{PROJ}}/home"
+  },
+  "payload": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{{PROJ}}/home/.claude/plugins/installed_plugins.json.bak-2026-12-01",
+      "content": "x"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "pass"
+}

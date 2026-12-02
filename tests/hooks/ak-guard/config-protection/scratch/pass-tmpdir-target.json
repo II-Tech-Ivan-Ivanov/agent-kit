@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/config-protection.sh",
+  "hook": "plugins/ak-guard/src/hooks/config-protection.ts",
   "description": "A per-user $TMPDIR is a temp dir.",
   "config": {},
   "env": {
@@ -12,5 +12,6 @@
     },
     "cwd": "{{PROJ}}"
   },
-  "expect": "pass"
+  "expect": "pass",
+  "sweep": true
 }

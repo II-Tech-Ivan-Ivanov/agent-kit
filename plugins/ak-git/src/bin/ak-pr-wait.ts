@@ -149,7 +149,7 @@ for (;;) {
     if (blocked) (say(`manual job ${blocked} blocks the pipeline`), process.exit(8));
   }
   const names = pending.map((x) => joined(x.name)).join(", ");
-  if (!names) {
+  if (!pending.length) {
     if (last === "settle") {
       // green only for the head both views around these checks name
       const seen = sha;

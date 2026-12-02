@@ -15,7 +15,8 @@ $ARGUMENTS
 The acceptance check of a change folder. One fresh agent, the `spec-verify` seat of the `spec-implement` team
 (Sonnet by default; `--set spec-verify.model=opus` or `teams.spec-implement.seats.spec-verify` switches it), grades
 every AC and EC against the code with evidence. It never saw the build. `/spec.implement` runs the same seat in
-Phase 7: its lead runs steps 2–3 below and gives the agent the section "Procedure". You read only the agent's
+Phase 7: its lead runs step 2 below (no check-set run of step 3: 7a takes the newest log, 7d's one full run feeds the
+re-check) and gives the agent the section "Procedure". You read only the agent's
 verdict lines, never the spec files.
 
 ## Run on its own
@@ -31,8 +32,8 @@ verdict lines, never the spec files.
    been written on this branch). Exit 2: say its message and stop. `dirty`: say the verdict covers HEAD only.
 3. **Log.** `log` is the newest `## Gate runs` line of `6-verification/verification.md` whose log still exists.
    None counts (`log_counts_at_head` false): run the check set once,
-   `AK_VERBOSE=1 ak-check-all >"<scratchpad>/check-all-<sha12>.log" 2>&1` in `<WT>` (ak-quality on; else there is no
-   log).
+   `AK_VERBOSE=1 ak-check-all >"<CHANGE_DIR>/6-verification/logs/check-all-<sha12>.log" 2>&1` in `<WT>` (ak-quality
+   on; else there is no log; a new `logs/` gets a `.gitignore` holding `*`). Name a log by its path from `<WT>`.
 4. **Seat.** `ak-resolve-team spec-implement --team "${CLAUDE_PLUGIN_ROOT}/teams/spec-implement/team.json" --project
    <WT> --worktree <WT>` plus any `--set` from the input, to `<scratchpad>/team.resolved.json`; print its summary
    line. Non-zero exit: print every error and stop. Take the `spec-verify` agent; the seat disabled: say so and stop.

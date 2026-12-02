@@ -9,17 +9,34 @@ import { shellPwd, akConfig, at, context, deny, normpath, text, tmpDir, type Pay
 const tokens = (v: unknown): string => (typeof v === "number" ? String(Math.floor(v)) : "");
 const safe = (s: string): string => s.replace(/[^A-Za-z0-9_-]/g, "");
 
+// The file's last n lines, read from its end in chunks that double until they hold n + 1 line starts, so the cost
+// never depends on the transcript's size.
+function tail(file: string, n: number): string[] {
+  const fd = fs.openSync(file, "r");
+  try {
+    const size = fs.fstatSync(fd).size;
+    for (let len = Math.min(size, 65536); ; len = Math.min(size, len * 2)) {
+      const buf = Buffer.alloc(len);
+      const lines = buf.subarray(0, fs.readSync(fd, buf, 0, len, size - len)).toString("utf8").split("\n");
+      if (lines[lines.length - 1] === "") lines.pop();
+      // Below the whole file the first line may be cut: it counts only past n.
+      if (len === size || lines.length > n) return lines.slice(-n);
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 // The last API call's input size from the transcript's last 100 lines; undefined when none can be read.
 function lastSize(file: string): number | undefined {
   let lines: string[];
   try {
-    lines = fs.readFileSync(file, "utf8").split("\n");
+    lines = tail(file, 100);
   } catch {
     return undefined;
   }
-  if (lines[lines.length - 1] === "") lines.pop();
   let usage: unknown;
-  for (const l of lines.slice(-100)) {
+  for (const l of lines) {
     try {
       const o: unknown = JSON.parse(l);
       const u = at(o, "message", "usage");

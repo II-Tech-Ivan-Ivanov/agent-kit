@@ -1,7 +1,7 @@
 // ak-spec hook check phase0-reminder (hooks/main.mjs SessionStart phase0-reminder)
 // event: SessionStart matcher: startup decisions: none fails: open
-// writes: none network: none switch: spec.fromCodeReminder (config key; false silences it)
-// A kit project with commits and no docs/phases/ (live or archived) gets one systemMessage line naming /spec.from-code.
+// writes: none network: none switch: spec.fromCodeReminder (config key; true turns it on)
+// spec.fromCodeReminder true, commits, no docs/phases/ (live or archived): one systemMessage line naming /spec.from-code.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -13,7 +13,7 @@ export default function phase0Reminder(p: Payload): Result | undefined {
   if (git(["-C", root, "rev-parse", "-q", "--verify", "HEAD"]).status !== 0) return; // no commits: no code to read
   if (fs.existsSync(path.join(root, "docs/phases")) || fs.existsSync(path.join(root, "docs/archive/phases"))) return;
   const key = at(akConfig(root), "spec", "fromCodeReminder");
-  if (key === false || key === "false") return;
+  if (key !== true && key !== "true") return; // absent: the asset does nothing (constitution II)
   // AK_SPEC_NOTICES=module: the ak-spec hooks module draws a band from this tag and strips it before the model reads it.
   if (process.env.AK_SPEC_NOTICES === "module") {
     return { out: '{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "<ak-spec-notices>phase0</ak-spec-notices>"}}\n' };

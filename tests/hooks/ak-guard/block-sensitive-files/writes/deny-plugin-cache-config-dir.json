@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-sensitive-files.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-sensitive-files.ts",
   "description": "A second profile (CLAUDE_CONFIG_DIR) keeps its own plugin cache outside ~/.claude",
   "env": {
     "HOME": "{{PROJ}}/home",

@@ -1,0 +1,14 @@
+{
+  "hook": "plugins/ak-guard/src/hooks/careful-destructive-commands.ts",
+  "description": "A shell named by its path (/bin/bash) reads the heredoc as code.",
+  "payload": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "/bin/bash <<'EOF'\nrm -rf /some/dir\nEOF"
+    },
+    "cwd": "{{PROJ}}"
+  },
+  "expect": "ask",
+  "reasonContains": "Recursive rm",
+  "sweep": true
+}

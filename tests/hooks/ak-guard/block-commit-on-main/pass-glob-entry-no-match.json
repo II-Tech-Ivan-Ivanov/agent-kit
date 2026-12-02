@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-guard/hooks/block-commit-on-main.sh",
+  "hook": "plugins/ak-guard/src/hooks/block-commit-on-main.ts",
   "description": "release/* needs the slash: a branch named release-notes is not protected.",
   "setup": [
     "git init -q -b main {{PROJ}}",
@@ -19,5 +19,6 @@
     },
     "cwd": "{{PROJ}}"
   },
-  "expect": "pass"
+  "expect": "pass",
+  "sweep": true
 }

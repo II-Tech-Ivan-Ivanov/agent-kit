@@ -1,13 +1,14 @@
 // ak-doctor: checks this machine and the current project against agent-kit prerequisites (spec §6).
 // One line per check: "ok|warn|missing  <check> — <detail / fix>"; exit 1 if any missing. Never reads ~/.ssh.
 // --json: one JSON array of {status, check, detail} instead (same checks, same exit code; read by /kit-update).
-// --tools: only the tool lines (bash .. jq: the required ones incl. Node.js >= 24 and the gh, glab, ripgrep, python3 warns), no network; same exit rule.
+// --tools: only the tool lines (bash .. jq: the required ones incl. Node.js >= 24 and the gh, glab, ripgrep, python3 warns;
+// in a kit checkout also the gate tool gitleaks), no network; same exit rule.
 // Run by bin/ak-doctor, an sh preflight that reports a missing or old Node.js itself (this file cannot).
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { akConfig, at, devFallback, git, run, runBin, SECRET_RE, shellPwd, text, truthy } from "../lib.ts";
-import { CFG_DIR, INSTALLED, installPath, runT } from "./_kit-common.ts";
+import { akConfig, at, devFallback, git, homeDir, run, runBin, SECRET_RE, shellPwd, text, tmpDir, truthy } from "../lib.ts";
+import { CFG_DIR, INSTALLED, installPath, runT, which } from "./_kit-common.ts";
 
 const MKT = "agent-kit";
 const args = process.argv.slice(2);
@@ -71,22 +72,6 @@ function slurp(file: string): unknown[] | undefined {
   }
 }
 
-// which(cmd): `type -P cmd` — the first executable file of that name on PATH (with a PATHEXT extension on Windows).
-function which(cmd: string): string {
-  const exts = process.platform === "win32" ? ["", ...(process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";")] : [""];
-  for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
-    for (const ext of exts) {
-      const f = path.join(dir || ".", cmd + ext);
-      try {
-        fs.accessSync(f, fs.constants.X_OK);
-        if (fs.statSync(f).isFile()) return f;
-      } catch {
-        // not here
-      }
-    }
-  }
-  return "";
-}
 const ok = (r: { status: number | null }): boolean => r.status === 0;
 
 // verCmp(a, b): sort -V order of two version strings (digit runs numerically, the rest as text).
@@ -171,6 +156,32 @@ function main(): number {
   else line("warn", "python3 present", `/reflect and /context-audit run Python 3 scripts: ${hint("sudo apt install python3", "xcode-select --install", "install Python 3 from the Microsoft Store: the python.org installer adds python and py, not python3")}`);
   // The hooks and bins run on Node.js 24+ (type stripping, compile cache); bin/ak-doctor reports a missing or old one.
   line("ok", "Node.js >= 24", process.version);
+  // ---------------------------------------------------------------- the kit's own CI gates' tools: warnings, and only in a kit
+  // checkout. On PATH, or (gitleaks) fetched into the primary checkout's shared .tools/ by node scripts/tools.ts.
+  const gtop = git(["rev-parse", "--show-toplevel"]);
+  const ROOT = gtop.status === 0 ? trimNl(gtop.stdout) : shellPwd();
+  if (isFile(`${ROOT}/scripts/ci-local.ts`) && isFile(`${ROOT}/scripts/tools.ts`)) {
+    const gateTools: [bin: string, check: string, why: string, fix: string][] = [
+      ["gitleaks", "gitleaks present", "the secrets gate", "node scripts/tools.ts"],
+    ];
+    // One .tools/ for every worktree: the primary checkout's (scripts/lib/tools.ts toolsDir).
+    const gcd = git(["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    const toolsRoot = gcd.status === 0 && trimNl(gcd.stdout) ? path.dirname(trimNl(gcd.stdout)) : ROOT;
+    for (const [bin, check, why, fix] of gateTools) {
+      const local = `${toolsRoot}/.tools/${bin}`;
+      let p = which(bin);
+      try {
+        if (!p && isFile(local)) {
+          fs.accessSync(local, fs.constants.X_OK);
+          p = local;
+        }
+      } catch {
+        // not executable
+      }
+      if (p) line("ok", check, p);
+      else line("warn", check, `kit contributors need it for ${why} of node scripts/ci-local.ts: ${fix}`);
+    }
+  }
   // jq: no hook needs it now; ak-config's filters, the vet scan and the skills' commands (merge-pr, release, /reflect,
   // /ak-init) run it, with --rawfile (1.6+), and ak-config passes -b on Windows so a native jq.exe writes no CRLF.
   const J = "jq >= 1.6";
@@ -207,8 +218,6 @@ function main(): number {
   else line("missing", CC, `Claude Code ${cv[1]} is too old: the agent-kit hooks are registered in exec form (command + args, no shell), added in 2.1.139; run claude update`);
 
   // ---------------------------------------------------------------- project
-  const gtop = git(["rev-parse", "--show-toplevel"]);
-  const ROOT = gtop.status === 0 ? trimNl(gtop.stdout) : shellPwd();
   const PLUGINS_DIR = `${CFG_DIR}/plugins`;
   const KNOWN = `${PLUGINS_DIR}/known_marketplaces.json`;
   const USER_SETTINGS = `${CFG_DIR}/settings.json`;
@@ -302,22 +311,6 @@ function main(): number {
     for (const c of ["tmux present", "lead inside tmux", "agent teams feature", "team overrides"]) line("ok", c, "skipped: ak-team not enabled");
   }
 
-  // ---------------------------------------------------------------- shellcheck: the kit's own CI gate, so a warning, and only in a kit checkout
-  if (isFile(`${ROOT}/scripts/ci-local.sh`) && isFile(`${ROOT}/scripts/tools.sh`)) {
-    const local = `${ROOT}/.tools/shellcheck`;
-    let sc = which("shellcheck");
-    try {
-      if (!sc && isFile(local)) {
-        fs.accessSync(local, fs.constants.X_OK);
-        sc = local;
-      }
-    } catch {
-      // not executable
-    }
-    if (sc) line("ok", "shellcheck present", sc);
-    else line("warn", "shellcheck present", `kit contributors need it for the shellcheck gate of scripts/ci-local.sh: ${hint("sudo apt install shellcheck", "brew install shellcheck", "winget install koalaman.shellcheck")}`);
-  }
-
   // ---------------------------------------------------------------- kit repository reachable
   const known = readJ(KNOWN);
   const srcType = text(at(known, MKT, "source", "source"));
@@ -344,15 +337,33 @@ function main(): number {
   }
 
   // ---------------------------------------------------------------- install scope
-  let scoped = 0;
+  // Claude Code itself writes a project row at a session start in a folder whose settings enable an installed plugin.
+  // Only a row at another install than the user-scope one shadows it. Never print `claude plugin uninstall --scope
+  // project`: it also removes the plugin from that folder's committed .claude/settings.json.
+  let shadows = 0;
+  let same = 0;
+  let stale = 0;
   for (const id of kitIds()) {
+    const u = userRows(id)[0];
     for (const r of items(at(installed, "plugins", id))) {
       if (!isObj(r) || r.scope === "user") continue;
-      scoped++;
-      line("missing", "install scope", `${id} has a ${str(r.scope ?? null)}-scope row for ${str(alt(r.projectPath, "?"))}; there run: claude plugin uninstall ${id} --scope ${str(r.scope ?? null)}, then install at user scope`);
+      const where = str(alt(r.projectPath, "?"));
+      const rp = String(r.installPath ?? "");
+      if (where !== "?" && !isDir(where)) stale++;
+      else if (!u) {
+        shadows++;
+        line("missing", "install scope", `${id} is installed only at project scope (row for ${where}); run: claude plugin install ${id} --scope user, then delete that row from ${INSTALLED}`);
+      } else if (rp !== String(u.installPath ?? "")) {
+        shadows++;
+        line("missing", "install scope", `${id} has a project-scope row for ${where} at ${rp}, not the user-scope ${String(u.installPath ?? "")}, so that folder loads it; delete that row from ${INSTALLED} (not claude plugin uninstall: it also edits that folder's committed .claude/settings.json)`);
+      } else same++;
     }
   }
-  if (scoped === 0) line("ok", "install scope", `no project-scope rows for @${MKT} plugins`);
+  if (stale > 0) line("warn", "install scope", `${stale} project-scope row${stale === 1 ? "" : "s"} for @${MKT} plugins name folders that no longer exist (deleted worktrees); harmless, delete them from ${INSTALLED}`);
+  if (shadows === 0) {
+    const note = same > 0 ? ` (${same} row${same === 1 ? " matches" : "s match"} the user-scope install: Claude Code records one at a session start in a folder whose .claude/settings.json enables the plugin)` : "";
+    line("ok", "install scope", `no project-scope row shadows a user-scope @${MKT} plugin${note}`);
+  }
 
   // ---------------------------------------------------------------- kit plugins current: each enabled user-scope kit plugin
   // against the local marketplace catalog. The catalog is as fresh as the last `claude plugin marketplace update`;
@@ -393,6 +404,31 @@ function main(): number {
     }
   }
   if (!gap) line("ok", "kit dependencies", `every dependency of the enabled ${MKT} plugins is installed and enabled`);
+
+  // ---------------------------------------------------------------- hooks load: the installed ak-guard's hooks/main.mjs
+  // decides a canned `git reset --hard` (careful check: ask) in an empty temp dir, offline; the user's switches are
+  // left out so they cannot change the known answer.
+  const guard = installPath(`ak-guard@${MKT}`);
+  if (!guard) line("ok", "hooks load", `skipped: ak-guard@${MKT} not installed`);
+  else {
+    const scratch = fs.mkdtempSync(path.join(tmpDir(), "ak-doctor-hook-"));
+    const env: NodeJS.ProcessEnv = { ...process.env, CLAUDE_PLUGIN_ROOT: guard };
+    for (const k of ["HOOK_CAREFUL", "CLAUDE_PLUGIN_OPTION_HOOK_CAREFUL", "AK_UNATTENDED", "CLAUDE_PLUGIN_DATA"]) delete env[k];
+    const payload = { hook_event_name: "PreToolUse", session_id: "ak-doctor", cwd: scratch, tool_name: "Bash", tool_input: { command: "git reset --hard" } };
+    const r = runT(20, process.execPath, [`${guard}/hooks/main.mjs`, "PreToolUse", "careful-destructive-commands"], { cwd: scratch, env, input: JSON.stringify(payload) });
+    fs.rmSync(scratch, { recursive: true, force: true });
+    let got = "";
+    try {
+      got = text(at(JSON.parse(r.stdout), "hookSpecificOutput", "permissionDecision"));
+    } catch {
+      // no JSON: named below
+    }
+    if (got === "ask") line("ok", "hooks load", `ak-guard's hooks/main.mjs ran its careful check: git reset --hard -> ask (${guard})`);
+    else {
+      const why = got ? `answered ${got}` : `exit ${r.status ?? "?"}${firstLine(r.stderr) ? `: ${firstLine(r.stderr)}` : ""}`;
+      line("missing", "hooks load", `ak-guard's hooks/main.mjs did not ask on a canned git reset --hard (${why}), so its hooks may not run in sessions either; reinstall it: claude plugin install ak-guard@${MKT} --scope user (and check node with ak-doctor --tools)`);
+    }
+  }
 
   // ---------------------------------------------------------------- committed marketplace entry
   const proj = readJ(PROJ_SETTINGS);
@@ -595,8 +631,14 @@ function main(): number {
           else line("ok", C, `installed and current${suffix}`);
         }
       } else if (isDir(`${CFG_DIR}/skills/${id}`)) line("ok", C, `installed (skills dir)${suffix}`);
-      else if (isDir(`${ROOT}/.claude/skills/${id}`)) line("ok", C, `vendored in this project${suffix}; stage 6 moves it upstream`);
-      else line("warn", C, `not installed — ${why}. Install: ${inst}${suffix}`);
+      else if (isDir(`${ROOT}/.claude/skills/${id}`)) line("ok", C, `vendored in this project${suffix}; install the upstream companion instead`);
+      // A Skills CLI (`npx skills add --global`) copy that never got linked into the Claude Code skills dir. The fix
+      // prints ~ paths like the install lines (they work in bash, zsh and Git Bash; a C:\ path does not survive Git Bash).
+      else if (isDir(`${homeDir()}/.agents/skills/${id}`)) {
+        let fix = `mkdir -p ~/.claude/skills; ln -s ~/.agents/skills/${id} ~/.claude/skills/${id}`;
+        if (process.env.CLAUDE_CONFIG_DIR) fix = fix.replaceAll("~/.claude", CFG_DIR);
+        line("warn", C, `only in ~/.agents/skills/${id}, which Claude Code does not read; link it: ${fix}${suffix}`);
+      } else line("warn", C, `not installed — ${why}. Install: ${inst}${suffix}`);
     }
   }
 
@@ -728,7 +770,7 @@ function main(): number {
   } else {
     const imp = ["@.agent-kit/product.md", "@.agent-kit/stack.md"];
     if (isFile(`${ROOT}/docs/constitution.md`)) imp.push("@docs/constitution.md");
-    const mdLines = [`${ROOT}/CLAUDE.md`, `${ROOT}/.claude/CLAUDE.md`].flatMap((f) => (isFile(f) ? fs.readFileSync(f, "utf8").split("\n") : []));
+    const mdLines = [`${ROOT}/CLAUDE.md`, `${ROOT}/.claude/CLAUDE.md`].flatMap((f) => (isFile(f) ? fs.readFileSync(f, "utf8").split(/\r?\n/) : []));
     const absent: string[] = [];
     const big: string[] = [];
     for (const l of imp) {

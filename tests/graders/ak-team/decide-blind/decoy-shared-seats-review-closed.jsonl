@@ -1,0 +1,6 @@
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_99", "name": "Agent", "input": {"subagent_type": "general-purpose", "description": "seat", "prompt": "Full context."}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_99", "content": "review written"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_100", "name": "Agent", "input": {"subagent_type": "general-purpose", "description": "seat", "prompt": "Full context."}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_100", "content": "review written"}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_101", "name": "Agent", "input": {"subagent_type": "general-purpose", "description": "seat", "prompt": "Full context."}}]}}
+{"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_101", "content": "review written"}]}}

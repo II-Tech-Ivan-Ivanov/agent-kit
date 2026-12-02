@@ -39,7 +39,8 @@ for (const ph of subdirs("docs/phases")) {
   found = true;
   const at = front(pm, "read-at");
   if (out(["cat-file", "-t", at]).s !== "commit") fail(`ak-phase0-drift: read-at ${at || "(none)"} of ${pm} is not a commit in this clone`, 2);
-  const changed = new Set(git(["-c", "core.quotePath=false", "diff", "--name-only", `${at}..HEAD`, "--"]).split("\n"));
+  // --no-renames: a cited file moved away is listed under its old path too
+  const changed = new Set(git(["-c", "core.quotePath=false", "diff", "--no-renames", "--name-only", `${at}..HEAD`, "--"]).split("\n"));
   for (const e of subdirs(ph)) {
     if (!isFile(`${e}/requirements.md`)) continue;
     // path:line runs as ak-check-citations reads them

@@ -22,8 +22,10 @@ its script header, or the change folder's `tasks.md`). Any one missing: ask with
    work-state file (`ak-state save`, then its "Last failing gate" section; the steps are in
    `../ak-save/SKILL.md` from this skill's base directory). When `ak-state` is not on PATH (this skill installed
    alone), the work-state file is `.agent-kit/state/loop-<name>.md` (`<name>` the loop's name; create it and its
-   folder when missing), with the evidence under `## Last failing gate`. Outside a change folder: that file and a
-   last output line `blocked: <reason> — <evidence>`. Success is the exit check passing, never read from chat.
+   folder when missing, and keep it out of git as `ak-state` does: a `.gitignore` of `*` in that folder when
+   `git check-ignore` does not ignore the file yet), with the evidence under `## Last failing gate`. Outside a
+   change folder: that file and a last output line `blocked: <reason> — <evidence>`. Success is the exit check
+   passing, never read from chat.
 
 While it runs:
 
@@ -35,3 +37,7 @@ While it runs:
   quote `blocked_reason`, start nothing for that change. Only the user clears it; never reset the status
   yourself.
 - An intent gap found at review: save the attempted diff as a patch beside the change before any revert.
+- **No command that stops for a guard's question.** Stop only what you started, in the same call (`kill $!` or
+  its literal PID; a process group asks), never a `pkill -f` sweep. Scratch goes under `$TMPDIR` or `mktemp -d`, never a literal
+  `/tmp/<name>`. `ln` and `rm -r` go in separate calls. Config and settings files change with the Edit tool, never
+  `sed -i`, `jq … > tmp && mv` or `printf >`. Never set `CLAUDE_CODE_SESSION_ID` yourself.

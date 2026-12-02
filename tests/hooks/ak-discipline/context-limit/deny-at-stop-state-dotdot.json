@@ -1,5 +1,5 @@
 {
-  "hook": "plugins/ak-discipline/hooks/context-limit.sh",
+  "hook": "plugins/ak-discipline/src/hooks/context-limit.ts",
   "description": "past stop: a .. path that only looks like the state dir is denied",
   "config": {
     "context": {
